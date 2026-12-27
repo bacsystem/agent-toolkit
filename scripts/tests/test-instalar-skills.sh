@@ -75,4 +75,21 @@ code=0; out="$(bash "$T/sin/scripts/instalar-skills.sh" "$T/nuevo" 2>&1)" || cod
 check "sin skills/: sale con error" test "$code" -ne 0
 check "sin skills/: dice qué falta" grep -q "No se encontró .*/sin/skills" <<<"$out"
 
-echo "OK: instalar-skills.sh pasa todas las pruebas (reglas 1-9)"
+# 10: --help muestra el uso y una opción desconocida falla; ninguna de las dos instala nada
+export HOME="$T/home-ayuda"; mkdir -p "$HOME" "$T/ayuda"
+for s in instalar.sh instalar-skills.sh instalar-agentes.sh; do
+  for op in --help -h; do
+    code=0; out="$(cd "$T/ayuda" && bash "$repo/scripts/$s" "$op" 2>&1)" || code=$?
+    check "$s $op: sale con 0" test "$code" -eq 0
+    check "$s $op: solo muestra el uso" grep -qx "Uso: .*--gemini.*" <<<"$out"
+  done
+  code=0; out="$(cd "$T/ayuda" && bash "$repo/scripts/$s" --otra 2>&1)" || code=$?
+  check "$s --otra: sale con 2" test "$code" -eq 2
+  check "$s --otra: muestra el uso" grep -q "^Uso: " <<<"$out"
+done
+# instalar.sh no acepta una carpeta: los agentes y las skills acabarían en la misma
+code=0; bash "$repo/scripts/instalar.sh" "$T/ayuda/carpeta" >/dev/null 2>&1 || code=$?
+check "instalar.sh <carpeta>: sale con 2" test "$code" -eq 2
+check "la ayuda no instala nada" test -z "$(ls -A "$HOME" "$T/ayuda" | grep -v ':$' || true)"
+
+echo "OK: instalar-skills.sh pasa todas las pruebas (reglas 1-10)"

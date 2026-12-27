@@ -10,6 +10,13 @@ set -euo pipefail
 script_dir="$(cd "$(dirname "$0")" && pwd -P)"
 target="${1:---all}"
 
+uso="Uso: $0 [--all | --claude | --gemini]"
+case "$target" in
+  --all | --claude | --gemini) ;;
+  -h | --help) echo "$uso"; exit 0 ;;
+  *) echo "$uso" >&2; exit 2 ;;
+esac
+
 echo "=== Instalando agentes ==="
 "$script_dir/instalar-agentes.sh" "$target"
 

@@ -16,6 +16,14 @@
 #   una skill más con el mismo nombre.
 set -euo pipefail
 
+target="${1:---all}"
+uso="Uso: $0 [--all | --claude | --gemini | carpeta_destino]"
+case "$target" in
+  --all | --claude | --gemini) ;;
+  -h | --help) echo "$uso"; exit 0 ;;
+  -*) echo "$uso" >&2; exit 2 ;;
+esac
+
 case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN*)
     echo "En Windows ejecuta: powershell -ExecutionPolicy Bypass -File scripts/instalar-skills.ps1" >&2
@@ -82,8 +90,6 @@ enlazar_skills_en() {
     fi
   done
 }
-
-target="${1:---all}"
 
 case "$target" in
   --claude)
