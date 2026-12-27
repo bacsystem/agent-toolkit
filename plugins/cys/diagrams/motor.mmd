@@ -26,7 +26,7 @@ flowchart TD
 
     ALL{"¿Todas las tareas<br/>terminaron?"}
     ALL -- "≥ 1 mergeada" --> FINAL["REVISIÓN FINAL<br/>rama completa contra plan completo"]
-    ALL -- "ninguna mergeada" --> REPORT
+    ALL -- "ninguna mergeada" --> SUMMARY["Solo resumen<br/>falló / saltada, por tarea"]
     FINAL --> REPORT["Reporte + .cys/handoff.md<br/>hecha / falló / saltada, por tarea"]
     REPORT -- "openPr: true" --> PR["Push + PR<br/>(nunca lo mergea)"]
     REPORT -- "si no" --> HAND["Pasa a git-flow"]

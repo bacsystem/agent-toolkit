@@ -563,7 +563,7 @@ flowchart TD
 
     ALL{"All tasks settled?"}
     ALL -- "≥ 1 merged" --> FINAL["FINAL REVIEW<br/>whole branch vs whole plan"]
-    ALL -- "none merged" --> REPORT
+    ALL -- "none merged" --> SUMMARY["Summary only<br/>failed / skipped per task"]
     FINAL --> REPORT["Report + .cys/handoff.md<br/>done / failed / skipped per task"]
     REPORT -- "openPr: true" --> PR["Push + PR<br/>(never merges it)"]
     REPORT -- "otherwise" --> HAND["Hand-off to git-flow"]

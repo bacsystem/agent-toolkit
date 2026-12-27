@@ -53,6 +53,7 @@ done
 grep -q 'diagrams/flow.svg' plugins/cys/README.md || fallo "plugins/cys/README.md no enlaza diagrams/flow.svg"
 grep -q 'diagrams/engine.svg' plugins/cys/README.md || fallo "plugins/cys/README.md no enlaza diagrams/engine.svg"
 grep -q 'plugins/cys/diagrams/flujo.svg' README.md || fallo "README.md no enlaza plugins/cys/diagrams/flujo.svg"
+grep -q 'plugins/cys/diagrams/motor.svg' README.md || fallo "README.md no enlaza plugins/cys/diagrams/motor.svg"
 grep -q '^```mermaid' README.md || fallo "README.md no trae el diagrama de cys inline"
 
 echo "OK: plugin cys"
