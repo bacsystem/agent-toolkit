@@ -1,9 +1,16 @@
 {
   "name": "cys",
-  "version": "0.6.24",
-  "description": "Development methodology skills with parallel plan execution: design, plan, run, check, ship. Named after the author's twin daughters, Cielo y Sophia.",
-  "author": { "name": "Christian Bacilio" },
-  "repository": "https://github.com/bacsystem/parallel-plan-executor",
+  "version": "0.7.0",
+  "description": "Development methodology skills with parallel plan execution: design, plan, run, check. Shipping is done by agent-toolkit's git-flow skill. Named after the author's twin daughters, Cielo y Sophia.",
+  "author": {
+    "name": "Christian Bacilio"
+  },
+  "repository": "https://github.com/bacsystem/agent-toolkit",
   "license": "MIT",
-  "keywords": ["workflow", "parallel", "plan-execution", "methodology"]
+  "keywords": [
+    "workflow",
+    "parallel",
+    "plan-execution",
+    "methodology"
+  ]
 }

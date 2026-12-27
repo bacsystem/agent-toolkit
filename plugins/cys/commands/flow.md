@@ -14,7 +14,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 
 <!--
   As a plugin command, CLAUDE_PLUGIN_ROOT resolves to the installed cys
-  plugin's directory — which IS the parallel-plan-executor repo. If this
+  plugin's directory — `plugins/cys` of the agent-toolkit repo. If this
   file was copied by hand instead, replace the value with the clone's
   absolute path. If REPO cannot be resolved, ask the user for it before
   continuing.

@@ -12,10 +12,10 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 
 <!--
   When this command runs as part of the cys plugin (/cys:run-plan), CLAUDE_PLUGIN_ROOT
-  resolves to the installed plugin's directory — which IS the parallel-plan-executor
+  resolves to the installed plugin's directory — `plugins/cys` of the agent-toolkit
   repo, so the command is zero-config. If instead you copied this file by hand to
   ~/.claude/commands/ (standalone /run-plan), replace the value above with the absolute
-  path of your clone (see README.md / README.es.md). Everything below refers to that
+  path of `plugins/cys` in your clone (see README.md). Everything below refers to that
   path as REPO. If REPO cannot be resolved (the variable is empty and no path was
   substituted), ask the user for the clone's absolute path before continuing.
 -->

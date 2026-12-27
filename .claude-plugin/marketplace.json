@@ -1,0 +1,11 @@
+{
+  "name": "bacsystem",
+  "owner": { "name": "bacsystem" },
+  "plugins": [
+    {
+      "name": "cys",
+      "source": "./plugins/cys",
+      "description": "Development methodology skills with parallel plan execution: design, plan, run, check. Shipping is done by agent-toolkit's git-flow skill."
+    }
+  ]
+}
