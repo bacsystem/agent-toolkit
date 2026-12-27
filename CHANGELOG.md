@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.4.3] - 2026-12-27
+
+### Añadido
+- Skill `project-context`: escribe o completa el archivo de contexto de un proyecto (`CLAUDE.md`, `AGENTS.md` o `GEMINI.md`) con los datos que pide el equipo de agentes. Deduce lo que puede del repositorio, pregunta el resto al dueño y no inventa nada. Trae `check.sh`, que dice qué puntos faltan o siguen pendientes.
+
 ## [0.4.2] - 2026-12-26
 
 ### Añadido
