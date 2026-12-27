@@ -5,6 +5,7 @@ Resumen de cada versión publicada, de la más nueva a la más antigua. El detal
 
 | Versión | Fecha | Resumen |
 |---|---|---|
+| [`v0.7.1`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.1) | 2026-12-27 | El repo anterior de `cys` se eliminó; la documentación deja de apuntar a él |
 | [`v0.7.0`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.0) | 2026-12-27 | El plugin `cys` pasa a este repo (`plugins/cys/`) y se instala desde su marketplace; `cys:ship` desaparece a favor de `git-flow`. **Hay que cambiar de marketplace** |
 | [`v0.5.1`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.5.1) | 2026-12-27 | `publish-repo` no da el visto bueno si queda la carpeta vieja, y los instaladores tienen `--help` |
 | [`v0.5.0`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.5.0) | 2026-12-27 | La skill `publicar-repo` pasa a llamarse `publish-repo`. **Hay que volver a correr el instalador** |

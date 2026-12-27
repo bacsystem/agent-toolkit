@@ -1,6 +1,6 @@
 {
   "name": "cys",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Development methodology skills with parallel plan execution: design, plan, run, check. Shipping is done by agent-toolkit's git-flow skill. Named after the author's twin daughters, Cielo y Sophia.",
   "author": {
     "name": "Christian Bacilio"

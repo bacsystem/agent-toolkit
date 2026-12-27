@@ -160,9 +160,8 @@ That's the whole flow — design, plan, and a real parallel run — with your
 approval at each gate. See [Using cys](#using-cys) for the full first-run
 walkthrough once you're past the quick version.
 
-**Coming from `bacsystem/parallel-plan-executor` (cys ≤ 0.6.24)?** That repo
-is being archived and points here. Remove its marketplace and install
-from this one:
+**Coming from the old `parallel-plan-executor` repo (cys ≤ 0.6.24)?** That
+repo no longer exists. Remove its marketplace and install from this one:
 
 ```
 /plugin marketplace remove bacsystem
@@ -212,8 +211,7 @@ manual file copying needed.
 
 Not available from agent-toolkit for now: the Gemini extension manifest and
 the Cursor plugin manifest only work at the root of a repo, and cys now
-lives in a subfolder. The archived repo still serves cys 0.6.24 for both
-(`gemini extensions install https://github.com/bacsystem/parallel-plan-executor`).
+lives in a subfolder, and the old standalone repo no longer exists.
 On those platforms `cys:run` was never available anyway: `cys:guide` tells
 you how to execute a plan's tasks yourself.
 
