@@ -34,16 +34,17 @@ test('la versión del plugin está sincronizada con package.json', () => {
   assert.equal(manifest.version, pkg.version);
 });
 
-test('marketplace.json se autohospeda apuntando a la raíz del repo', () => {
-  const market = JSON.parse(readFileSync(path.join(root, '.claude-plugin', 'marketplace.json'), 'utf8'));
+test('marketplace.json de la raíz de agent-toolkit publica cys desde plugins/cys', () => {
+  const market = JSON.parse(readFileSync(path.join(root, '..', '..', '.claude-plugin', 'marketplace.json'), 'utf8'));
   assert.equal(market.name, 'bacsystem');
-  assert.ok(Array.isArray(market.plugins) && market.plugins.length === 1);
-  assert.equal(market.plugins[0].name, 'cys');
-  assert.equal(market.plugins[0].source, './');
+  const cys = market.plugins.find((p) => p.name === 'cys');
+  assert.ok(cys, 'el marketplace debe listar el plugin cys');
+  assert.equal(cys.source, './plugins/cys');
+  assert.equal(cys.version, undefined, 'la versión vive solo en plugin.json; duplicarla hace que `claude plugin validate` avise');
 });
 
 test('el set de skills v1 del plugin está completo', () => {
-  const expected = ['check', 'design', 'guide', 'plan', 'ship'];
+  const expected = ['check', 'design', 'guide', 'plan'];
   const actual = readdirSync(skillsDir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name)
@@ -135,17 +136,14 @@ test('cada comando del plugin tiene frontmatter con description', () => {
   }
 });
 
-test('guide y ship documentan que se superponen cuando cys:run corre con openPr: true', () => {
+test('guide manda la etapa 5 a git-flow y documenta el solape con openPr: true', () => {
   const guide = readFileSync(path.join(skillsDir, 'guide', 'SKILL.md'), 'utf8');
-  const ship = readFileSync(path.join(skillsDir, 'ship', 'SKILL.md'), 'utf8');
   assert.ok(
     guide.includes('openPr: true') && guide.includes('Handoff agent'),
-    'cys:guide debe explicar cuándo cys:ship es redundante con el Handoff automático'
+    'cys:guide debe explicar cuándo git-flow es redundante con el Handoff automático'
   );
-  assert.ok(
-    ship.includes('openPr: true') && ship.includes('Not needed'),
-    'cys:ship debe aclarar que no hace falta invocarlo si cys:run ya abrió el PR solo'
-  );
+  assert.ok(guide.includes('git-flow'), 'cys:guide debe nombrar a git-flow como la skill de la etapa 5');
+  assert.ok(!guide.includes('cys:ship'), 'cys:ship ya no existe: guide no debe mandar a él');
 });
 
 test('guide documenta la convención .cys/pending.md y sus tres secciones fijas', () => {

@@ -16,7 +16,7 @@ Five stages, five skills — each stage's output is the next stage's input.
 | 2. Plan | `cys:plan` | spec → parser-ready plan (`docs/cys/plans/`) |
 | 3. Run | `cys:run` — the parallel-plan-executor Workflow (`/cys:run-plan`, or `/cys:flow` from an idea) | plan → implemented, reviewed, merged task branches |
 | 4. Check | `cys:check` | change → verdicts (spec PASS/FAIL + quality APPROVED/NEEDS_FIXES) |
-| 5. Ship | `cys:ship` | working tree → Conventional Commit, SemVer bump, PR |
+| 5. Ship | `git-flow` (from agent-toolkit, installed alongside cys) | working tree → Conventional Commit, SemVer bump, PR |
 
 See `docs/cys/diagram/flujo-cys-ecosystem.mmd` in the agent-toolkit repo for this same flow as a
 diagram, with each stage's input/output artifact and the two human gates
@@ -31,14 +31,17 @@ merge PRs.
 
 **Stage 5 overlaps with stage 3 when `openPr: true` was requested.** The
 Workflow's own Handoff agent (part of stage 3) already does everything
-`cys:ship` would do — classify commits, compute the SemVer bump, write
+`git-flow` would do — classify commits, compute the SemVer bump, write
 the PR title/body, push, create the PR — because the sandboxed `Workflow`
 script cannot invoke the `Skill` tool itself, so it carries a hand-rolled
-copy of the same conventions instead of calling `cys:ship` directly.
-Invoke `cys:ship` **only** when stage 3 ran without `openPr: true` (it
+copy of the same conventions instead of calling `git-flow` directly.
+Invoke `git-flow` **only** when stage 3 ran without `openPr: true` (it
 just leaves `handoff.md` with suggestions, nothing pushed), or for any
 change that never went through `cys:run` at all. Running both after an
-`openPr: true` run would just duplicate the PR-creation work.
+`openPr: true` run would just duplicate the PR-creation work. `git-flow`
+is not part of the cys plugin: it is the shipping skill of agent-toolkit,
+the repo cys lives in, and it also follows the target repo's own review
+rules (for example a required `/pr-review`).
 
 **On platforms other than Claude Code (Cursor, Gemini CLI), `cys:run`
 isn't available** — only stage 3's automated DAG scheduling, adversarial

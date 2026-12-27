@@ -1,4 +1,6 @@
-# parallel-plan-executor
+# cys (parallel-plan-executor)
+
+> Part of [agent-toolkit](https://github.com/bacsystem/agent-toolkit), under `plugins/cys/`.
 
 A Claude Code `Workflow` that executes a `cys:plan` implementation plan, running
 independent tasks in parallel via a dependency DAG inferred from each task's
@@ -44,7 +46,7 @@ Java/Spring Boot projects, nothing in the design is tied to a specific language.
 | `cys:plan` | spec → implementation plan |
 | `cys:run` | this repo's `Workflow` — launched via `/cys:run-plan` or `/cys:flow`. **Claude Code only.** |
 | `cys:check` | adversarial review / verification |
-| `cys:ship` | commit / SemVer bump / PR |
+| `git-flow` (agent-toolkit) | commit / SemVer bump / PR — not part of cys; installed alongside it |
 | `cys:guide` | index — which skill to use when |
 
 `/cys:flow` (Claude Code only) is the all-in-one entry point: give it a target
@@ -95,7 +97,7 @@ flowchart TD
     CHECK --> SHIP
     RUN -.-> SHIP
 
-    subgraph SHIP["5 · cys:ship"]
+    subgraph SHIP["5 · git-flow (agent-toolkit)"]
         S1["Classifies the change,\ncomputes SemVer"]
         S2["CHANGELOG + branch +\ncommit + PR"]
         S1 --> S2
@@ -140,12 +142,13 @@ final review already writes its own findings to `.cys/pending.md` for you.
 
 ## Quick Start
 
-The fast path, for Claude Code — no cloning, no building. Installing the
-plugin already materializes this whole repo (pre-built engine included)
-where Claude Code can run it:
+The fast path, for Claude Code — no cloning, no building. cys is published
+from the [agent-toolkit](https://github.com/bacsystem/agent-toolkit)
+marketplace; installing the plugin materializes `plugins/cys` (pre-built
+engine included) where Claude Code can run it:
 
 ```
-/plugin marketplace add bacsystem/parallel-plan-executor
+/plugin marketplace add bacsystem/agent-toolkit
 /plugin install cys@bacsystem
 ```
 
@@ -153,19 +156,27 @@ Then, from any Claude Code session:
 
 > `/cys:flow /absolute/path/to/your-project "describe what you want built"`
 
-That's the whole flow — design, plan, and (Claude Code only) a real
-parallel run — with your approval at each gate. See
-[Installing the cys plugin](#installing-the-cys-plugin) for Cursor and
-Gemini CLI, and [Using cys](#using-cys) for the full first-run walkthrough
-once you're past the quick version.
+That's the whole flow — design, plan, and a real parallel run — with your
+approval at each gate. See [Using cys](#using-cys) for the full first-run
+walkthrough once you're past the quick version.
 
-On other platforms (Cursor, Gemini CLI), the plugin gives you `cys:design`
-and `cys:plan`; `cys:guide` tells you how to execute the resulting plan's
-tasks yourself, since `cys:run`'s parallel engine is Claude Code only.
+**Coming from `bacsystem/parallel-plan-executor` (cys ≤ 0.6.24)?** That repo
+is archived and its marketplace redirects here, so `/plugin update cys`
+is enough. If the update does not pick it up, remove and re-add the
+marketplace:
+
+```
+/plugin marketplace remove bacsystem
+/plugin marketplace add bacsystem/agent-toolkit
+/plugin install cys@bacsystem
+```
+
+`cys:ship` is gone: the shipping stage is agent-toolkit's `git-flow` skill,
+installed with `scripts/instalar.sh` from the same repo.
 
 ## Installing the cys plugin
 
-cys's five non-engine skills (`design`, `plan`, `check`, `ship`, `guide`)
+cys's four non-engine skills (`design`, `plan`, `check`, `guide`)
 are plain Markdown with no Claude-Code-specific coupling, so they're
 shared as-is — same `skills/` directory, no forked copy — across every
 platform below. `cys:run` (parallel execution, the DAG scheduler,
@@ -178,99 +189,34 @@ yourself once `cys:plan` has produced one.
 Install from this repo's self-hosted marketplace:
 
 ```
-/plugin marketplace add bacsystem/parallel-plan-executor
+/plugin marketplace add bacsystem/agent-toolkit
 /plugin install cys@bacsystem
 ```
 
 The first line resolves the short `owner/repo` GitHub form. Two equivalent
-alternatives, if you need them:
+alternatives, if you need them (the marketplace file is at the repo root and
+points at `plugins/cys`):
 
 ```
 # Full GitHub URL instead of the short form
-/plugin marketplace add https://github.com/bacsystem/parallel-plan-executor
+/plugin marketplace add https://github.com/bacsystem/agent-toolkit
 
 # A local clone instead of GitHub (e.g. to test uncommitted changes)
 /plugin marketplace add /absolute/path/to/your/clone
 ```
 
-Installing the plugin also exposes this repo's `commands/run-plan.md` as the
+Installing the plugin also exposes `plugins/cys/commands/run-plan.md` as the
 `/cys:run-plan` slash command, and `commands/flow.md` as `/cys:flow` — no
 manual file copying needed.
 
-### Cursor
+### Cursor and Gemini CLI
 
-Cursor doesn't have a `/plugin marketplace add <repo>`-style command like
-Claude Code, but it does have a "from a local repo" install path in its
-own Settings UI (confirmed working — Cursor's plugin UI changed after
-this section was first written, so trust these steps over any older
-screenshot you find elsewhere):
-
-1. Clone this repo (see [Building from source](#building-from-source) below — for just
-   the skills, cloning is enough, you don't need to build the workflow
-   artifact or run its test suite).
-2. In Cursor: **Settings → Plugins** (or the **Customize** panel, if
-   your version has moved plugin management there) → **+ Add** →
-   **From Local Repo** → point it at your clone's absolute path.
-3. `cys` shows up under a "Bacsystem" group (from `plugin.json`'s
-   `author` field) with an **Add** button — click it. Once it says
-   **Added**, the skills are live, no reload needed.
-
-Invoke skills the same way you would any other Cursor skill (e.g.
-`/design`, `/plan`).
-
-<details>
-<summary>Fallback: symlink into Cursor's local plugins folder</summary>
-
-If your Cursor version doesn't have the "From Local Repo" flow, the
-older documented mechanism still works: link the clone into Cursor's
-local plugins folder (`~/.cursor/plugins/local/<name>` on macOS/Linux,
-per [Cursor's plugin docs](https://cursor.com/docs/plugins)). A symlink
-is preferred over a copy so future `git pull`s stay picked up — **always
-use the clone's absolute path as the link target**, not a relative one
-(a relative target resolves against the symlink's own directory, not
-wherever you ran the command from, and silently breaks):
-
-**macOS / Linux:**
-```
-mkdir -p ~/.cursor/plugins/local
-ln -s /absolute/path/to/your/clone ~/.cursor/plugins/local/cys
-```
-
-**Windows (PowerShell):**
-```powershell
-New-Item -ItemType Directory -Force "$env:USERPROFILE\.cursor\plugins\local" | Out-Null
-New-Item -ItemType Junction -Path "$env:USERPROFILE\.cursor\plugins\local\cys" -Target "C:\absolute\path\to\your\clone"
-```
-A junction (`New-Item -ItemType Junction`, or `mklink /J` from `cmd.exe`)
-works without admin rights, unlike a regular directory symlink
-(`New-Item -ItemType SymbolicLink` / `mklink /D`), which needs either an
-elevated prompt or Developer Mode enabled.
-
-Then reload Cursor (Command Palette → "Developer: Reload Window") to
-pick it up.
-</details>
-
-### Gemini CLI
-
-The five non-engine skills (`design`, `plan`, `check`, `ship`, `guide`)
-also work in [Gemini CLI](https://geminicli.com), via its native Agent
-Skills feature — no forked copy, `skills/` is discovered as-is by
-directory-name convention (no manifest field needed, unlike Cursor).
-
-Install:
-
-```
-gemini extensions install https://github.com/bacsystem/parallel-plan-executor
-```
-
-This clones the whole repo to `~/.gemini/extensions/cys/` and makes the
-skills available in every project — not just the one you ran the
-command from. Since install copies rather than tracks the repo live, run
-`gemini extensions update cys` to pick up future releases.
-
-`cys:run`'s parallel execution stays Claude-Code-only (see
-[Building from source](#building-from-source) below): on Gemini CLI,
-`cys:guide` tells you how to execute a plan's tasks yourself instead.
+Not available from agent-toolkit for now: the Gemini extension manifest and
+the Cursor plugin manifest only work at the root of a repo, and cys now
+lives in a subfolder. The archived repo still serves cys 0.6.24 for both
+(`gemini extensions install https://github.com/bacsystem/parallel-plan-executor`).
+On those platforms `cys:run` was never available anyway: `cys:guide` tells
+you how to execute a plan's tasks yourself.
 
 ## One-time permissions setup (merges)
 
@@ -474,8 +420,8 @@ every time, this repo ships a Claude Code custom slash command that wraps it:
    meant to be invoked against other projects, not just the one it happens to live in.
 
 2. Open the copied file and replace the `REPO = ...` placeholder near the top with the
-   absolute path where you cloned **this** repo (`parallel-plan-executor`), e.g.
-   `REPO = /home/you/parallel-plan-executor`. This is the one thing you must edit — the
+   absolute path of `plugins/cys` inside your clone of agent-toolkit, e.g.
+   `REPO = /home/you/agent-toolkit/plugins/cys`. This is the one thing you must edit — the
    command has no other way to find the workflow script.
 
 3. That's it — no restart needed. Claude Code picks up commands under `.claude/commands/`
@@ -572,8 +518,8 @@ already gives you a ready-to-run, pre-built copy.
 #    WHERE: anywhere you like — your home folder, a tools directory, etc.
 #    It does NOT need to be inside .claude/, and it does NOT need to live next to
 #    the projects you'll automate; every path you pass it later is absolute.
-git clone <this-repo-url> parallel-plan-executor
-cd parallel-plan-executor
+git clone https://github.com/bacsystem/agent-toolkit.git
+cd agent-toolkit/plugins/cys
 
 # 2. Check your Node version (must be >= 20)
 node --version
@@ -646,8 +592,7 @@ so task merges don't get blocked mid-run.
 ## Reporting bugs & contributing
 
 Open an issue at
-[github.com/bacsystem/parallel-plan-executor/issues](https://github.com/bacsystem/parallel-plan-executor/issues)
-(the bug report template will guide you). The single most useful thing
+[github.com/bacsystem/agent-toolkit/issues](https://github.com/bacsystem/agent-toolkit/issues). The single most useful thing
 you can attach is something cys already generated for you — no need to
 write a fresh repro from scratch:
 
