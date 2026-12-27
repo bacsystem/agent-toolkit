@@ -36,7 +36,8 @@ asistente. Para cambios que mueven o borran skills, trabaja en un worktree apart
   No los crees a mano, salvo que el workflow no haya corrido o haya fallado: entonces el dueño del
   repo lo vuelve a correr, y solo crea lo que falte. Si no se puede, crea el tag sobre el commit del
   merge, con `git tag -a vX.Y.Z -m "vX.Y.Z" <commit>` y `git push origin vX.Y.Z`, y la release con
-  `gh release create vX.Y.Z --verify-tag --title vX.Y.Z --generate-notes`.
+  `gh release create vX.Y.Z --verify-tag --title vX.Y.Z --generate-notes` (más
+  `--latest=false` si ya hay una versión más nueva).
 
 ## Pruebas
 
