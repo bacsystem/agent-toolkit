@@ -13,6 +13,15 @@
 # antes de enlazar: nada se borra.
 set -euo pipefail
 
+target="${1:---all}"
+uso="Uso: $0 [--all | --claude | --gemini | destino_personalizado]"
+[ "$#" -le 1 ] || { echo "$uso" >&2; exit 2; }
+case "$target" in
+  --all | --claude | --gemini) ;;
+  -h | --help) echo "$uso"; exit 0 ;;
+  -*) echo "$uso" >&2; exit 2 ;;
+esac
+
 case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN*)
     echo "En Windows ejecuta: powershell -ExecutionPolicy Bypass -File scripts/instalar-agentes.ps1" >&2
@@ -134,8 +143,6 @@ instalar_gemini() {
 
   echo "Instalados $count agentes ($nombre_entorno): $base_destino/<nombre>/agent.md"
 }
-
-target="${1:---all}"
 
 case "$target" in
   --claude)

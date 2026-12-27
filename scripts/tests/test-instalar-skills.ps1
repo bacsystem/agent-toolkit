@@ -106,8 +106,22 @@ try {
     if ($env:GITHUB_ACTIONS) {
         Run 'claude' '-Target' | Out-Null
         Check 'perfil aislado: -Target claude escribe en el perfil temporal' (ApuntaAlRepo "$perfil\.claude\skills\$skill")
+
+        # 10: la ayuda muestra el uso y una opción desconocida falla; ninguna instala nada.
+        # También solo en la CI: si fallara, instalaría en el perfil.
+        foreach ($s in 'instalar.ps1', 'instalar-skills.ps1', 'instalar-agentes.ps1') {
+            foreach ($caso in @('-Help', 0), @('-h', 0), @('--help', 0), @('-Otra', 2)) {
+                $op, $esperado = $caso
+                $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+                $out = & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo "scripts\$s") $op 2>&1 | Out-String
+                $code = $LASTEXITCODE; $ErrorActionPreference = $eap
+                Check "$s ${op}: sale con $esperado" ($code -eq $esperado) "código $code`n$out"
+                Check "$s ${op}: muestra el uso" ($out -match 'Uso: ') $out
+                Check "$s ${op}: no instala nada" (-not ($out -match 'nlazado|Instalados') -and -not (Existe "$perfil\.gemini") -and -not (Existe "$perfil\.claude\agents")) $out
+            }
+        }
     }
-    Write-Host 'OK: instalar-skills.ps1 pasa todas las pruebas (reglas 1-6, 8)'
+    Write-Host 'OK: instalar-skills.ps1 pasa todas las pruebas (reglas 1-6, 8, 10)'
 } finally {
     foreach ($v in $original.Keys) {
         if ($null -eq $original[$v]) { Remove-Item -LiteralPath "Env:$v" -ErrorAction SilentlyContinue }
@@ -116,3 +130,5 @@ try {
     Set-Location $env:TEMP 2>$null
     Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
 }
+# El último caso sale con 2 a propósito: sin esto, la CI tomaría ese código como el de la prueba.
+exit 0

@@ -774,6 +774,26 @@ def carpeta_por_defecto(c):
     c.espera(0)
 
 
+def carpeta_anterior(c):
+    """Con la carpeta vieja todavía ahí no hay APTO, aunque la lista nueva exista y no encuentre nada."""
+    carpeta = c.casa / ".config" / "publish-repo"
+    carpeta.mkdir(parents=True)
+    (carpeta / "terminos.txt").write_text("Otro Cliente\n", encoding="utf-8")
+    anterior = carpeta.with_name("publicar-repo")
+    anterior.mkdir()
+    (anterior / "terminos.txt").write_text("Banco Norte\n", encoding="utf-8")
+    c.commit({"a.txt": "para Banco Norte\n"})
+    c.carpeta_por_defecto = True
+    c.espera(2, "todavía existe", str(anterior))
+    c.carpeta_por_defecto = False  # con --terminos la lista la elige el usuario
+    c.espera(0)
+    c.carpeta_por_defecto = True
+    shutil.rmtree(str(anterior))
+    c.espera(0)
+    anterior.symlink_to(carpeta, target_is_directory=True)  # la misma carpeta con los dos nombres
+    c.espera(0)
+
+
 def terminos_vacios(c):
     c.terminos.write_text("# ninguno\n")
     c.espera(0, "está vacía")

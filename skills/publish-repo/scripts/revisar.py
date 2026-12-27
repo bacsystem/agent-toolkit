@@ -37,6 +37,7 @@ from pathlib import Path
 
 BLOQUEA, DECIDE = "BLOQUEA", "DECIDE"
 CONFIG = Path.home() / ".config" / "publish-repo"
+CONFIG_ANTERIOR = CONFIG.with_name("publicar-repo")  # hasta la 0.4.3
 SALIDA_FUGAS = 10  # gitleaks usa 1 tanto para «hay fugas» como para «fallé»
 
 # Reglas de serie de gitleaks más una que no trae: la clave dentro de una URL. Aquí solo sirve para lo
@@ -1011,6 +1012,12 @@ def revisar(args, tmp, informe):
         if meta.get("has_wiki"):
             piezas += anotar_fallo(informe, lambda: piezas_de_wiki(tmp, args.repo, informe)) or []
         avisos_de_github(args.repo, meta, informe)
+    # Con --terminos la lista la elige el usuario. Si una carpeta es un enlace a la otra, es la misma lista.
+    if not args.terminos and CONFIG_ANTERIOR.is_dir() and not (CONFIG.is_dir() and CONFIG.samefile(CONFIG_ANTERIOR)):
+        informe.fallos.append(
+            "todavía existe %s, la carpeta anterior, y sus términos no se buscaron. Pasa a %s lo que falte y bórrala"
+            % (CONFIG_ANTERIOR, CONFIG)
+        )
     revisar_archivos_y_privados(piezas, leer_o_anotar(ruta_terminos, informe), informe)
     revisar_secretos(tmp, piezas, informe)
     return alcance
