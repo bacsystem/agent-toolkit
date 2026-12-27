@@ -29,7 +29,9 @@ Skip when the owner only wants one line changed: edit the file directly.
   files (not links to each other), ask which one is the source before writing.
 - None exists: create the one the current assistant loads (`CLAUDE.md` in Claude
   Code, `GEMINI.md` in Gemini / Antigravity) and offer a link so the other one
-  reads the same file (`ln -s CLAUDE.md GEMINI.md`). On Windows a link may need
+  reads the same file. The link is the name that does not exist yet and points to
+  the file just created: `ln -s CLAUDE.md GEMINI.md` after creating `CLAUDE.md`,
+  `ln -s GEMINI.md CLAUDE.md` after creating `GEMINI.md`. On Windows a link may need
   extra permissions: say so instead of failing silently.
 
 ## The points, and where each comes from
@@ -37,16 +39,16 @@ Skip when the owner only wants one line changed: edit the file directly.
 | # | Point | Deduce from | Ask the owner |
 |---|---|---|---|
 | 1 | Product, users and roles | README, role names in the code | What it is for and who uses it, when the README does not say |
-| 2 | Commands: build, full suite, lint, typecheck, each with its success signal; which tests are expensive | `package.json` scripts, `Makefile`, Gradle/Maven files, `go.mod`, CI workflows | Which tests are too slow to run every time |
+| 2 | Stack and commands: languages and frameworks with their versions; build, full suite, lint, typecheck, each with its success signal; which tests are expensive | `package.json` scripts, `Makefile`, Gradle/Maven files, `go.mod`, CI workflows | Which tests are too slow to run every time |
 | 3 | Architecture: modules, dependency rules and the test that checks them; critical flows | Folder layout, build modules, architecture tests | Flows that must not be touched without understanding them |
-| 3b | Load and deployment: target load, number of instances, balancer or proxy, load-test tool | Deploy files, compose or orchestrator manifests | Target load (concurrent users, requests per second, p95). Never deduced |
+| 3b | Load and deployment: target load, number of instances, balancer or proxy, load-test tool and where the load tests live | Deploy files, compose or orchestrator manifests | Target load (concurrent users, requests per second, p95). Never deduced |
 | 4 | File ownership by role | Folder layout, `CODEOWNERS` | Which role owns each folder and the shared configuration |
-| 5 | Branches and pull requests: base branch, protected branches, merge method, when issues close | `git branch -r`, `gh repo view`, branch protection, recent merged PRs | Anything the repository settings do not show |
+| 5 | Branches and pull requests: base branch, protected branches, merge method, whether stacked PRs are used, when issues close | `git branch -r`, `gh repo view`, branch protection, recent merged PRs | Anything the repository settings do not show |
 | 6 | Migrations: tool, folder, who reserves the numbers | Migration folders, build dependencies | Who reserves the numbers |
 | 7 | Docs and ADRs: where they live, whether they are versioned | `docs/`, ADR folders | — |
 | 8 | Secrets: **names** of the variables never published, rotation procedure | `.env.example`, config files, CI secret names | Rotation procedure |
 | 9 | Publication: whether the repo is public, what must stay out of issues and PRs | `gh repo view --json visibility` | What counts as private (clients, data) |
-| 10 | Project memory (optional) | The existing context file | Only if the owner uses one |
+| 10 | Project memory (optional): where it is consulted and how each session is recorded | The existing context file | Only if the owner uses one |
 
 A point that does not apply is written down as such ("Migraciones: no aplica"),
 never left out: an absent point reads as forgotten.
@@ -54,8 +56,9 @@ never left out: an absent point reads as forgotten.
 ## Workflow
 
 1. **Check what is there.** From the project root, run
-   `bash <this-skill-folder>/scripts/check.sh` (optionally with the file as
-   argument). It lists the points with no mention (`MISSING`) and the lines
+   `bash <this-skill-folder>/scripts/check.sh <context-file>`. Without an
+   argument it checks only the first of `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`:
+   when several real files exist, run it on each. It lists the points with no mention (`MISSING`) and the lines
    still marked pending (`PENDING`). Exit 0 complete, 1 something missing or
    pending, 2 no context file. It only looks for words: read the file too, a
    point it finds may be vague or out of date.
@@ -69,7 +72,8 @@ never left out: an absent point reads as forgotten.
    existing one, only the additions, each under the section where it will go.
    Say for each fact whether it was deduced (and from where) or answered by the
    owner. Write after their OK.
-5. **Check again** with the script and report in a few lines: points covered,
+5. **Check again**, naming the file that was written (`check.sh <that-file>`),
+   and report in a few lines: points covered,
    points pending and who has to answer them.
 
 ## Rules

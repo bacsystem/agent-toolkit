@@ -7,6 +7,7 @@
 # Read-only. Output: one line per finding.
 #   MISSING <id> <what>          no mention of that point
 #   PENDING <file>:<line>: ...   a line still marked PENDIENTE, PENDING or TODO:
+#                                (a name like PENDING_JOBS is not a mark)
 #   NOTE ...                     optional point, never fails the check
 # Exit: 0 every required point is mentioned and nothing is pending
 #       1 something is missing or pending
@@ -57,7 +58,7 @@ EOF
 pending=0
 while IFS= read -r line; do
   echo "PENDING $file:$line"; pending=$((pending + 1))
-done < <(grep -En -- "${W}(PENDIENTE|PENDING|TODO:)" "$file" || true)
+done < <(grep -En -- "${W}((PENDIENTE|PENDING)${E}|TODO:)" "$file" || true)
 
 grep -Eiq -- "${W}(memoria|memory)${E}" "$file" \
   || echo "NOTE 10 project memory is not mentioned (optional)"

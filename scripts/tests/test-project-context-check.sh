@@ -4,6 +4,8 @@
 # Uso: scripts/tests/test-project-context-check.sh [ruta a check.sh]
 set -u
 script="${1:-$(cd "$(dirname "$0")/../.." && pwd)/skills/project-context/scripts/check.sh}"
+[ -f "$script" ] || { echo "no existe: $script"; exit 1; }
+script="$(cd "$(dirname "$script")" && pwd)/$(basename "$script")"   # absoluta: las pruebas cambian de carpeta
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 fallos=0
@@ -68,6 +70,11 @@ contiene "pendiente: exit 1" "exit=1" "$out"
 contiene "TODO: cuenta como pendiente" "PENDING todo.md:12:" "$(corre todo.md)"
 { completo; echo 'Revisamos todo: nada pendiente.'; } > "$T/todo2.md"
 contiene "«todo:» y «pendiente» en minúsculas no cuentan" "exit=0" "$(corre todo2.md)"
+
+{ completo; echo 'Secretos: PENDING_API_TOKEN y PENDIENTE_X no se publican.'; } > "$T/var.md"
+contiene "un nombre de variable que empieza con PENDING no es una marca" "exit=0" "$(corre var.md)"
+{ completo; echo 'TODO:definir la carga'; } > "$T/todo3.md"
+contiene "TODO: sin espacio también cuenta" "PENDING todo3.md:12:" "$(corre todo3.md)"
 
 # 5. Una palabra parecida no cuenta como el punto
 completo | sed '1d' > "$T/prod.md"; echo 'Se despliega a production y a productos.example' >> "$T/prod.md"
