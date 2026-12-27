@@ -51,6 +51,7 @@ bash scripts/tests/test-agentes.sh
 bash scripts/tests/test-versiones.sh
 bash scripts/tests/test-docs-sync-check.sh
 bash scripts/tests/test-retro-collect.sh
+bash scripts/tests/test-project-context-check.sh
 bash skills/git-flow/scripts/test-next-version.sh
 python3 scripts/tests/test-guarda-git.py
 python3 scripts/tests/test-publicar-repo.py          # la más lenta; necesita gitleaks

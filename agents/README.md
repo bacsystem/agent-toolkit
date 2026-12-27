@@ -72,6 +72,9 @@ funcione sin adivinar, ese archivo debe decir:
 > [!TIP]
 > **Compatibilidad dual:** Puedes crear un enlace simbólico en tus proyectos (`ln -s CLAUDE.md GEMINI.md`) o utilizar el archivo neutral `AGENTS.md`. De esta forma, tanto Claude Code como Gemini / Antigravity leerán exactamente el mismo contrato.
 
+El skill [`project-context`](../skills/project-context) escribe o completa ese archivo: deduce lo que
+puede del repositorio, pregunta el resto y dice qué puntos faltan.
+
 Si a un agente le falta uno de estos datos, lo pregunta en vez de inventarlo. Si
 el archivo de contexto contradice al agente, manda el del proyecto.
 
