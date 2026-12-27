@@ -39,6 +39,20 @@ Vuelve a correr el instalador, borra el enlace viejo (`publicar-repo`, en `~/.cl
 falten en cada archivo y borra la vieja. Mientras la vieja exista, la revisión no da APTO, salvo
 que le indiques la lista con `--terminos`.
 
+### Plugin `cys`
+
+`cys` es el flujo de desarrollo del repo (diseño → plan → ejecución paralela → revisión), para Claude
+Code. Se instala como plugin, aparte de las skills y agentes:
+
+```
+/plugin marketplace add bacsystem/agent-toolkit
+/plugin install cys@bacsystem
+```
+
+Si lo tenías instalado desde `bacsystem/parallel-plan-executor` (hasta la 0.6.24), ese repo está
+archivado y su marketplace redirige aquí: basta `/plugin update cys`. Si no lo toma, quita el
+marketplace (`/plugin marketplace remove bacsystem`) y vuelve a correr los dos comandos de arriba.
+
 ## Skills
 
 El detalle de cada una está en su `SKILL.md`.
@@ -64,6 +78,24 @@ Detalle en [`agents/`](./agents).
 [`guarda-git`](./hooks) bloquea `--no-verify` y `git push --force` en Claude Code. Es opcional y se
 instala aparte, con `./scripts/instalar-hooks.sh`.
 
+## cys
+
+Un flujo completo para construir algo a partir de una idea, con la ejecución en paralelo como
+diferencia: las tareas independientes del plan corren a la vez, cada una en su worktree, con revisión
+y merge en orden. Se usa desde Claude Code con `/cys:flow <ruta-del-repo> "<idea>"`, o
+`/cys:run-plan` si ya hay un plan aprobado. El detalle está en
+[`plugins/cys/README.md`](./plugins/cys/README.md) (en inglés).
+
+| Etapa | Skill | Qué produce |
+|---|---|---|
+| 1. Diseño | `cys:design` | especificación aprobada |
+| 2. Plan | `cys:plan` | plan con tareas que el motor puede repartir |
+| 3. Ejecución | `cys:run` (`/cys:run-plan`, `/cys:flow`) | ramas implementadas, revisadas y mergeadas |
+| 4. Revisión | `cys:check` | veredictos de cada tarea |
+| 5. Envío | `git-flow` (de este repo) | commit, versión y PR |
+
+`cys:guide` es el índice: dice qué skill toca según lo que ya exista.
+
 ## Estructura
 
 ```
@@ -71,8 +103,10 @@ agent-toolkit/
 ├── skills/<nombre>/SKILL.md
 ├── agents/<nombre>.md
 ├── hooks/
+├── plugins/cys/      # plugin cys: skills, comandos y motor Node
 ├── scripts/          # instaladores y pruebas
-└── docs/             # diseños y planes
+├── .claude-plugin/   # marketplace que publica cys
+└── docs/             # diseños y planes (superpowers/ y cys/ son históricos)
 ```
 
 ## Contribuir
