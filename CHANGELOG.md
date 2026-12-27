@@ -8,8 +8,8 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 ## [0.5.1] - 2026-12-27
 
 ### Corregido
-- `publish-repo`: no da APTO mientras exista `~/.config/publicar-repo`, la carpeta anterior a la 0.5.0. Antes, con las dos carpetas a la vez, solo leía la nueva y no avisaba de los términos que estaban solo en la vieja.
-- `instalar.sh`, `instalar-skills.sh` e `instalar-agentes.sh`: `--help` y `-h` muestran el uso, y una opción desconocida da error. Antes las tomaban como carpeta de destino.
+- `publish-repo`: no da APTO mientras exista `~/.config/publicar-repo`, la carpeta anterior a la 0.5.0, salvo que se le pase la lista con `--terminos`. Antes, con las dos carpetas a la vez, solo leía la nueva y no avisaba de los términos que estaban solo en la vieja.
+- Instaladores de skills y agentes, en bash y en PowerShell: la ayuda (`--help` o `-h`) muestra el uso, y una opción desconocida da error. Antes, los de bash las tomaban como carpeta de destino y los de PowerShell instalaban todo. Los de bash también rechazan más de un argumento.
 - `instalar.sh` ya no acepta una carpeta como destino, que nunca estuvo documentada: ponía los enlaces de las skills dentro de `agents/`. Para otra carpeta, usa `instalar-skills.sh` o `instalar-agentes.sh`.
 
 ## [0.5.0] - 2026-12-27

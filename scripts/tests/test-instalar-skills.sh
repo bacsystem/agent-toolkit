@@ -81,11 +81,16 @@ for s in instalar.sh instalar-skills.sh instalar-agentes.sh; do
   for op in --help -h; do
     code=0; out="$(cd "$T/ayuda" && bash "$repo/scripts/$s" "$op" 2>&1)" || code=$?
     check "$s $op: sale con 0" test "$code" -eq 0
-    check "$s $op: solo muestra el uso" grep -qx "Uso: .*--gemini.*" <<<"$out"
+    check "$s $op: muestra el uso" grep -qx "Uso: .*--gemini.*" <<<"$out"
+    check "$s $op: no muestra nada más" test "$(wc -l <<<"$out")" -eq 1
   done
   code=0; out="$(cd "$T/ayuda" && bash "$repo/scripts/$s" --otra 2>&1)" || code=$?
   check "$s --otra: sale con 2" test "$code" -eq 2
   check "$s --otra: muestra el uso" grep -q "^Uso: " <<<"$out"
+  for op in --help --otra; do
+    code=0; (cd "$T/ayuda" && bash "$repo/scripts/$s" --claude "$op") >/dev/null 2>&1 || code=$?
+    check "$s --claude $op: sale con 2" test "$code" -eq 2
+  done
 done
 # instalar.sh no acepta una carpeta: los agentes y las skills acabarían en la misma
 code=0; bash "$repo/scripts/instalar.sh" "$T/ayuda/carpeta" >/dev/null 2>&1 || code=$?

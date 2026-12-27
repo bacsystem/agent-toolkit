@@ -15,6 +15,7 @@ set -euo pipefail
 
 target="${1:---all}"
 uso="Uso: $0 [--all | --claude | --gemini | destino_personalizado]"
+[ "$#" -le 1 ] || { echo "$uso" >&2; exit 2; }
 case "$target" in
   --all | --claude | --gemini) ;;
   -h | --help) echo "$uso"; exit 0 ;;

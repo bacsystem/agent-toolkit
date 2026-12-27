@@ -785,7 +785,12 @@ def carpeta_anterior(c):
     c.commit({"a.txt": "para Banco Norte\n"})
     c.carpeta_por_defecto = True
     c.espera(2, "todavía existe", str(anterior))
+    c.carpeta_por_defecto = False  # con --terminos la lista la elige el usuario
+    c.espera(0)
+    c.carpeta_por_defecto = True
     shutil.rmtree(str(anterior))
+    c.espera(0)
+    anterior.symlink_to(carpeta, target_is_directory=True)  # la misma carpeta con los dos nombres
     c.espera(0)
 
 

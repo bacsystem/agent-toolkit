@@ -15,9 +15,15 @@
 param(
     [ValidateSet('all', 'claude', 'gemini')]
     [string]$Target = 'all',
-    [string]$Destino = ''
+    [string]$Destino = '',
+    [switch]$Help
 )
 $ErrorActionPreference = 'Stop'
+
+# Una opción desconocida no da error en PowerShell: queda en $args.
+$uso = 'Uso: scripts\instalar-skills.ps1 [-Target all|claude|gemini | -Destino <ruta>]'
+if ($Help -or $args -contains '--help') { Write-Output $uso; exit 0 }
+if ($args.Count -gt 0) { [Console]::Error.WriteLine($uso); exit 2 }
 
 $raizSkills = Join-Path (Split-Path -Parent $PSScriptRoot) 'skills'
 

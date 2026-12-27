@@ -1012,7 +1012,8 @@ def revisar(args, tmp, informe):
         if meta.get("has_wiki"):
             piezas += anotar_fallo(informe, lambda: piezas_de_wiki(tmp, args.repo, informe)) or []
         avisos_de_github(args.repo, meta, informe)
-    if not args.terminos and CONFIG_ANTERIOR.is_dir():
+    # Con --terminos la lista la elige el usuario. Si una carpeta es un enlace a la otra, es la misma lista.
+    if not args.terminos and CONFIG_ANTERIOR.is_dir() and not (CONFIG.is_dir() and CONFIG.samefile(CONFIG_ANTERIOR)):
         informe.fallos.append(
             "todavía existe %s, la carpeta anterior, y sus términos no se buscaron. Pasa a %s lo que falte y bórrala"
             % (CONFIG_ANTERIOR, CONFIG)
