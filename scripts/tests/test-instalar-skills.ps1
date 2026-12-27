@@ -130,3 +130,5 @@ try {
     Set-Location $env:TEMP 2>$null
     Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
 }
+# El último caso sale con 2 a propósito: sin esto, la CI tomaría ese código como el de la prueba.
+exit 0
