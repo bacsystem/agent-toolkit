@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.2] - 2026-12-27
+
+### Agregado
+- Diagramas nuevos de `cys` en `plugins/cys/diagrams/`: el flujo de cinco etapas con sus dos puertas humanas (`flow`, y `flujo` en español) y lo que hace la ejecución con cada tarea (`engine`, y `motor` en español). Van en Mermaid, que GitHub dibuja en los README, y en SVG para donde no se dibuje. Sustituyen al diagrama viejo, que todavía nombraba `cys:ship` y decía que el motor nunca abría PR. `test-cys-plugin.sh` comprueba que cada fuente tiene su SVG y que los README los enlazan.
+
 ## [0.7.1] - 2026-12-27
 
 ### Cambiado

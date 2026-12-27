@@ -1,0 +1,44 @@
+%% cys flow: five stages, two human gates. Source of plugins/cys/diagrams/flow.svg
+flowchart LR
+    IDEA(["Idea"])
+
+    subgraph S1["1 · cys:design"]
+        direction TB
+        D1["Dialogue, one question at a time"] --> D2[/"Spec<br/>docs/cys/specs/"/]
+    end
+
+    G1{{"Human gate<br/>spec approved?"}}
+
+    subgraph S2["2 · cys:plan"]
+        direction TB
+        P1["Numbered tasks<br/>Files · Consumes · Produces"] --> P2[/"Plan<br/>docs/cys/plans/"/]
+    end
+
+    subgraph S3["3 · cys:run  (/cys:run-plan)"]
+        direction TB
+        R1["Dependency graph<br/>from the plan"] --> R2["Independent tasks<br/>run in parallel"] --> R3[/"Integration branch<br/>+ .cys/ reports"/]
+    end
+
+    subgraph S4["4 · cys:check"]
+        direction TB
+        C1["Adversarial review<br/>PASS/FAIL · APPROVED/NEEDS_FIXES"]
+    end
+
+    subgraph S5["5 · git-flow  (agent-toolkit)"]
+        direction TB
+        F1["CHANGELOG · version<br/>commit · PR"]
+    end
+
+    G2{{"Human gate<br/>PR merged?"}}
+    DONE(["Change integrated"])
+
+    IDEA --> S1 --> G1
+    G1 -- "no: revise" --> S1
+    G1 -- "yes" --> S2 --> S3 --> S4 --> S5 --> G2 --> DONE
+
+    classDef gate fill:#8a6d1a,color:#fff,stroke:#8a6d1a
+    classDef done fill:#1a6b2a,color:#fff,stroke:#1a6b2a
+    classDef art fill:#eef3fb,stroke:#5b7bb4,color:#1b2a44
+    class G1,G2 gate
+    class DONE done
+    class D2,P2,R3 art

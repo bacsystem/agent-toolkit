@@ -1,0 +1,41 @@
+%% cys:run, the parallel-plan-executor Workflow: what happens to each task. Source of plugins/cys/diagrams/engine.svg
+flowchart TD
+    PLAN[/"Approved plan"/] --> PARSE["bin/parse-plan.js<br/>tasks + dependency graph<br/>(Produces → Consumes, shared files)"]
+    PARSE --> WF["Workflow starts<br/>one pipeline per task"]
+
+    subgraph TASK["Per task — starts as soon as ITS dependencies are done"]
+        direction TB
+        WAIT{"Dependencies<br/>done?"}
+        WAIT -- "one failed" --> SKIP["SKIP<br/>(cascades to everything<br/>that depends on it)"]
+        WAIT -- "yes" --> IMPL["IMPLEMENT<br/>own git worktree, branch task-N<br/>reads only its brief, TDD"]
+        IMPL --> REV["REVIEW<br/>spec PASS/FAIL<br/>quality APPROVED/NEEDS_FIXES"]
+        REV -- "ok" --> MERGE
+        REV -- "not ok" --> FIX["FIX<br/>one round, same branch"] --> REV2["RE-REVIEW"]
+        REV2 -- "ok" --> MERGE
+        REV2 -- "not ok" --> FAIL["FAILED"]
+        IMPL -- "BLOCKED /<br/>NEEDS_CONTEXT" --> FAIL
+        MERGE["MERGE into the integration branch<br/>one at a time, graph order"]
+        MERGE -- "conflict" --> FAIL
+        MERGE -- "merged" --> DONE["DONE"]
+        FAIL --> SKIP
+    end
+
+    WF --> TASK
+    DONE --> ALL
+    SKIP --> ALL
+
+    ALL{"All tasks settled?"}
+    ALL -- "≥ 1 merged" --> FINAL["FINAL REVIEW<br/>whole branch vs whole plan"]
+    ALL -- "none merged" --> REPORT
+    FINAL --> REPORT["Report + .cys/handoff.md<br/>done / failed / skipped per task"]
+    REPORT -- "openPr: true" --> PR["Push + PR<br/>(never merges it)"]
+    REPORT -- "otherwise" --> HAND["Hand-off to git-flow"]
+
+    classDef bad fill:#8b1a1a,color:#fff,stroke:#8b1a1a
+    classDef warn fill:#8a6d1a,color:#fff,stroke:#8a6d1a
+    classDef good fill:#1a6b2a,color:#fff,stroke:#1a6b2a
+    classDef info fill:#1a4a8b,color:#fff,stroke:#1a4a8b
+    class FAIL bad
+    class SKIP warn
+    class DONE good
+    class FINAL info
