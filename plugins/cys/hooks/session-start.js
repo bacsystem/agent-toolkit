@@ -6,7 +6,7 @@
 //
 // Design: docs/superpowers/specs/2026-12-27-cys-session-hook-design.md (agent-toolkit repo).
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,20 +20,34 @@ export const STAGES = [
 
 const MAX_READ = 64 * 1024;
 const CONTEXT_FILES = ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'];
+// Everything that comes from the project ends up in the assistant's context, so only plain
+// names and paths get through: no control characters, backticks, quotes or line breaks.
+const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.md$/;
+const SAFE_PATH = /^[A-Za-z0-9._\/~ -]{1,240}\.md$/;
 
+// Regular files only (no symlinks, pipes or devices), read through a bounded buffer so a file
+// that grows between stat and read cannot pull more than MAX_READ bytes into the briefing.
 function readSmall(file) {
+  let fd = null;
   try {
-    if (statSync(file).size > MAX_READ) return null;
-    return readFileSync(file, 'utf8');
+    if (!lstatSync(file).isFile()) return null;
+    fd = openSync(file, 'r');
+    if (!fstatSync(fd).isFile()) return null;
+    const buffer = Buffer.alloc(MAX_READ + 1);
+    const n = readSync(fd, buffer, 0, MAX_READ + 1, 0);
+    if (n > MAX_READ) return null;
+    return buffer.toString('utf8', 0, n);
   } catch {
     return null;
+  } finally {
+    if (fd !== null) closeSync(fd);
   }
 }
 
 function listMd(dir) {
   try {
     return readdirSync(dir)
-      .filter((f) => f.endsWith('.md'))
+      .filter((f) => SAFE_NAME.test(f))
       .sort();
   } catch {
     return [];
@@ -62,7 +76,7 @@ function interruptedRun(cwd) {
   const entries = Object.values(state.tasks);
   const done = entries.filter((t) => t && t.status === 'done').length;
   const pending = entries.length - done;
-  const plan = typeof state.planPath === 'string' ? state.planPath : '(unknown plan)';
+  const plan = typeof state.planPath === 'string' && SAFE_PATH.test(state.planPath) ? state.planPath : '(unknown plan)';
   return `- Interrupted cys run: plan \`${plan}\`, ${done} tasks done, ${pending} pending. Resume it with /cys:run-plan or clear .cys/state.json; ask the user which.`;
 }
 
