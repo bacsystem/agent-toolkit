@@ -109,7 +109,10 @@ try {
     }
     Write-Host 'OK: instalar-skills.ps1 pasa todas las pruebas (reglas 1-6, 8)'
 } finally {
-    foreach ($v in $original.Keys) { [Environment]::SetEnvironmentVariable($v, $original[$v]) }
+    foreach ($v in $original.Keys) {
+        if ($null -eq $original[$v]) { Remove-Item -LiteralPath "Env:$v" -ErrorAction SilentlyContinue }
+        else { Set-Item -LiteralPath "Env:$v" -Value $original[$v] }
+    }
     Set-Location $env:TEMP 2>$null
     Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
 }
