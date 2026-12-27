@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Tests de skills/publicar-repo/scripts/revisar.py. Sin red: repos temporales y un `gh` falso.
+"""Tests de skills/publish-repo/scripts/revisar.py. Sin red: repos temporales y un `gh` falso.
 
-Uso: python3 scripts/tests/test-publicar-repo.py [ruta de revisar.py [caso...]]
+Uso: python3 scripts/tests/test-publish-repo.py [ruta de revisar.py [caso...]]
 Necesita git y gitleaks de verdad. Los secretos se inventan al correr y los datos
 personales se arman por partes: escritos aquí serían un hallazgo en este mismo repo.
 """
@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
-SCRIPT = str(Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else RAIZ / "skills/publicar-repo/scripts/revisar.py")
+SCRIPT = str(Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else RAIZ / "skills/publish-repo/scripts/revisar.py")
 CORREO = "ana" + "@" + "ventas-peru.pe"
 RUC = "2010007" + "0970"
 RUTA = "/Use" + "rs/ana"
@@ -102,7 +102,7 @@ class Caso:
             env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         )
         self.salida = r.stdout.decode("utf-8", "replace")
-        assert not list(self.tmp.glob("publicar-repo-*")), "quedó la copia temporal"
+        assert not list(self.tmp.glob("publish-repo-*")), "quedó la copia temporal"
         ultima = self.salida.strip().splitlines()[-1]
         assert (r.returncode == 0) == (ultima == "APTO"), "exit y veredicto no coinciden:\n" + self.salida
         return r.returncode
@@ -642,7 +642,7 @@ def señales(c):
             [sys.executable, SCRIPT, "--local", str(c.repo), "--terminos", str(c.terminos), "--decisiones", str(c.decisiones)],
             env=c.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         limite = time.time() + 30
-        while not list(c.tmp.glob("publicar-repo-*/piezas/3000")) and p.poll() is None and time.time() < limite:
+        while not list(c.tmp.glob("publish-repo-*/piezas/3000")) and p.poll() is None and time.time() < limite:
             time.sleep(0.005)
         assert p.poll() is None, "terminó antes de la señal"
         p.send_signal(s)
@@ -650,7 +650,7 @@ def señales(c):
         if p.poll() is None:  # al cerrar una terminal suelen llegar dos
             p.send_signal(s)
         assert p.wait() == 2, "exit %s con %s" % (p.returncode, s)
-        assert not list(c.tmp.glob("publicar-repo-*")), "quedó la copia con %s" % s
+        assert not list(c.tmp.glob("publish-repo-*")), "quedó la copia con %s" % s
 
 
 def el_repo_no_puede_callar(c):
