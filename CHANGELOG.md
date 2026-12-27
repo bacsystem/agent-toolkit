@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.1] - 2026-12-27
+
+### Cambiado
+- El repo anterior de `cys`, `parallel-plan-executor`, se eliminó en vez de archivarse. La documentación ya no dice que sigue sirviendo la 0.6.24 ni que redirige aquí: quien venga de él quita su marketplace y vuelve a instalar.
+
 ## [0.7.0] - 2026-12-27
 
 ### Cambiado
