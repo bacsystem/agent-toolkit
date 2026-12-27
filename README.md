@@ -35,7 +35,8 @@ carpeta y los enlaces viejos quedan rotos.
 Si vienes de una versión anterior a la 0.5.0, la skill `publicar-repo` ahora se llama `publish-repo`.
 Vuelve a correr el instalador, borra el enlace viejo (`publicar-repo`, en `~/.claude/skills` y
 `~/.gemini/skills`) y, si tienes la carpeta `~/.config/publicar-repo`, renómbrala a
-`~/.config/publish-repo`.
+`~/.config/publish-repo`. Si esa ya existe, no muevas una dentro de la otra: copia a mano las líneas que
+falten en cada archivo.
 
 ## Skills
 
