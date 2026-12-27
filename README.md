@@ -49,9 +49,9 @@ Code. Se instala como plugin, aparte de las skills y agentes:
 /plugin install cys@bacsystem
 ```
 
-Si lo tenías instalado desde `bacsystem/parallel-plan-executor` (hasta la 0.6.24), ese repo está
-archivado y su marketplace redirige aquí: basta `/plugin update cys`. Si no lo toma, quita el
-marketplace (`/plugin marketplace remove bacsystem`) y vuelve a correr los dos comandos de arriba.
+Si lo tenías instalado desde `bacsystem/parallel-plan-executor` (hasta la 0.6.24), quita ese
+marketplace y vuelve a instalar: `/plugin marketplace remove bacsystem` y después los dos comandos
+de arriba. Ese repo queda archivado y apunta aquí.
 
 ## Skills
 

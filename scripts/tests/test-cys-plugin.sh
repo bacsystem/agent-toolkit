@@ -36,4 +36,12 @@ restos="$(grep -rl "$viejo" . --exclude-dir=docs --exclude-dir=.git --exclude-di
   --exclude=CHANGELOG.md --exclude=README.md || true)"
 [ -z "$restos" ] || fallo "el repo anterior todavía se menciona en: $restos"
 
+# Sin esta regla, un clon en Windows con core.autocrlf=true deja el Workflow con CRLF y
+# /cys:run-plan falla en el diálogo de permisos.
+grep -qE '^plugins/cys/workflows/\*\.js[[:space:]]+text[[:space:]]+eol=lf' .gitattributes 2>/dev/null \
+  || fallo ".gitattributes de la raíz no fija eol=lf para plugins/cys/workflows/*.js"
+[ "$(git -c core.autocrlf=true check-attr eol plugins/cys/workflows/parallel-plan-executor.js | awk '{print $NF}')" = "lf" ] \
+  || fallo "git no aplica eol=lf a plugins/cys/workflows/parallel-plan-executor.js"
+! grep -q $'\r' plugins/cys/workflows/parallel-plan-executor.js || fallo "el Workflow generado tiene CRLF"
+
 echo "OK: plugin cys"

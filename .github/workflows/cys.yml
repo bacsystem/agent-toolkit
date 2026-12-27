@@ -19,6 +19,9 @@ on:
       - scripts/tests/test-cys-plugin.sh
       - .github/workflows/cys.yml
 
+permissions:
+  contents: read
+
 jobs:
   cys:
     runs-on: ubuntu-latest

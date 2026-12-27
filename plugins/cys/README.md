@@ -161,9 +161,8 @@ approval at each gate. See [Using cys](#using-cys) for the full first-run
 walkthrough once you're past the quick version.
 
 **Coming from `bacsystem/parallel-plan-executor` (cys ≤ 0.6.24)?** That repo
-is archived and its marketplace redirects here, so `/plugin update cys`
-is enough. If the update does not pick it up, remove and re-add the
-marketplace:
+is being archived and points here. Remove its marketplace and install
+from this one:
 
 ```
 /plugin marketplace remove bacsystem
