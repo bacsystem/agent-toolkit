@@ -1,9 +1,9 @@
 ---
-name: publicar-repo
+name: publish-repo
 description: Use before making a private repository public, or before creating a public repo from local code — "hazlo público", "publica este repo", "open source this", "¿puedo abrir este repo?", "make it public" — and to check what a repo that is already public exposes. Looks for secrets in files and full history, files that must not ship, personal and client data, and what GitHub also exposes (issues, PRs, CI logs), and ends in APTO or NO APTO. Read-only.
 ---
 
-# publicar-repo
+# publish-repo
 
 ## Resumen
 
@@ -14,7 +14,7 @@ Al hacer público un repo se publica **todo**: cada commit de cada rama y de cad
 ## Flujo
 
 1. **Requisitos.** `git`, `gitleaks` y, para un repo de GitHub, `gh` con sesión iniciada. Si falta uno, dilo y propón instalarlo (`brew install gitleaks`); no lo sustituyas por una búsqueda a mano.
-2. **Lista de términos privados.** `~/.config/publicar-repo/terminos.txt`: un cliente, proyecto o nombre de persona por línea. «Banco Norte» encuentra también `banco-norte`, `BANCO_NORTE` y `BancoNorte`; una abreviatura o un nombre sin espacios («banconorte») va en su propia línea. Vive fuera del repo, porque dentro sería la fuga. Si no existe, pide los términos al usuario y créala; no los inventes ni sigas sin ella. No copies la lista a un issue, un PR ni un commit.
+2. **Lista de términos privados.** `~/.config/publish-repo/terminos.txt`: un cliente, proyecto o nombre de persona por línea. «Banco Norte» encuentra también `banco-norte`, `BANCO_NORTE` y `BancoNorte`; una abreviatura o un nombre sin espacios («banconorte») va en su propia línea. Vive fuera del repo, porque dentro sería la fuga. Si no existe, mira antes si está `~/.config/publicar-repo/`, la carpeta de las versiones anteriores a la 0.5.0: si está, propón renombrarla a `~/.config/publish-repo/` y no crees una lista nueva. Si tampoco está, pide los términos al usuario y créala; no los inventes ni sigas sin ella. No copies la lista a un issue, un PR ni un commit.
 3. **Corre la revisión.**
    ```bash
    python3 <carpeta-de-este-skill>/scripts/revisar.py <owner/repo>        # lo que está en GitHub
@@ -33,7 +33,7 @@ Al hacer público un repo se publica **todo**: cada commit de cada rama y de cad
 | **Lo decides tú** | Correo, ruta personal, RUC, IP o host interno, término privado, archivo que hay que abrir (PDF, imagen, zip), adjunto o artefacto que no se leyó | El usuario decide **uno por uno**: se publica o se saca |
 | **Aviso** | Licencia, README, protección de la rama, ajustes de GitHub | No bloquea |
 
-Las decisiones van en `~/.config/publicar-repo/<owner>--<repo>.decisiones` (con `--local`, `<carpeta>.decisiones`; el reporte dice la ruta), una por línea, con el ID del reporte y la razón:
+Las decisiones van en `~/.config/publish-repo/<owner>--<repo>.decisiones` (con `--local`, `<carpeta>.decisiones`; el reporte dice la ruta), una por línea, con el ID del reporte y la razón:
 
 ```
 c6b7807e44 RUC público de SUNAT, sale como ejemplo
@@ -61,7 +61,7 @@ Si el repo **ya es público**, un secreto encontrado está comprometido aunque s
 - `gitleaks` salta archivos por su nombre o por cómo empiezan, y no lee UTF-16; el script lo compensa, pero dentro de un `.zip` no puede.
 - Lee los datos con escapes (`\u00e9`, `%40`, `&eacute;`…), pero no un nombre o un correo cifrado o en base64.
 - En los logs de CI no busca IP ni hosts internos: los de las máquinas de GitHub lo llenarían de ruido. Secretos, correos, rutas personales, RUC y términos sí.
-- Con Ctrl-C o al cerrar la terminal, la copia temporal se borra. Con `kill -9` o si se apaga el equipo puede quedar en la carpeta temporal (`publicar-repo-*`), con los secretos en claro: bórrala.
+- Con Ctrl-C o al cerrar la terminal, la copia temporal se borra. Con `kill -9` o si se apaga el equipo puede quedar en la carpeta temporal (`publish-repo-*`, o `publicar-repo-*` si es de una versión anterior a la 0.5.0), con los secretos en claro: bórrala.
 - No ve el historial de ediciones de issues y comentarios, que también es público, ni las imágenes pegadas en ellos.
 - No busca nombres de personas, teléfonos ni DNI por su cuenta: agrégalos a la lista de términos.
 - Una contraseña se busca dentro de una URL y en un campo con nombre (`password`, `pwd`, `clave`, `secret`…), con el valor justo después del nombre en los formatos corrientes: `.env`, YAML, JSON, XML, SQL, Compose, Kubernetes, Terraform o código. Puede escaparse si está en una frase, si tiene menos de 5 caracteres, si es solo letras o si el campo se llama de otra forma. `gitleaks` descarta por su cuenta lo que empieza por «true» o contiene «false»; las claves dentro de una URL se buscan aparte y no les afecta. Una `variable=clave@host` se muestra como un correo, porque tiene la misma forma. APTO quiere decir «no se encontró nada pendiente», no «no hay nada».
@@ -73,5 +73,5 @@ Si el repo **ya es público**, un secreto encontrado está comprometido aunque s
 | Revisar solo los archivos actuales | Se publica todo el historial: usa el script |
 | Borrar el secreto y darlo por resuelto | Rotarlo primero; sigue en el historial |
 | Tomar un exit 2 como «sin hallazgos» | Falta revisar algo: arregla la causa y repite |
-| Guardar la lista de términos en el repo | Va en `~/.config/publicar-repo/` |
+| Guardar la lista de términos en el repo | Va en `~/.config/publish-repo/` |
 | Fiarse de `gitleaks` a secas | Devuelve «sin fugas» si la carpeta no existe, y obedece las excepciones del propio repo |

@@ -32,6 +32,12 @@ Abre una sesión nueva después de instalar.
 Si vienes de una versión anterior a la 0.4.0, vuelve a correr el instalador: las skills cambiaron de
 carpeta y los enlaces viejos quedan rotos.
 
+Si vienes de una versión anterior a la 0.5.0, la skill `publicar-repo` ahora se llama `publish-repo`.
+Vuelve a correr el instalador, borra el enlace viejo (`publicar-repo`, en `~/.claude/skills` y
+`~/.gemini/skills`) y, si tienes la carpeta `~/.config/publicar-repo`, renómbrala a
+`~/.config/publish-repo`. Si esa ya existe, no muevas una dentro de la otra: copia a mano las líneas que
+falten en cada archivo.
+
 ## Skills
 
 El detalle de cada una está en su `SKILL.md`.
@@ -42,7 +48,7 @@ El detalle de cada una está en su `SKILL.md`.
 | [`git-flow`](./skills/git-flow/SKILL.md) | Lleva tus cambios hasta el PR: rama, commit, versión y descripción | «crea el PR», `/git-flow` |
 | [`pr-review`](./skills/pr-review/SKILL.md) | Revisa un PR a fondo y termina en un veredicto; puede publicarlo y corregir los hallazgos | `/pr-review 42 --comment` |
 | [`project-context`](./skills/project-context/SKILL.md) | Prepara el archivo de contexto de un proyecto (`CLAUDE.md`) para el equipo de agentes: deduce lo que puede del repo y pregunta el resto | «prepara el proyecto para los agentes» |
-| [`publicar-repo`](./skills/publicar-repo/SKILL.md) | Revisa un repo antes de hacerlo público: secretos, datos privados y todo lo que GitHub expone. Necesita `gitleaks` | «¿puedo hacer público este repo?» |
+| [`publish-repo`](./skills/publish-repo/SKILL.md) | Revisa un repo antes de hacerlo público: secretos, datos privados y todo lo que GitHub expone. Necesita `gitleaks` | «¿puedo hacer público este repo?» |
 | [`retro`](./skills/retro/SKILL.md) | Mide un lote de PR ya entregado, detecta los cuellos de botella y propone mejoras | «retrospectiva», `/retro` |
 | [`ui-ux-scout`](./skills/ui-ux-scout/SKILL.md) | Crea y mejora componentes de `khipu-design-system` a partir de un estilo de Refero. Solo sirve en ese repo | `/ui-ux-scout <uuid>` |
 

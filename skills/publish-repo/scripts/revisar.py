@@ -36,7 +36,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 BLOQUEA, DECIDE = "BLOQUEA", "DECIDE"
-CONFIG = Path.home() / ".config" / "publicar-repo"
+CONFIG = Path.home() / ".config" / "publish-repo"
 SALIDA_FUGAS = 10  # gitleaks usa 1 tanto para «hay fugas» como para «fallé»
 
 # Reglas de serie de gitleaks más una que no trae: la clave dentro de una URL. Aquí solo sirve para lo
@@ -1085,7 +1085,7 @@ def main():
     for s in señales:
         signal.signal(s, cortar)
     informe, alcance, decisiones = Informe(), "nada completo", {}
-    tmp = tempfile.mkdtemp(prefix="publicar-repo-")  # solo puede leerla el usuario
+    tmp = tempfile.mkdtemp(prefix="publish-repo-")  # solo puede leerla el usuario
     try:
         for programa in ["git", "gitleaks"] + ([] if args.local else ["gh"]):
             if not shutil.which(programa):

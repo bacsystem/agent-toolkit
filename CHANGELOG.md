@@ -5,6 +5,15 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.5.0] - 2026-12-27
+
+### Cambiado
+- **Incompatible:** la skill `publicar-repo` pasa a llamarse `publish-repo`, porque los nombres de las skills y los agentes van en inglés. Hace lo mismo que antes. Para actualizar:
+  1. Vuelve a correr el instalador.
+  2. Borra el enlace viejo, que queda roto: `publicar-repo`, en `~/.claude/skills` y `~/.gemini/skills`.
+  3. Si tienes la carpeta `~/.config/publicar-repo`, renómbrala a `~/.config/publish-repo`: ahí están la lista de términos privados y las decisiones. Sin la lista, la revisión no da APTO. Si `~/.config/publish-repo` ya existe, no muevas una dentro de la otra: copia a mano las líneas que falten en cada archivo.
+- `CLAUDE.md`: los nombres de las skills y los agentes van en inglés.
+
 ## [0.4.3] - 2026-12-27
 
 ### Añadido

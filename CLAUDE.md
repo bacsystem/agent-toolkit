@@ -19,7 +19,7 @@ asistente. Para cambios que mueven o borran skills, trabaja en un worktree apart
 ## Reglas
 
 - **Idioma:** commits y PR en inglés; README, CHANGELOG y VERSIONES en español. Cada skill sigue en
-  el idioma en que está escrita.
+  el idioma en que está escrita. Los nombres de skills y agentes van en inglés.
 - **Genérico:** nada de un proyecto o cliente concreto en skills y agentes. `ui-ux-scout` es la única
   excepción.
 - **Público:** sin secretos, datos de clientes, correos ni rutas personales en archivos, commits, PR
@@ -54,7 +54,7 @@ bash scripts/tests/test-retro-collect.sh
 bash scripts/tests/test-project-context-check.sh
 bash skills/git-flow/scripts/test-next-version.sh
 python3 scripts/tests/test-guarda-git.py
-python3 scripts/tests/test-publicar-repo.py          # la más lenta; necesita gitleaks
+python3 scripts/tests/test-publish-repo.py           # la más lenta; necesita gitleaks
 node --test skills/ui-ux-scout/scripts/test-*.mjs
 ```
 

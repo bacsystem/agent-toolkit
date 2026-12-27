@@ -5,6 +5,7 @@ Resumen de cada versión publicada, de la más nueva a la más antigua. El detal
 
 | Versión | Fecha | Resumen |
 |---|---|---|
+| [`v0.5.0`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.5.0) | 2026-12-27 | La skill `publicar-repo` pasa a llamarse `publish-repo`. **Hay que volver a correr el instalador** |
 | [`v0.4.3`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.4.3) | 2026-12-27 | Skill `project-context`: prepara el archivo de contexto de un proyecto para el equipo de agentes |
 | [`v0.4.2`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.4.2) | 2026-12-26 | Cada versión crea su release en GitHub, y la prueba del instalador de Windows demuestra que no toca el perfil real |
 | [`v0.4.1`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.4.1) | 2026-12-26 | Reglas del repo en `CLAUDE.md`, README más corto y las pruebas de `ui-ux-scout` en la CI |
