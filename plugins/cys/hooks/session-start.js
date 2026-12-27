@@ -23,7 +23,6 @@ const CONTEXT_FILES = ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'];
 // Everything that comes from the project ends up in the assistant's context, so only plain
 // names and paths get through: no control characters, backticks, quotes or line breaks.
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.md$/;
-const SAFE_PATH = /^[A-Za-z0-9._\/~ -]{1,240}\.md$/;
 
 // Regular files only (no symlinks, pipes or devices), read through a bounded buffer so a file
 // that grows between stat and read cannot pull more than MAX_READ bytes into the briefing.
@@ -76,7 +75,9 @@ function interruptedRun(cwd) {
   const entries = Object.values(state.tasks);
   const done = entries.filter((t) => t && t.status === 'done').length;
   const pending = entries.length - done;
-  const plan = typeof state.planPath === 'string' && SAFE_PATH.test(state.planPath) ? state.planPath : '(unknown plan)';
+  // Only the plan's file name, and only a plain one: planPath is free text from the project.
+  const base = typeof state.planPath === 'string' ? path.basename(state.planPath) : '';
+  const plan = SAFE_NAME.test(base) ? base : '(unknown plan)';
   return `- Interrupted cys run: plan \`${plan}\`, ${done} tasks done, ${pending} pending. Resume it with /cys:run-plan or clear .cys/state.json; ask the user which.`;
 }
 
