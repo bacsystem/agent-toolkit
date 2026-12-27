@@ -72,6 +72,7 @@ class Caso:
         self.terminos = self.dir / "terminos.txt"
         self.terminos.write_text("# clientes\nAcmé\nXYZ\n", encoding="utf-8")
         self.decisiones = self.dir / "decisiones"
+        self.carpeta_por_defecto = False  # True: sin --terminos ni --decisiones
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "GITLEAKS"))}
         self.env.update(HOME=str(self.casa), TMPDIR=str(self.tmp), GIT_CONFIG_NOSYSTEM="1")
         for quien in ("AUTHOR", "COMMITTER"):
@@ -96,7 +97,7 @@ class Caso:
         self.git("commit", "-q", "--allow-empty", "-m", mensaje, **env)
 
     def correr(self, *args):
-        base = ["--terminos", str(self.terminos), "--decisiones", str(self.decisiones)]
+        base = [] if self.carpeta_por_defecto else ["--terminos", str(self.terminos), "--decisiones", str(self.decisiones)]
         r = subprocess.run(
             [sys.executable, SCRIPT, *(args or ("--local", str(self.repo))), *base],
             env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -759,6 +760,18 @@ def sin_terminos(c):
     c.commit({"a.txt": token()})
     c.terminos.unlink()
     c.espera(2, "lista de términos", "github-pat")
+
+
+def carpeta_por_defecto(c):
+    carpeta = c.casa / ".config" / "publish-repo"
+    carpeta.mkdir(parents=True)
+    c.carpeta_por_defecto = True
+    c.terminos, c.decisiones = carpeta / "terminos.txt", carpeta / "repo.decisiones"
+    c.terminos.write_text("Banco Norte\n", encoding="utf-8")
+    c.commit({"a.txt": "para Banco Norte\n"})
+    c.espera(1, "Banco Norte")
+    c.decidir("el cliente aceptó salir")
+    c.espera(0)
 
 
 def terminos_vacios(c):
