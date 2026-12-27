@@ -11,7 +11,13 @@ Skills, agentes y hooks genéricos para Claude Code y Gemini / Antigravity. El r
 - `scripts/`: instaladores. Los de skills y agentes tienen versión bash y PowerShell; el de hooks,
   solo bash (macOS y Linux). Las pruebas van en `scripts/tests/`, salvo las de
   `git-flow` y `ui-ux-scout`, que están junto a su script.
-- `docs/superpowers/`: diseños y planes antiguos. Son históricos: no se actualizan.
+- `plugins/cys/`: el plugin `cys` (skills `design`, `plan`, `check`, `guide`, comandos `/cys:flow` y
+  `/cys:run-plan`, y el motor de ejecución paralela en Node ≥ 20, sin dependencias). `bin/` y `src/`
+  son la preparación local, probada con `node --test`; `workflows/parallel-plan-executor.js` es
+  **generado** desde `workflows-src/` y `src/` con `npm run build`: nunca se edita a mano, y tras
+  tocar su fuente se regenera y se suben los dos. `.claude-plugin/marketplace.json` en la raíz lo
+  publica; la etapa de envío de `cys` es `git-flow` (no existe `cys:ship`).
+- `docs/superpowers/` y `docs/cys/`: diseños y planes antiguos. Son históricos: no se actualizan.
 
 Las skills instaladas son enlaces a la copia de trabajo: cambiar de rama en ella cambia lo que usa el
 asistente. Para cambios que mueven o borran skills, trabaja en un worktree aparte.
@@ -25,6 +31,8 @@ asistente. Para cambios que mueven o borran skills, trabaja en un worktree apart
 - **Público:** sin secretos, datos de clientes, correos ni rutas personales en archivos, commits, PR
   o issues.
 - **Agentes:** las partes comunes son idénticas en todos; `test-agentes.sh` lo comprueba.
+- **Versión única:** `plugins/cys/.claude-plugin/plugin.json` y `plugins/cys/package.json` llevan la
+  versión del CHANGELOG; `test-versiones.sh` lo comprueba. `marketplace.json` no lleva versión.
 - **Instaladores de skills y agentes:** un cambio en el de bash se hace también en el de PowerShell.
 - **Texto adaptado de otro proyecto:** se declara en `LICENCIAS-TERCEROS.md`, con su licencia.
 
@@ -52,6 +60,8 @@ bash scripts/tests/test-versiones.sh
 bash scripts/tests/test-docs-sync-check.sh
 bash scripts/tests/test-retro-collect.sh
 bash scripts/tests/test-project-context-check.sh
+bash scripts/tests/test-cys-plugin.sh
+npm --prefix plugins/cys test                        # motor de cys; la CI usa Node 20
 bash skills/git-flow/scripts/test-next-version.sh
 python3 scripts/tests/test-guarda-git.py
 python3 scripts/tests/test-publish-repo.py           # la más lenta; necesita gitleaks

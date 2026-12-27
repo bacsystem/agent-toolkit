@@ -1,0 +1,5 @@
+# El Workflow generado de cys y su plantilla quedan SIEMPRE con LF en la copia de trabajo,
+# también en Windows: el diálogo de permisos de la herramienta Workflow rechaza scripts con \r
+# ("control characters"). Piloto de cys 2026-07-15, hallazgo F1.
+plugins/cys/workflows/*.js text eol=lf
+plugins/cys/workflows-src/*.js text eol=lf

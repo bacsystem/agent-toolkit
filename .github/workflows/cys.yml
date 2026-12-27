@@ -1,0 +1,44 @@
+name: cys
+
+# Pruebas del plugin cys (plugins/cys): las unitarias del motor con Node 20, que el Workflow
+# generado esté al día con su plantilla, y la prueba de que el plugin publicado está completo.
+# No usan la red.
+
+on:
+  pull_request:
+    paths:
+      - 'plugins/cys/**'
+      - '.claude-plugin/**'
+      - scripts/tests/test-cys-plugin.sh
+      - .github/workflows/cys.yml
+  push:
+    branches: [main]
+    paths:
+      - 'plugins/cys/**'
+      - '.claude-plugin/**'
+      - scripts/tests/test-cys-plugin.sh
+      - .github/workflows/cys.yml
+
+permissions:
+  contents: read
+
+jobs:
+  cys:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Unit tests
+        working-directory: plugins/cys
+        run: npm test
+      # workflows/parallel-plan-executor.js se genera desde workflows-src/ y src/; npm test
+      # solo prueba el archivo ya generado, no que siga en sincronía con su fuente.
+      - name: Generated workflow is in sync with its template
+        working-directory: plugins/cys
+        run: |
+          npm run build
+          git diff --exit-code workflows/parallel-plan-executor.js
+      - name: Published plugin is complete
+        run: bash scripts/tests/test-cys-plugin.sh
