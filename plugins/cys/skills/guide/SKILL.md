@@ -18,7 +18,7 @@ Five stages, five skills — each stage's output is the next stage's input.
 | 4. Check | `cys:check` | change → verdicts (spec PASS/FAIL + quality APPROVED/NEEDS_FIXES) |
 | 5. Ship | `cys:ship` | working tree → Conventional Commit, SemVer bump, PR |
 
-See `docs/diagram/flujo-cys-ecosystem.mmd` for this same flow as a
+See `docs/cys/diagram/flujo-cys-ecosystem.mmd` in the agent-toolkit repo for this same flow as a
 diagram, with each stage's input/output artifact and the two human gates
 (spec approval, PR merge).
 

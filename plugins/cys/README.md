@@ -1,7 +1,5 @@
 # parallel-plan-executor
 
-*[Leer esto en español](README.es.md)*
-
 A Claude Code `Workflow` that executes a `cys:plan` implementation plan, running
 independent tasks in parallel via a dependency DAG inferred from each task's
 `Consumes`/`Produces` block — instead of one task at a time like sequential plan
@@ -54,7 +52,7 @@ repo and an idea, and it walks the whole flow (design → plan → parallel run)
 your approval gates at each stage. Use `/cys:run-plan` instead when an approved
 plan already exists.
 
-Design spec: `docs/cys/specs/2026-07-04-parallel-plan-executor-design.md`.
+Design spec: `../../docs/cys/specs/2026-07-04-parallel-plan-executor-design.md`.
 
 ```mermaid
 flowchart TD
@@ -112,7 +110,7 @@ flowchart TD
     style DONE fill:#1a6b2a,color:#fff
 ```
 
-Source: `docs/diagram/flujo-cys-ecosystem.mmd`.
+Source: `../../docs/cys/diagram/flujo-cys-ecosystem.mmd`.
 
 ## See it in action (60 seconds)
 
@@ -531,7 +529,7 @@ open via `git-flow` after reviewing the finished branch.
 mode, an automatic classifier judges each agent action on its own, and agent-performed
 `git merge` is exactly the pattern it watches for. Passing your authorization text via
 `args.mergeAuthorization` helps the *merge agent itself* not self-block out of caution
-(finding F8 in `docs/pilots/2026-07-15-pilot-stats-bitacora.md`) — but it does **not**
+(finding F8 in `../../docs/cys/pilots/2026-07-15-pilot-stats-bitacora.md`) — but it does **not**
 bind the classifier: in a later real run the classifier explicitly rejected that relayed
 text as "self-asserted, unverifiable" consent and blocked the merge anyway. The
 deterministic fix is the [one-time permissions setup](#one-time-permissions-setup-merges)
@@ -659,6 +657,7 @@ write a fresh repro from scratch:
 - `review-*.diff`, if a review flagged something.
 - The exact stderr/stdout of a failing command (e.g. `node bin/parse-plan.js`).
 
-Want to contribute code or docs? See `CONTRIBUTING.md` for this repo's
-evidence-driven discipline (every behavior change needs a test tracing to a real
-finding, plus a comment explaining why) and the TDD/build workflow.
+Want to contribute code or docs? cys lives in the
+[agent-toolkit](https://github.com/bacsystem/agent-toolkit) repo: its `CLAUDE.md`
+holds the rules (every behavior change needs a test tracing to a real finding, plus
+a comment explaining why; `workflows/*.js` is generated, run `npm run build`).
