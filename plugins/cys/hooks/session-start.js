@@ -1,0 +1,153 @@
+#!/usr/bin/env node
+// SessionStart hook of the cys plugin: hands the assistant a short briefing — the entry rule,
+// the five stages and the state of the project the session was opened in. It reads a few
+// small files under the cwd and never writes, never runs git and never touches the network.
+// Whatever fails, it prints something harmless and exits 0: a hook must not break a session.
+//
+// Design: docs/superpowers/specs/2026-12-27-cys-session-hook-design.md (agent-toolkit repo).
+
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const STAGES = [
+  { stage: '1. Design', skill: 'cys:design', out: 'idea → approved spec (docs/cys/specs/)' },
+  { stage: '2. Plan', skill: 'cys:plan', out: 'spec → parser-ready plan (docs/cys/plans/)' },
+  { stage: '3. Run', skill: 'cys:run', out: 'plan → implemented, reviewed, merged task branches (/cys:run-plan, or /cys:flow from an idea)' },
+  { stage: '4. Check', skill: 'cys:check', out: 'change → verdicts (spec PASS/FAIL, quality APPROVED/NEEDS_FIXES)' },
+  { stage: '5. Ship', skill: 'git-flow', out: 'working tree → commit, version, CHANGELOG, PR (agent-toolkit skill, not part of cys)' },
+];
+
+const MAX_READ = 64 * 1024;
+const CONTEXT_FILES = ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'];
+
+function readSmall(file) {
+  try {
+    if (statSync(file).size > MAX_READ) return null;
+    return readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+function listMd(dir) {
+  try {
+    return readdirSync(dir)
+      .filter((f) => f.endsWith('.md'))
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+// "2026-12-01-login-design.md" → "login"; "2026-12-02-login.md" → "login". The date prefix is
+// dropped so a spec and its plan pair up even when written on different days.
+function topic(file) {
+  return file
+    .replace(/\.md$/, '')
+    .replace(/^\d{4}-\d{2}-\d{2}-/, '')
+    .replace(/-design$/, '');
+}
+
+function interruptedRun(cwd) {
+  const raw = readSmall(path.join(cwd, '.cys', 'state.json'));
+  if (raw === null) return null;
+  let state;
+  try {
+    state = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!state || typeof state.tasks !== 'object' || state.tasks === null) return null;
+  const entries = Object.values(state.tasks);
+  const done = entries.filter((t) => t && t.status === 'done').length;
+  const pending = entries.length - done;
+  const plan = typeof state.planPath === 'string' ? state.planPath : '(unknown plan)';
+  return `- Interrupted cys run: plan \`${plan}\`, ${done} tasks done, ${pending} pending. Resume it with /cys:run-plan or clear .cys/state.json; ask the user which.`;
+}
+
+function openItems(cwd) {
+  const raw = readSmall(path.join(cwd, '.cys', 'pending.md'));
+  if (raw === null) return null;
+  const counts = { bugs: 0, gaps: 0, tasks: 0 };
+  let section = null;
+  for (const line of raw.split(/\r?\n/)) {
+    const heading = /^##\s+(.+?)\s*$/.exec(line);
+    if (heading) {
+      const name = heading[1].toLowerCase();
+      section = name.startsWith('bug') ? 'bugs' : name.startsWith('gap') ? 'gaps' : 'tasks';
+      continue;
+    }
+    if (section && /^\s*-\s+\[ \]\s+\S/.test(line)) counts[section] += 1;
+  }
+  const total = counts.bugs + counts.gaps + counts.tasks;
+  if (total === 0) return null;
+  return `- Open items in .cys/pending.md: ${counts.bugs} bugs, ${counts.gaps} gaps, ${counts.tasks} tasks. cys:guide lists them.`;
+}
+
+function specsAndPlans(cwd) {
+  const specs = listMd(path.join(cwd, 'docs', 'cys', 'specs'));
+  const plans = listMd(path.join(cwd, 'docs', 'cys', 'plans'));
+  const lines = [];
+  const latestSpec = specs[specs.length - 1];
+  if (latestSpec && !plans.some((p) => topic(p) === topic(latestSpec))) {
+    lines.push(`- Spec without plan: \`docs/cys/specs/${latestSpec}\` → stage 2 (cys:plan).`);
+  }
+  const latestPlan = plans[plans.length - 1];
+  if (latestPlan) {
+    lines.push(`- Latest plan: \`docs/cys/plans/${latestPlan}\` → /cys:run-plan if it is approved and not yet run.`);
+  }
+  return lines;
+}
+
+function contextFile(cwd) {
+  if (CONTEXT_FILES.some((f) => existsSync(path.join(cwd, f)))) return null;
+  return '- No project context file (CLAUDE.md, AGENTS.md or GEMINI.md). If the `project-context` skill is installed, offer it before any cys stage.';
+}
+
+export function briefing(cwd) {
+  const state = [];
+  try {
+    for (const line of [interruptedRun(cwd), openItems(cwd), ...specsAndPlans(cwd), contextFile(cwd)]) {
+      if (line) state.push(line);
+    }
+  } catch {
+    // The state section is best effort; the rule and the stages still go out.
+  }
+  if (state.length === 0) state.push('- No cys state in this repo.');
+
+  return [
+    'You have the cys plugin: a design → plan → run → check → ship flow with parallel plan execution.',
+    '',
+    'If the request is to build, change or plan something in this repo, invoke `cys:guide` before answering,',
+    'including before clarifying questions: it picks the stage from what already exists. A one-line fix,',
+    'a question or an exploration does not need cys; say so and go on.',
+    '',
+    'Stages:',
+    ...STAGES.map((s) => `- ${s.stage} · \`${s.skill}\` · ${s.out}`),
+    '',
+    'State of this repo:',
+    ...state,
+    '',
+    'Full index and rules: `cys:guide`.',
+  ].join('\n');
+}
+
+export function renderJson(text) {
+  return JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } });
+}
+
+export function main(cwd = process.cwd()) {
+  let out = '{}';
+  try {
+    out = renderJson(briefing(cwd));
+  } catch {
+    // Never break the session start.
+  }
+  process.stdout.write(out + '\n');
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+  process.exit(0);
+}

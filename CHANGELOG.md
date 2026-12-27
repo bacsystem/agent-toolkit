@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.3] - 2026-12-27
+
+### Agregado
+- Hook de arranque del plugin `cys` (`plugins/cys/hooks/session-start.js`): al abrir una sesión de Claude Code, el asistente recibe un resumen de menos de 40 líneas con la regla de entrada (invocar `cys:guide` antes de construir, cambiar o planificar; un arreglo de una línea no necesita `cys`), las cinco etapas y el estado del proyecto: ejecución interrumpida en `.cys/state.json`, pendientes abiertos en `.cys/pending.md`, especificación sin plan, plan sin ejecutar y proyecto sin archivo de contexto. Solo lee; no escribe ni corre `git`. Pruebas en `tests/session-start.test.js`, y `test-cys-plugin.sh` lo ejecuta en una carpeta vacía.
+
 ## [0.7.2] - 2026-12-27
 
 ### Agregado

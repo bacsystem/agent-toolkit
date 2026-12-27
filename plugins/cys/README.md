@@ -205,6 +205,18 @@ lives in a subfolder, and the old standalone repo no longer exists.
 On those platforms `cys:run` was never available anyway: `cys:guide` tells
 you how to execute a plan's tasks yourself.
 
+## What happens when a session starts
+
+With the plugin installed, every Claude Code session starts with a short
+briefing from `hooks/session-start.js`: the rule to invoke `cys:guide` before
+building, changing or planning anything (and that a one-line fix does not
+need cys), the five stages, and the state of the folder the session opened
+in — an interrupted run (`.cys/state.json`), open items in `.cys/pending.md`,
+a spec without a plan or a plan not yet run under `docs/cys/`, and whether a
+project context file exists. It reads those files and writes nothing. To
+turn it off, disable the plugin's SessionStart hook in Claude Code's hook
+settings.
+
 ## One-time permissions setup (merges)
 
 Do this once, before your first real `cys:run`, so task merges don't get

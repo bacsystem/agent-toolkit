@@ -16,7 +16,8 @@ Skills, agentes y hooks genéricos para Claude Code y Gemini / Antigravity. El r
   son la preparación local, probada con `node --test`; `workflows/parallel-plan-executor.js` es
   **generado** desde `workflows-src/` y `src/` con `npm run build`: nunca se edita a mano, y tras
   tocar su fuente se regenera y se suben los dos. `.claude-plugin/marketplace.json` en la raíz lo
-  publica; la etapa de envío de `cys` es `git-flow` (no existe `cys:ship`).
+  publica; la etapa de envío de `cys` es `git-flow` (no existe `cys:ship`). `hooks/session-start.js` es
+  el hook de arranque del plugin: resumen corto y estado del proyecto, sin escribir nada.
 - `docs/superpowers/` y `docs/cys/`: diseños y planes antiguos. Son históricos: no se actualizan.
 
 Las skills instaladas son enlaces a la copia de trabajo: cambiar de rama en ella cambia lo que usa el

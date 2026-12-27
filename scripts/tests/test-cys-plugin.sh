@@ -56,4 +56,13 @@ grep -q 'plugins/cys/diagrams/flujo.svg' README.md || fallo "README.md no enlaza
 grep -q 'plugins/cys/diagrams/motor.svg' README.md || fallo "README.md no enlaza plugins/cys/diagrams/motor.svg"
 grep -q '^```mermaid' README.md || fallo "README.md no trae el diagrama de cys inline"
 
+# Hook de arranque: registrado y funcional en una carpeta vacía (imprime JSON de SessionStart).
+[ -f plugins/cys/hooks/hooks.json ] || fallo "falta plugins/cys/hooks/hooks.json"
+[ -f plugins/cys/hooks/session-start.js ] || fallo "falta plugins/cys/hooks/session-start.js"
+tmp_hook="$(mktemp -d "${TMPDIR:-/tmp}/cys-hook.XXXXXX")"
+salida="$(cd "$tmp_hook" && node "$OLDPWD/plugins/cys/hooks/session-start.js")"
+rm -rf "$tmp_hook"
+printf '%s' "$salida" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["hookSpecificOutput"]["hookEventName"]=="SessionStart"; assert "cys:guide" in d["hookSpecificOutput"]["additionalContext"]' \
+  || fallo "el hook de arranque no imprime el JSON de SessionStart esperado"
+
 echo "OK: plugin cys"

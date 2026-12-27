@@ -96,6 +96,10 @@ y merge en orden. Se usa desde Claude Code con `/cys:flow <ruta-del-repo> "<idea
 
 `cys:guide` es el índice: dice qué skill toca según lo que ya exista.
 
+Al abrir una sesión de Claude Code, el plugin deja al asistente un resumen corto: cuándo usar `cys` (y
+cuándo no), las etapas y el estado del proyecto (ejecución interrumpida, pendientes, especificación sin
+plan, plan sin ejecutar, proyecto sin archivo de contexto).
+
 ```mermaid
 flowchart LR
     IDEA(["Idea"])
