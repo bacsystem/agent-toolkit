@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, symlinkSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -153,7 +153,9 @@ test('el mismo plan visto a través de un directorio symlinkeado no cuenta como 
     const result = JSON.parse(stdout);
     assert.deepEqual(result.tasks.map((t) => t.id), [2, 3]);
   } finally {
-    rmSync(linkDir, { force: true });
+    // Solo se borra el enlace: borrarlo como directorio lanza EISDIR en Node 23–24.13.0 y
+    // 25.0–25.3. El directorio real lo limpia makeFixtures.
+    unlinkSync(linkDir);
   }
 });
 

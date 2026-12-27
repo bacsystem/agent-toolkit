@@ -16,10 +16,10 @@ Five stages, five skills — each stage's output is the next stage's input.
 | 2. Plan | `cys:plan` | spec → parser-ready plan (`docs/cys/plans/`) |
 | 3. Run | `cys:run` — the parallel-plan-executor Workflow (`/cys:run-plan`, or `/cys:flow` from an idea) | plan → implemented, reviewed, merged task branches |
 | 4. Check | `cys:check` | change → verdicts (spec PASS/FAIL + quality APPROVED/NEEDS_FIXES) |
-| 5. Ship | `git-flow` (from agent-toolkit, installed alongside cys) | working tree → Conventional Commit, SemVer bump, PR |
+| 5. Ship | `git-flow` (agent-toolkit skill; not in this plugin — install it with the repo's `scripts/instalar.sh`) | working tree → Conventional Commit, SemVer bump, CHANGELOG, PR |
 
-See `docs/cys/diagram/flujo-cys-ecosystem.mmd` in the agent-toolkit repo for this same flow as a
-diagram, with each stage's input/output artifact and the two human gates
+See `docs/cys/diagram/flujo-cys-ecosystem.mmd` in the agent-toolkit repo for this same flow
+(historical: its stage 5 still names the old shipping skill) as a diagram, with each stage's input/output artifact and the two human gates
 (spec approval, PR merge).
 
 Stage 3 is what makes cys different: independent plan tasks execute in
@@ -30,18 +30,19 @@ ad-hoc reviews. Stage 5's PR merge is always a human gate — agents never
 merge PRs.
 
 **Stage 5 overlaps with stage 3 when `openPr: true` was requested.** The
-Workflow's own Handoff agent (part of stage 3) already does everything
-`git-flow` would do — classify commits, compute the SemVer bump, write
-the PR title/body, push, create the PR — because the sandboxed `Workflow`
-script cannot invoke the `Skill` tool itself, so it carries a hand-rolled
-copy of the same conventions instead of calling `git-flow` directly.
-Invoke `git-flow` **only** when stage 3 ran without `openPr: true` (it
+Workflow's own Handoff agent (part of stage 3) classifies the commits,
+proposes the SemVer bump, writes the PR title/body, pushes and creates the
+PR — because the sandboxed `Workflow` script cannot invoke the `Skill`
+tool itself, so it carries a hand-rolled copy of those conventions. It
+does **not** do the rest of `git-flow`: it leaves CHANGELOG and version
+files untouched, and it never runs the review the target repo may require
+(for example `/pr-review`). After an `openPr: true` run, finish those
+steps on the PR branch the Handoff created, without opening a second PR.
+Invoke `git-flow` in full when stage 3 ran without `openPr: true` (it
 just leaves `handoff.md` with suggestions, nothing pushed), or for any
-change that never went through `cys:run` at all. Running both after an
-`openPr: true` run would just duplicate the PR-creation work. `git-flow`
-is not part of the cys plugin: it is the shipping skill of agent-toolkit,
-the repo cys lives in, and it also follows the target repo's own review
-rules (for example a required `/pr-review`).
+change that never went through `cys:run` at all. `git-flow` is not part
+of the cys plugin: it is the shipping skill of agent-toolkit, the repo
+cys lives in; install it with that repo's `scripts/instalar.sh`.
 
 **On platforms other than Claude Code (Cursor, Gemini CLI), `cys:run`
 isn't available** — only stage 3's automated DAG scheduling, adversarial

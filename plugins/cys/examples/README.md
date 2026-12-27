@@ -4,7 +4,7 @@ This is the smallest plan that still shows cys's actual differentiator —
 not a description of parallel execution, something you can parse and
 read yourself right now.
 
-1. From this repo's root, run:
+1. From `plugins/cys` (this plugin's folder inside the agent-toolkit clone), run:
 
    ```
    node bin/parse-plan.js examples/hello-parallel/plan.md

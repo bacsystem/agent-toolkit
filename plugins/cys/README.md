@@ -36,7 +36,7 @@ Java/Spring Boot projects, nothing in the design is tied to a specific language.
 2. **`cys:run`, the parallel execution engine** (this repo's `Workflow` script) —
    the actual differentiator, and **Claude Code only**. It's a `Workflow` script,
    a third kind of Claude Code extension distinct from plugins and skills: you
-   invoke it by absolute path (`scriptPath: <clone>/workflows/parallel-plan-executor.js`),
+   invoke it by absolute path (`scriptPath: <clone>/plugins/cys/workflows/parallel-plan-executor.js`),
    it can't pause mid-run to ask you anything, and everything it produces —
    task briefs, review verdicts, `.cys/handoff.md` — is written to disk instead.
 
@@ -112,7 +112,7 @@ flowchart TD
     style DONE fill:#1a6b2a,color:#fff
 ```
 
-Source: `../../docs/cys/diagram/flujo-cys-ecosystem.mmd`.
+Source: `../../docs/cys/diagram/flujo-cys-ecosystem.mmd` (historical: its stage 5 still names the old shipping skill, now `git-flow`).
 
 ## See it in action (60 seconds)
 
@@ -371,19 +371,23 @@ Once you know the flow, this is the raw shape of what `/cys:flow`/`/cys:run-plan
 do for you — useful if you're scripting around cys or want to see every field:
 
 ```bash
+# 0. Every path below is relative to plugins/cys inside your clone of agent-toolkit
+#    (or ${CLAUDE_PLUGIN_ROOT} when installed as a plugin); call it <cys>.
+cd <clone>/plugins/cys
+
 # 1. Compute the task graph for your plan
 #    (stdout is pure JSON; ambiguity warnings — e.g. two tasks producing the same
 #    symbol — go to stderr and are also included in the JSON's "warnings" field)
 node bin/parse-plan.js /path/to/your-plan.md > /tmp/plan-graph.json
 
 # 2. Ask Claude Code to invoke the Workflow tool with:
-#    scriptPath: "<this repo>/workflows/parallel-plan-executor.js"
+#    scriptPath: "<cys>/workflows/parallel-plan-executor.js"
 #    args: { tasks: <the "tasks" field of plan-graph.json>,
 #            graph: <the "graph" field of plan-graph.json>,
 #            planPath: "/path/to/your-plan.md",
 #            repoPath: "/path/to/your/project",
 #            integrationBranch: "feature/my-plan",  # the branch every task merges into (required)
-#            executorPath: "<this-repo>",           # absolute path of this clone: the workflow
+#            executorPath: "<cys>",                 # absolute path of plugins/cys: the workflow
 #                                                   # runs its bin/ scripts by exact path (required)
 #            openPr: true,                          # optional: push + open the PR at the end
 #            pr: { base: "develop", assignees: ["me"], labels: ["story"],
