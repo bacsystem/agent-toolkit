@@ -39,14 +39,14 @@ Skip when the owner only wants one line changed: edit the file directly.
 | # | Point | Deduce from | Ask the owner |
 |---|---|---|---|
 | 1 | Product, users and roles | README, role names in the code | What it is for and who uses it, when the README does not say |
-| 2 | Stack and commands: languages and frameworks with their versions; build, full suite, lint, typecheck, each with its success signal; which tests are expensive | `package.json` scripts, `Makefile`, Gradle/Maven files, `go.mod`, CI workflows | Which tests are too slow to run every time |
-| 3 | Architecture: modules, dependency rules and the test that checks them; critical flows | Folder layout, build modules, architecture tests | Flows that must not be touched without understanding them |
+| 2 | Stack and commands: languages and frameworks with their versions; build, full suite, lint, typecheck, each with its success signal; which tests are expensive and when they run | `package.json` scripts, `Makefile`, Gradle/Maven files, `go.mod`, CI workflows | Which tests are too slow to run every time |
+| 3 | Architecture: modules, dependency rules and the test that checks them; critical flows, with their intentional locks or transactions | Folder layout, build modules, architecture tests | Flows that must not be touched without understanding them |
 | 3b | Load and deployment: target load, number of instances, balancer or proxy, load-test tool and where the load tests live | Deploy files, compose or orchestrator manifests | Target load (concurrent users, requests per second, p95). Never deduced |
 | 4 | File ownership by role | Folder layout, `CODEOWNERS` | Which role owns each folder and the shared configuration |
 | 5 | Branches and pull requests: base branch, protected branches, merge method, whether stacked PRs are used, when issues close | `git branch -r`, `gh repo view`, branch protection, recent merged PRs | Anything the repository settings do not show |
 | 6 | Migrations: tool, folder, who reserves the numbers | Migration folders, build dependencies | Who reserves the numbers |
 | 7 | Docs and ADRs: where they live, whether they are versioned | `docs/`, ADR folders | — |
-| 8 | Secrets: **names** of the variables never published, rotation procedure | `.env.example`, config files, CI secret names | Rotation procedure |
+| 8 | Secrets: **names** of the variables never published; rotation procedure of the ones that encrypt data | `.env.example`, config files, CI secret names | Rotation procedure |
 | 9 | Publication: whether the repo is public, what must stay out of issues and PRs | `gh repo view --json visibility` | What counts as private (clients, data) |
 | 10 | Project memory (optional): where it is consulted and how each session is recorded | The existing context file | Only if the owner uses one |
 
@@ -60,14 +60,17 @@ never left out: an absent point reads as forgotten.
    argument it checks only the first of `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`:
    when several real files exist, run it on each. It lists the points with no mention (`MISSING`) and the lines
    still marked pending (`PENDING`). Exit 0 complete, 1 something missing or
-   pending, 2 no context file. It only looks for words: read the file too, a
-   point it finds may be vague or out of date.
+   pending, 2 no context file. It only looks for words, so read the file too:
+   a point it finds may be vague or out of date, and a `MISSING` point may be
+   covered in other words. In that case say so in the report; do not reword the
+   owner's text to satisfy the script.
 2. **Inspect the repository** for the missing points, using the table. Run the
    read-only lookups in parallel. Check a command before writing it: a script
    that exists in `package.json` is a fact; "probably `npm test`" is not.
 3. **Ask the owner what is left**, one question at a time, in plain words, with
    what you found so far. If they do not know yet, do not press: the point goes
-   in as `PENDIENTE: <what is needed and who knows>`.
+   in as `PENDIENTE: <what is needed and who knows>` (`PENDING:` in a file
+   written in English). The capitals and the colon are what the script finds.
 4. **Show the result before writing.** For a new file, the whole file. For an
    existing one, only the additions, each under the section where it will go.
    Say for each fact whether it was deduced (and from where) or answered by the
@@ -81,7 +84,9 @@ never left out: an absent point reads as forgotten.
 - **Never write a secret's value.** Only the variable names. If the inspection
   shows a real value in a tracked file, stop and tell the owner: that is a leak
   to fix, not something to document.
-- **Add, do not rewrite.** The owner's existing text stays as it is. A fact that
+- **Add, do not rewrite.** The owner's existing text stays as it is. The one
+  exception is a pending line this skill wrote: when the owner answers, replace
+  it with the answer. A fact that
   contradicts the repository is reported to the owner, not silently replaced.
 - **No decisions.** This skill records how the project works today. It does not
   choose an architecture, a branch model or a load target: those belong to the
@@ -104,4 +109,5 @@ never left out: an absent point reads as forgotten.
 | Taking exit 0 of the script as "the file is good" | It only found the words; read the file |
 | Dropping a point because the project has no database, no deploy, no ADRs | Write that it does not apply |
 | Asking the owner ten questions at once | Deduce first, then one question at a time |
+| A pending mark quoted on purpose keeps the check at exit 1 | Put it in a code block, or add `<!-- project-context: ignore -->` to that line |
 | Rewriting the owner's sections to match a template | Add what is missing where it belongs |
