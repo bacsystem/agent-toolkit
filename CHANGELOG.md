@@ -5,6 +5,15 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.4.2] - 2026-12-26
+
+### Añadido
+- `auto-tag.yml` crea también la release de GitHub de cada versión, con las notas automáticas, y solo marca como última la versión más alta. Antes se creaba a mano y GitHub mostraba como última una versión atrasada.
+
+### Corregido
+- `test-instalar-skills.ps1` demuestra en la CI que el perfil está aislado: instala con `-Target claude` y comprueba que el enlace aparece en el perfil temporal (#28).
+- `test-instalar-skills.ps1` restaura `USERPROFILE`, `HOME`, `HOMEDRIVE` y `HOMEPATH` al terminar, también si falla. La CI lo comprueba cuando la prueba pasa (#28).
+
 ## [0.4.1] - 2026-12-26
 
 ### Añadido

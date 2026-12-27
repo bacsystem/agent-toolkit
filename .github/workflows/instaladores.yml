@@ -39,7 +39,14 @@ jobs:
         shell: powershell
         run: |
           $PSVersionTable.PSVersion
+          $perfil = { 'USERPROFILE', 'HOME', 'HOMEDRIVE', 'HOMEPATH' | ForEach-Object { "$_ $(Test-Path "Env:$_") $([Environment]::GetEnvironmentVariable($_))" } }
+          $antes = & $perfil
           .\scripts\tests\test-instalar-skills.ps1
+          if (Compare-Object $antes (& $perfil)) { throw 'Las variables del perfil quedaron cambiadas' }
       - name: Probar instalar-skills.ps1 (pwsh)
         shell: pwsh
-        run: .\scripts\tests\test-instalar-skills.ps1
+        run: |
+          $perfil = { 'USERPROFILE', 'HOME', 'HOMEDRIVE', 'HOMEPATH' | ForEach-Object { "$_ $(Test-Path "Env:$_") $([Environment]::GetEnvironmentVariable($_))" } }
+          $antes = & $perfil
+          .\scripts\tests\test-instalar-skills.ps1
+          if (Compare-Object $antes (& $perfil)) { throw 'Las variables del perfil quedaron cambiadas' }

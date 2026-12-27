@@ -16,11 +16,13 @@ function Check([string]$desc, [bool]$cond, [string]$detalle = '') {
 # El instalador corre en un proceso hijo (el mismo PowerShell que corre el test) con el perfil
 # apuntando a $T\home: aunque ignorara -Destino, no podría tocar ~\.claude ni ~\.gemini.
 $perfil = Join-Path $T 'home'; New-Item -ItemType Directory -Path $perfil | Out-Null
-$env:USERPROFILE = $perfil; $env:HOME = $perfil; $env:HOMEDRIVE = (Split-Path -Qualifier $perfil); $env:HOMEPATH = $perfil.Substring($env:HOMEDRIVE.Length)
+# Se guardan los valores originales: el finally los restaura (una variable que no existía vuelve a no existir).
+$original = @{}
+foreach ($v in 'USERPROFILE', 'HOME', 'HOMEDRIVE', 'HOMEPATH') { $original[$v] = [Environment]::GetEnvironmentVariable($v) }
 $ps = (Get-Process -Id $PID).Path
-function Run([string]$dest) {
+function Run([string]$dest, [string]$param = '-Destino') {
     $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    $out = & $ps -NoProfile -ExecutionPolicy Bypass -File $script -Destino $dest 2>&1 | Out-String
+    $out = & $ps -NoProfile -ExecutionPolicy Bypass -File $script $param $dest 2>&1 | Out-String
     $code = $LASTEXITCODE; $ErrorActionPreference = $eap
     if ($code -ne 0) { Write-Host $out; Write-Error "FALLO: el instalador salió con código $code"; exit 1 }
     $out
@@ -33,6 +35,8 @@ function Existe([string]$p) { Test-Path -LiteralPath $p }
 function NewLink([string]$link, [string]$target) { New-Item -ItemType Junction -Path $link -Target $target | Out-Null }
 
 try {
+    $env:USERPROFILE = $perfil; $env:HOME = $perfil; $env:HOMEDRIVE = (Split-Path -Qualifier $perfil); $env:HOMEPATH = $perfil.Substring($env:HOMEDRIVE.Length)
+
     $d = Join-Path $T 'skills'; $r = "$d-respaldo"
 
     # 1 y 8: enlaza, y la segunda corrida no cambia nada
@@ -97,8 +101,18 @@ try {
     Check 'destino con \ final enlaza' (ApuntaAlRepo "$T\barra\$skill")
 
     Check 'perfil aislado: el instalador no escribió fuera de -Destino' (-not (Existe "$perfil\.claude"))
+    # El check anterior también pasaría si el hijo ignorara las variables del perfil. Esto lo
+    # demuestra, pero solo en la CI: si el aislamiento fallara, escribiría en el perfil real.
+    if ($env:GITHUB_ACTIONS) {
+        Run 'claude' '-Target' | Out-Null
+        Check 'perfil aislado: -Target claude escribe en el perfil temporal' (ApuntaAlRepo "$perfil\.claude\skills\$skill")
+    }
     Write-Host 'OK: instalar-skills.ps1 pasa todas las pruebas (reglas 1-6, 8)'
 } finally {
+    foreach ($v in $original.Keys) {
+        if ($null -eq $original[$v]) { Remove-Item -LiteralPath "Env:$v" -ErrorAction SilentlyContinue }
+        else { Set-Item -LiteralPath "Env:$v" -Value $original[$v] }
+    }
     Set-Location $env:TEMP 2>$null
     Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
 }

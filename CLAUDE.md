@@ -32,9 +32,12 @@ asistente. Para cambios que mueven o borran skills, trabaja en un worktree apart
 
 - Cada PR sube la versión: patch, o minor si es incompatible (el repo está en `0.x`).
 - La versión nueva va arriba en `CHANGELOG.md` y con una fila en `VERSIONES.md`, con la misma fecha.
-- `auto-tag.yml` crea el tag al mergear en `main`, con la primera versión del CHANGELOG. No lo crees
-  a mano, salvo que el workflow no haya corrido o haya fallado: entonces el dueño del repo lo crea
-  sobre el commit del merge, con `git tag -a vX.Y.Z -m "vX.Y.Z" <commit>` y `git push origin vX.Y.Z`.
+- `auto-tag.yml` crea el tag y su release al mergear en `main`, con la primera versión del CHANGELOG.
+  No los crees a mano, salvo que el workflow no haya corrido o haya fallado: entonces el dueño del
+  repo lo vuelve a correr, y solo crea lo que falte. Si no se puede, crea el tag sobre el commit del
+  merge, con `git tag -a vX.Y.Z -m "vX.Y.Z" <commit>` y `git push origin vX.Y.Z`, y la release con
+  `gh release create vX.Y.Z --verify-tag --title vX.Y.Z --generate-notes` (más
+  `--latest=false` si ya hay una versión más nueva).
 
 ## Pruebas
 

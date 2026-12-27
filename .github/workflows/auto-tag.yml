@@ -2,7 +2,8 @@ name: Auto tag on merge
 
 # Reads the latest SemVer version from CHANGELOG.md and, on every push to main
 # (i.e. after a PR merge), creates and pushes the matching git tag if it does
-# not already exist. Single source of truth: CHANGELOG.md.
+# not already exist, and then its GitHub release. Single source of truth: CHANGELOG.md.
+# Re-running it is safe: it only creates what is missing.
 
 on:
   push:
@@ -46,3 +47,19 @@ jobs:
           git tag -a "$tag" -m "$tag"
           git push origin "$tag"
           echo "Created and pushed $tag"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists, skipping."
+            exit 0
+          fi
+          # A late release of an older version must not become "Latest".
+          git fetch -q --tags origin
+          highest=$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          latest=false
+          if [ "$TAG" = "$highest" ]; then latest=true; fi
+          gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes --latest="$latest"
