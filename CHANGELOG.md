@@ -5,6 +5,17 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.0] - 2026-12-27
+
+### Cambiado
+- El plugin `cys` (design → plan → run → check, con ejecución paralela de planes) vive ahora en `plugins/cys/` y se instala desde el marketplace de este repo: `/plugin marketplace add bacsystem/agent-toolkit` y `/plugin install cys@bacsystem`. **Quien ya lo tenía instalado desde `bacsystem/parallel-plan-executor` tiene que cambiar de marketplace** (o esperar a que ese repo redirija al nuevo y correr `/plugin update cys`). Sus diseños, planes, pilotos y diagramas quedan en `docs/cys/` como históricos.
+- La versión del repo salta de 0.5.1 a 0.7.0 para no quedar por debajo de la última de `cys` (0.6.24): desde ahora `cys` lleva la versión del repo, y `test-versiones.sh` comprueba que coinciden.
+- CI nueva (`cys.yml`): pruebas unitarias del motor con Node 20, el Workflow generado al día con su plantilla y `test-cys-plugin.sh`, que comprueba que el plugin publicado está completo.
+
+### Eliminado
+- `cys:ship`: era una copia vieja de `git-flow`. La etapa de envío de `cys` es `git-flow`, y `cys:guide` lo dice.
+- La extensión de Gemini y el plugin de Cursor de `cys` no se publican desde este repo, porque sus manifiestos solo funcionan en la raíz de un repo. El repo anterior, archivado, sigue sirviendo la 0.6.24 para ambos.
+
 ## [0.5.1] - 2026-12-27
 
 ### Corregido

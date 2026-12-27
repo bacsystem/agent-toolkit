@@ -21,4 +21,10 @@ if [ "$changelog" != "$versiones" ]; then
   exit 1
 fi
 grep -q '](\./VERSIONES\.md)' README.md || { echo "FALLA: el README no enlaza VERSIONES.md"; exit 1; }
+# El plugin cys lleva la misma versión que el repo, en su plugin.json y su package.json.
+primera="$(echo "$changelog" | head -1 | cut -d' ' -f1)"
+for f in plugins/cys/.claude-plugin/plugin.json plugins/cys/package.json; do
+  v="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$f")"
+  [ "$v" = "$primera" ] || { echo "FALLA: la versión de $f ($v) no es la del CHANGELOG ($primera)"; exit 1; }
+done
 echo "OK: VERSIONES.md al día ($(echo "$changelog" | wc -l | tr -d ' ') versiones)"

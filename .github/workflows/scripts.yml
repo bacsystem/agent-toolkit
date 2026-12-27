@@ -16,6 +16,8 @@ on:
       - scripts/tests/test-guarda-git.py
       - scripts/tests/test-instalar-hooks.sh
       - scripts/tests/test-versiones.sh
+      - plugins/cys/package.json
+      - plugins/cys/.claude-plugin/plugin.json
       - scripts/tests/test-publish-repo.py
       - README.md
       - CHANGELOG.md
@@ -33,6 +35,8 @@ on:
       - scripts/tests/test-guarda-git.py
       - scripts/tests/test-instalar-hooks.sh
       - scripts/tests/test-versiones.sh
+      - plugins/cys/package.json
+      - plugins/cys/.claude-plugin/plugin.json
       - scripts/tests/test-publish-repo.py
       - README.md
       - CHANGELOG.md
