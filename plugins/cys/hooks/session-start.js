@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // SessionStart hook of the cys plugin: hands the assistant a short briefing — the entry rule,
 // the five stages and the state of the project the session was opened in. It reads a few
-// small files under the cwd and never writes, never runs git and never touches the network.
+// small files under the cwd, checks which team agents are installed there and in the user's
+// home, and never writes, never runs git and never touches the network.
 // Whatever fails, it prints something harmless and exits 0: a hook must not break a session.
 //
 // Design: docs/superpowers/specs/2026-12-27-cys-session-hook-design.md (agent-toolkit repo).
 
-import { closeSync, existsSync, fstatSync, lstatSync, openSync, readdirSync, readSync, realpathSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, lstatSync, openSync, readFileSync, readdirSync, readSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,6 +20,7 @@ export const STAGES = [
   { stage: '5. Ship', skill: 'git-flow', out: 'working tree → commit, version, CHANGELOG, PR (agent-toolkit skill, not part of cys)' },
 ];
 
+const AGENT_REGISTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'agents.json');
 const MAX_READ = 64 * 1024;
 const CONTEXT_FILES = ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'];
 // Everything that comes from the project ends up in the assistant's context, so only plain
@@ -130,7 +133,21 @@ function contextFile(cwd) {
   return '- No project context file (CLAUDE.md, AGENTS.md or GEMINI.md). If the `project-context` skill is installed, offer it before any cys stage.';
 }
 
-export function briefing(cwd, { today = new Date() } = {}) {
+function installedAgents(cwd, home) {
+  let names;
+  try {
+    names = Object.keys(JSON.parse(readFileSync(AGENT_REGISTRY, 'utf8')));
+  } catch {
+    // An incomplete plugin install loses this line, not the briefing.
+    return null;
+  }
+  const folders = [home, cwd].map((base) => path.join(base, '.claude', 'agents'));
+  const missing = names.filter((name) => !folders.some((folder) => existsSync(path.join(folder, `${name}.md`)))).sort();
+  const detail = missing.length > 0 ? ` (missing: ${missing.join(', ')})` : '';
+  return `- agents: ${names.length - missing.length}/${names.length} installed${detail}`;
+}
+
+export function briefing(cwd, { today = new Date(), home = homedir() } = {}) {
   const state = [];
   try {
     for (const line of [interruptedRun(cwd), openItems(cwd), ...specsAndPlans(cwd, today), contextFile(cwd)]) {
@@ -140,6 +157,9 @@ export function briefing(cwd, { today = new Date() } = {}) {
     // The state section is best effort; the rule and the stages still go out.
   }
   if (state.length === 0) state.push('- No cys state in this repo.');
+  // Added after that check: installed agents are not cys state.
+  const agents = installedAgents(cwd, home);
+  if (agents) state.push(agents);
 
   return [
     'You have the cys plugin: a design → plan → run → check → ship flow with parallel plan execution.',
