@@ -220,7 +220,7 @@ function computeParallelWidth(graph) {
 // un ciclo en ese grafo deja a runDag esperando su propia promesa memoizada para
 // siempre — deadlock sin error ni log. Esta validación corre antes de lanzar cualquier
 // agente para que el fallo sea inmediato y explicable.
-function validateWorkflowArgs({ tasks, graph, integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency }) {
+function validateWorkflowArgs({ tasks, graph, integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency, agents }) {
   if (finishOnly !== undefined && typeof finishOnly !== 'boolean') {
     throw new Error('args.finishOnly must be a boolean when present');
   }
@@ -270,9 +270,11 @@ function validateWorkflowArgs({ tasks, graph, integrationBranch, executorPath, o
     // rápido acá que deadlockear después de haber lanzado agentes.
     throw new Error('args.maxConcurrency must be Infinity or a positive integer when present');
   }
+  if (agents !== undefined) assertAgentsShape(agents);
 
   assertUniqueTaskIds(tasks);
   const taskIds = new Set(tasks.map((t) => t.id));
+  if (agents !== undefined) assertAgentsReferenceTasks(agents, taskIds);
 
   for (const key of Object.keys(graph)) {
     const id = Number(key);
@@ -293,6 +295,44 @@ function validateWorkflowArgs({ tasks, graph, integrationBranch, executorPath, o
   }
 
   assertAcyclic(graph); // falla ruidosamente antes de que runDag pueda deadlockear
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isStringOrNull(value) {
+  return value === null || typeof value === 'string';
+}
+
+function assertAgentsShape(agents) {
+  if (!isPlainObject(agents)) {
+    throw new Error('args.agents must be an object ({ byTask, reviewer }) when present');
+  }
+  const { byTask, reviewer } = agents;
+  if (!isPlainObject(byTask)) {
+    throw new Error('args.agents.byTask must be an object ({ [task id]: agent name or null })');
+  }
+  for (const [id, agentName] of Object.entries(byTask)) {
+    if (!isStringOrNull(agentName)) {
+      throw new Error(`args.agents.byTask[${id}] must be a string or null`);
+    }
+  }
+  if (reviewer !== undefined && !isStringOrNull(reviewer)) {
+    throw new Error('args.agents.reviewer must be a string or null');
+  }
+}
+
+// El template no comprueba los nombres ni los ids: con un id equivocado, la tarea que
+// debía llevar ese agente correría con el genérico sin avisar. Se compara la clave
+// textual porque así se busca después: '01' no encuentra la tarea 1.
+function assertAgentsReferenceTasks({ byTask }, taskIds) {
+  const validKeys = new Set([...taskIds].map(String));
+  for (const id of Object.keys(byTask)) {
+    if (!validKeys.has(id)) {
+      throw new Error(`args.agents.byTask references task ${id}, which is not present in tasks`);
+    }
+  }
 }
 
 
@@ -329,8 +369,8 @@ function formatDuration(startedAt, finishedAt) {
 // invocado la tool (comprobado en el piloto 2026-07-15): destructurar el string daba
 // tasks undefined y un error que culpaba al campo equivocado.
 const resolvedArgs = typeof args === 'string' ? JSON.parse(args) : args;
-const { graph, tasks, planPath, repoPath, integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency } = resolvedArgs;
-validateWorkflowArgs({ tasks, graph, integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency }); // falla rápido y claro, nunca deadlock
+const { graph, tasks, planPath, repoPath, integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency, agents } = resolvedArgs;
+validateWorkflowArgs({ tasks, graph, integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency, agents }); // falla rápido y claro, nunca deadlock
 const tasksById = new Map(tasks.map((t) => [t.id, t]));
 
 // Fase 4b: snapshot completo del estado de cada tarea, para que una sesión futura (no
@@ -341,10 +381,59 @@ const taskStates = new Map(tasks.map((t) => [t.id, { status: 'pending' }]));
 // Tareas que terminaron DONE_WITH_CONCERNS: el handoff las lleva a .cys/pending.md.
 const tasksWithConcerns = [];
 
+// Tareas cuyo agente no se pudo abrir: su ronda de fix también va al genérico, o volvería a
+// fallar con el mismo agente.
+const tasksRunGeneric = new Set();
+
+function agentTypeFor(taskId) {
+  if (tasksRunGeneric.has(taskId)) return null;
+  return agents?.byTask?.[String(taskId)] ?? null;
+}
+
+// Los agentes del equipo esperan un issue, un contrato del architect y una tarea del
+// tech-lead, y cierran con un PR; en esta corrida esas piezas tienen otro nombre o no existen.
+function teamPreamble(type) {
+  return `You run here as the team's ${type} agent, and your team contract maps to this run as ` +
+    `follows. Your issue is this brief. The architect's contract is the spec the plan ` +
+    `references plus this task's Interfaces block, which the brief file includes. The ` +
+    `tech-lead's task is this brief, with the integration branch and worktree given below. ` +
+    `Do not push or open a pull request: you deliver by reporting back. Your own startup ` +
+    `(context file, build and test commands, file ownership) still applies; where the brief ` +
+    `and the context file disagree, the plan's Global Constraints win for this run.\n\n`;
+}
+
+// Quién hizo de verdad cada paso (etiqueta sin sufijo → agente), ya con el reintento genérico.
+const runnerByLabel = new Map();
+
+// El script no puede saber si el agente está instalado: agent() devuelve null o lanza. Un
+// solo reintento, sin agente; si el genérico también falla, falla la tarea. buildPrompt(type)
+// arma el prompt; con null, el genérico.
+async function launchWithFallback({ taskId, type, buildPrompt, opts, onFallback = () => {} }) {
+  // La etiqueta es lo único que /workflows muestra de cada agente: lleva quién hace el trabajo.
+  const launch = (runner) => {
+    runnerByLabel.set(opts.label, runner ?? 'generic');
+    const labeled = { ...opts, label: `${opts.label} (${runner ?? 'generic'})` };
+    return agent(buildPrompt(runner), runner ? { ...labeled, agentType: runner } : labeled);
+  };
+  if (!type) return launch(null);
+  try {
+    const result = await launch(type);
+    if (result !== null) return result;
+  } catch (err) {
+    log(`Task ${taskId}: agent ${type} failed to launch: ${err?.message ?? err}`);
+  }
+  onFallback();
+  // Sin await: el reintento no espera en la cola del repo detrás de un merge pausado por un permiso.
+  appendLedger(`Task ${taskId}: agent ${type} unavailable, ran generic`);
+  return launch(null);
+}
+
+const assignedCount = tasks.filter((t) => agentTypeFor(t.id)).length;
+
 function stateJson() {
   const tasksObj = {};
   for (const [id, entry] of taskStates) tasksObj[id] = entry;
-  return JSON.stringify({ planPath, repoPath, integrationBranch, tasks: tasksObj }, null, 2);
+  return JSON.stringify({ planPath, repoPath, integrationBranch, agents: agents ?? null, tasks: tasksObj }, null, 2);
 }
 
 function writeState() {
@@ -403,7 +492,12 @@ function requestWriteState() {
       const batched = stateWriteRequests;
       stateWriteRequests = 0;
       if (batched > 1) log(`[state] agrupó ${batched} pedidos de escritura en 1 solo agente`);
-      await writeState();
+      try {
+        await writeState();
+      } catch (error) {
+        // Es un registro: si falla, la tarea (quizá ya mergeada) sigue siendo la que es.
+        log(`[state] no se pudo escribir .cys/state.json: ${error?.message ?? error}`);
+      }
     }
     stateWriteChain = null;
   })();
@@ -518,7 +612,13 @@ function appendLedger(line) {
       const batch = ledgerPending;
       ledgerPending = [];
       if (batch.length > 1) log(`[ledger] agrupó ${batch.length} líneas en 1 solo agente`);
-      await appendLedgerBatch(batch);
+      try {
+        await appendLedgerBatch(batch);
+      } catch (error) {
+        // Varias tareas esperan esta misma cadena: rechazarla las daría por fallidas a todas,
+        // incluso a las ya mergeadas.
+        log(`[ledger] no se pudieron escribir ${batch.length} línea(s): ${error?.message ?? error}`);
+      }
     }
     ledgerChain = null;
   })();
@@ -595,7 +695,7 @@ async function implement(task) {
   // REPO OBJETIVO, creado y liberado por el propio agente.
   const worktreeDir = `${repoPath}/.worktrees/task-${task.id}`;
   const depIds = graph[task.id] ?? [];
-  return agent(
+  const body =
     `You are implementing Task ${task.id}: "${task.title}", from the plan at ${planPath}, ` +
     `in repo ${repoPath}.\n\n` +
     `FAST-EXIT CHECK, before anything else: run \`git -C ${repoPath} show-ref --verify ` +
@@ -673,13 +773,22 @@ async function implement(task) {
     `commits remain, and this frees task-${task.id} for a potential fix round. Report back ` +
     `via the required fields. Use BLOCKED or NEEDS_CONTEXT if you cannot proceed — there ` +
     `is no one to ask mid-run, so describe exactly what's missing in "concerns"; it will ` +
-    `be resolved after this run, not now.`,
-    { label: `implement-${task.id}`, phase: 'Implement', schema: IMPLEMENTER_SCHEMA }
-  );
+    `be resolved after this run, not now.`;
+
+  return launchWithFallback({
+    taskId: task.id,
+    type: agentTypeFor(task.id),
+    buildPrompt: (type) => (type ? teamPreamble(type) : '') + body,
+    opts: { label: `implement-${task.id}`, phase: 'Implement', schema: IMPLEMENTER_SCHEMA },
+    onFallback: () => tasksRunGeneric.add(task.id),
+  });
 }
 
 async function review(task, impl) {
-  return agent(
+  const reviewSkillNote =
+    `When the project's context file requires its review skill (\`pr-review\`), follow that ` +
+    `skill as the script for this review; everything below still applies as written.\n\n`;
+  const body =
     `You are reviewing Task ${task.id}: "${task.title}" from the plan at ${planPath}. This ` +
     `is a task-scoped gate (spec compliance + code quality), not a merge review.\n\n` +
     `Run: \`node ${executorPath}/bin/review-package.js ${repoPath} ${impl.baseSha} ${impl.headSha} ${repoPath}/.cys\` — ` +
@@ -709,13 +818,18 @@ async function review(task, impl) {
     `Report: Part 1 spec compliance (Missing/Extra/Misunderstood, file:line) — verdict PASS ` +
     `or FAIL. Part 2 code quality (Critical/Important/Minor findings, file:line) — verdict ` +
     `APPROVED or NEEDS_FIXES. Findings text goes in "findings"; both verdicts are required ` +
-    `fields.`,
-    { label: `review-${task.id}`, phase: 'Review', schema: REVIEWER_SCHEMA }
-  );
+    `fields.`;
+
+  return launchWithFallback({
+    taskId: task.id,
+    type: agents?.reviewer ?? null,
+    buildPrompt: (type) => (type ? reviewSkillNote : '') + body,
+    opts: { label: `review-${task.id}`, phase: 'Review', schema: REVIEWER_SCHEMA },
+  });
 }
 
 async function fix(task, impl, findings) {
-  return agent(
+  const body =
     `Fix these review findings for Task ${task.id}, on its existing branch task-${task.id} ` +
     `in repo ${repoPath}: ${findings}\n\n` +
     `NEVER check out or switch branches in ${repoPath} itself — other tasks run there in ` +
@@ -729,9 +843,15 @@ async function fix(task, impl, findings) {
     `Re-run the project's full verification command, overwrite ` +
     `${repoPath}/.cys/task-${task.id}-tests.log with its output and append a summary to ` +
     `${impl.reportFile}, keeping its sections ${REPORT_SECTIONS} up to date. Report back the new HEAD SHA as headSha; branch and ` +
-    `baseSha (${impl.baseSha}) stay the same.`,
-    { label: `fix-${task.id}`, phase: 'Implement', schema: IMPLEMENTER_SCHEMA }
-  );
+    `baseSha (${impl.baseSha}) stay the same.`;
+
+  return launchWithFallback({
+    taskId: task.id,
+    type: agentTypeFor(task.id),
+    buildPrompt: (type) => (type ? teamPreamble(type) : '') + body,
+    opts: { label: `fix-${task.id}`, phase: 'Implement', schema: IMPLEMENTER_SCHEMA },
+    onFallback: () => tasksRunGeneric.add(task.id),
+  });
 }
 
 // Fase Handoff (v0.5.0): prepara el cierre estilo git-flow SIN ejecutarlo — el merge del
@@ -776,7 +896,10 @@ async function handoff(finalReview) {
     `verdict quoted below, a line stating the pendingLogged count from step 2 (how many ` +
     `findings were appended to .cys/pending.md, or that none were), and a post-run cleanup ` +
     `checklist (merged task-N branches to delete, what to do with ${integrationBranch} after ` +
-    `the PR merges). Report its path as handoffFile.\n\n` +
+    `the PR merges), and last a "## Next steps" section listing the skills the user can invoke ` +
+    `next: git-flow, if installed (commit, version, CHANGELOG, PR); docs-sync, if installed ` +
+    `(status docs); retro, if installed (measure the run). These are suggestions for the user: ` +
+    `do not run them. Report its path as handoffFile.\n\n` +
     (wantPr
       ? `4. Push ${integrationBranch} to the remote and create the pull request: ` +
         `\`gh pr create --base ${prArgs.base ?? 'develop'} --head ${integrationBranch}\` with the ` +
@@ -810,6 +933,7 @@ async function executeTask(taskId) {
   // así que sin esto el primer implement largo transcurre en silencio total.
   log(`Task ${taskId}: started (implement) on branch task-${taskId}`);
   let impl = ensureAgentResult(taskId, await implement(task), 'implementer');
+  const firstImpl = impl;
   const firstStartedAt = impl.startedAt; // tras una ronda de fix, impl es el resultado del fix
   await assertNotBlocked(taskId, impl);
 
@@ -900,13 +1024,16 @@ async function executeTask(taskId) {
   const toMerge = mergeResult.mergedAt
     ? `, ${formatDuration(firstStartedAt, mergeResult.mergedAt)} from start to merge at ${mergeResult.mergedAt}`
     : '';
+  const fixed = impl === firstImpl ? '' : `, fixed by ${runnerByLabel.get(`fix-${taskId}`)} in ${duration}`;
   const outcome = impl.status === 'DONE_WITH_CONCERNS'
     ? `review clean, with concerns: ${escapeXml(impl.concerns ?? 'see report')}`
     : 'review clean';
   if (impl.status === 'DONE_WITH_CONCERNS') tasksWithConcerns.push({ id: taskId, concerns: impl.concerns ?? 'see report' });
   await appendLedger(
     `Task ${taskId}: complete ${impl.startedAt}..${impl.finishedAt} ` +
-    `(implementer ${duration}${toMerge}, commits ` +
+    `(implemented by ${runnerByLabel.get(`implement-${taskId}`)} in ` +
+    `${formatDuration(firstStartedAt, firstImpl.finishedAt)}${fixed}${toMerge}, ` +
+    `reviewed by ${runnerByLabel.get(`review-${taskId}`)}, commits ` +
     `${impl.baseSha.slice(0, 7)}..${impl.headSha.slice(0, 7)}, ${outcome})`
   );
   await settle(taskId, 'done', `done in ${duration}`, {
@@ -929,8 +1056,9 @@ if (!finishOnly) {
   // no existió hasta que la primera tarea cerró una fase, más de un minuto sin nada que mirar.
   appendLedger(
     `Run started: ${tasks.length} task(s) from ${planPath} into ${integrationBranch} ` +
-    `(parallel width ${computeParallelWidth(graph)}${maxConcurrency ? `, capped at ${maxConcurrency}` : ''})`
-  ).catch((error) => log(`[ledger] no se pudo escribir la línea de arranque: ${error?.message ?? error}`));
+    `(parallel width ${computeParallelWidth(graph)}${maxConcurrency ? `, capped at ${maxConcurrency}` : ''}` +
+    `, agents: ${assignedCount} of ${tasks.length} tasks, reviewer ${agents?.reviewer ?? 'generic'})`
+  );
   results = await runDag(graph, runTask, { maxConcurrency });
   // Las tareas skipped nunca pasan por runTask; reconciliar para que la barra cierre en N/N.
   settledCount = results.size;

@@ -183,6 +183,28 @@ Para probar `cys` en un proyecto, desde cero, como usuario:
    `.cys/final-review.md`; la salida de las pruebas de cada tarea, en `.cys/task-N-tests.log`. Para
    cerrar con CHANGELOG y versión, usa `git-flow` en la rama del PR.
 
+**Qué agente hace cada tarea.** Antes de lanzar, `cys` muestra una tabla tarea → agente con el motivo
+de cada fila, y tú la confirmas o la corriges («la tarea 5, a `devops`»). Elige en este orden:
+
+1. La sección "Propiedad de archivos por rol" del archivo de contexto: la tarea va al rol dueño de la
+   mayoría de sus archivos.
+2. El stack: `pom.xml` lleva a `java-dev`, `go.mod` a `go-dev`, `next.config.*` a `nextjs-dev`, y un
+   `Dockerfile` o un workflow de CI a `devops`.
+3. Si nada aplica, o el agente no está instalado, un implementador genérico.
+
+Para forzar un agente siempre, dale sus carpetas en esa sección del archivo de contexto:
+
+```markdown
+## Propiedad de archivos por rol
+
+- java-dev: backend/**
+- nextjs-dev: web/**
+- devops: .github/workflows/**, Dockerfile
+```
+
+Claude Code carga los agentes al abrir la sesión. Tras instalar o editar uno, igual que tras actualizar
+el plugin (`/reload-plugins`), abre una sesión nueva antes de lanzar `cys`.
+
 Para la primera prueba conviene una idea pequeña con 4 o 5 tareas independientes (una herramienta de
 línea de comandos en Node sin dependencias, por ejemplo), sin base de datos ni servicios externos.
 

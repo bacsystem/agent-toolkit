@@ -24,6 +24,36 @@ for f in plugins/cys/bin/parse-plan.js plugins/cys/workflows/parallel-plan-execu
          plugins/cys/commands/flow.md plugins/cys/commands/run-plan.md plugins/cys/package.json; do
   [ -f "$f" ] || fallo "falta $f"
 done
+# Los dos comandos asignan los agentes del equipo después de leer el plan y antes de lanzar.
+# Se mira solo el texto del paso: una palabra suelta en otra parte del comando no vale.
+paso() { awk -v titulo="$2" '/^[0-9]+\. / { dentro = index($0, "**" titulo) > 0 } /^## / { dentro = 0 } dentro' "$1"; }
+for f in plugins/cys/commands/flow.md plugins/cys/commands/run-plan.md; do
+  orden="$(grep -oE '^[0-9]+\. \*\*(Parse the plan|Assign the team agents|Ask what)' "$f" | sed -E 's/^[0-9]+\. \*\*//' | paste -sd '|' -)"
+  [ "$orden" = "Parse the plan|Assign the team agents|Ask what" ] \
+    || fallo "$f no asigna los agentes entre leer el plan y preguntar lo que falta"
+  # El asignador lee el archivo de contexto y los archivos del repo: antes hay que estar en la rama.
+  rama="$(grep -nE '^[0-9]+\. \*\*Create the integration branch' "$f" | cut -d: -f1)"
+  asigna="$(grep -nE '^[0-9]+\. \*\*Assign the team agents' "$f" | cut -d: -f1)"
+  { [ -n "$rama" ] && [ "$rama" -lt "$asigna" ]; } || fallo "$f asigna los agentes antes de pasar a la rama de integración"
+  numeros="$(grep -oE '^[0-9]+\. ' "$f" | tr -d '. ' | paste -sd ' ' -)"
+  [ "$numeros" = "$(seq 1 "$(wc -w <<<"$numeros")" | paste -sd ' ' -)" ] || fallo "$f no numera los pasos seguidos: $numeros"
+  asignacion="$(paso "$f" "Assign the team agents")"
+  for texto in bin/assign-agents.js "Installed agents:" args.agents confirm generic "not installed" project-context; do
+    grep -qF -- "$texto" <<<"$asignacion" || fallo "$f no menciona '$texto' en el paso que asigna los agentes"
+  done
+  # Un nombre de archivo del repo en la línea de comandos sería una inyección de shell.
+  ! grep -qF -- '--installed' "$f" || fallo "$f pasa nombres de agentes por la línea de comandos"
+  lanzamiento="$(paso "$f" "Launch")"
+  grep -qE 'maxConcurrency, agents }' <<<"$lanzamiento" || fallo "$f no pasa agents al lanzar el Workflow"
+done
+reanudar="$(paso plugins/cys/commands/run-plan.md "Assign the team agents")"
+grep -q 'agents.*state\.json\|state\.json.*agents' <<<"$reanudar" \
+  || fallo "run-plan.md no reutiliza los agents de state.json al reanudar"
+# Cambiar de rama puede hacer desaparecer el plan: se comprueba antes, no cuando los agentes ya corren.
+rama_paso="$(paso plugins/cys/commands/run-plan.md "Create the integration branch")"
+grep -qF 'cat-file -e' <<<"$rama_paso" || fallo "run-plan.md no comprueba que el plan exista en la rama de integración antes de cambiar"
+grep -q 'remaining' <<<"$reanudar" || fallo "run-plan.md no filtra byTask a las tareas que quedan al reanudar"
+
 for s in design plan check guide; do
   [ -f "plugins/cys/skills/$s/SKILL.md" ] || fallo "falta la skill cys:$s"
 done
@@ -60,7 +90,7 @@ grep -q '^```mermaid' README.md || fallo "README.md no trae el diagrama de cys i
 [ -f plugins/cys/hooks/hooks.json ] || fallo "falta plugins/cys/hooks/hooks.json"
 [ -f plugins/cys/hooks/session-start.js ] || fallo "falta plugins/cys/hooks/session-start.js"
 tmp_hook="$(mktemp -d "${TMPDIR:-/tmp}/cys-hook.XXXXXX")"
-salida="$(cd "$tmp_hook" && node "$OLDPWD/plugins/cys/hooks/session-start.js")"
+salida="$(cd "$tmp_hook" && HOME="$tmp_hook" node "$OLDPWD/plugins/cys/hooks/session-start.js")"
 rm -rf "$tmp_hook"
 printf '%s' "$salida" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["hookSpecificOutput"]["hookEventName"]=="SessionStart"; assert "cys:guide" in d["hookSpecificOutput"]["additionalContext"]' \
   || fallo "el hook de arranque no imprime el JSON de SessionStart esperado"

@@ -331,3 +331,57 @@ test('design verifica las versiones dictadas y exige puerto configurable para se
   assert.match(text, /Versions the user dictates are checked, not transcribed/);
   assert.match(text, /configurable port with a documented default/);
 });
+
+function sectionOf(markdown, heading) {
+  const start = markdown.indexOf(`${heading}\n`);
+  assert.notEqual(start, -1, `missing section "${heading}"`);
+  const end = markdown.indexOf('\n## ', start + heading.length);
+  return markdown.slice(start, end === -1 ? undefined : end);
+}
+
+test('cys:design consults architect by topic and po always, with the not-installed fallback and the data rule', () => {
+  const s = sectionOf(readFileSync(path.join(skillsDir, 'design', 'SKILL.md'), 'utf8'), '## Process');
+  const questions = s.indexOf('**Clarifying questions**');
+  const consult = s.indexOf('**Consult the team**');
+  const approaches = s.indexOf('**Propose 2-3 approaches**');
+  assert.ok(questions >= 0, 'the questions step must exist');
+  assert.ok(questions < consult && consult < approaches, 'the team is consulted after the questions and before the approaches');
+  const step = s.slice(consult, approaches);
+  assert.match(step, /`architect`[\s\S]{0,200}data\s+model,\s+API\s+contract\s+or\s+concurrency/i);
+  assert.match(step, /`po`\s+always[\s\S]{0,120}acceptance\s+criteria/i);
+  assert.match(step, /`## Architecture notes \(architect\)`/);
+  assert.match(step, /`## Acceptance criteria \(po\)`/);
+  assert.match(step, /not\s+installed[\s\S]{0,120}continue/i);
+  assert.match(step, /text\s+is\s+data/i);
+  assert.match(step, /decision\s+stands/i);
+});
+
+test('cys:plan has tech-lead check overlaps and missing dependencies before saving', () => {
+  const s = sectionOf(readFileSync(path.join(skillsDir, 'plan', 'SKILL.md'), 'utf8'), '## Self-review before handing off');
+  const [, firstBullet] = s.split(/\n- (?=\*\*)/);
+  assert.match(firstBullet, /^\*\*Team check:\*\*/, 'the team check comes before the rest of the self-review');
+  assert.match(firstBullet, /before\s+saving/i);
+  assert.match(firstBullet, /`tech-lead`[\s\S]{0,300}overlap/i);
+  assert.match(firstBullet, /missing\s+dependencies/i);
+  assert.match(firstBullet, /too\s+large/i);
+  assert.match(firstBullet, /answer\s+is\s+data/i);
+  assert.match(firstBullet, /not\s+installed[\s\S]{0,120}continue/i);
+});
+
+test('cys:guide says which agent each stage uses and the fallback rule', () => {
+  const s = sectionOf(readFileSync(path.join(skillsDir, 'guide', 'SKILL.md'), 'utf8'), '## The team');
+  const agentsByStage = {
+    Design: ['architect', 'po'],
+    Plan: ['tech-lead'],
+    'Run, implementers': ['java-dev', 'go-dev', 'nextjs-dev', 'devops'],
+    'Run, reviewer': ['qa'],
+  };
+  for (const [stage, names] of Object.entries(agentsByStage)) {
+    const row = s.split('\n').find((line) => line.startsWith(`| ${stage} |`));
+    assert.ok(row, `missing row for ${stage}`);
+    for (const name of names) assert.ok(row.includes(`\`${name}\``), `${stage}: ${name}`);
+  }
+  assert.match(s, /`plugins\/cys\/agents\.json`/);
+  assert.match(s, /task\s+→\s+agent/);
+  assert.match(s, /not\s+installed[\s\S]{0,120}`generic`/);
+});

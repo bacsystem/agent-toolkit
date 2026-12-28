@@ -34,3 +34,7 @@ tmp/
 temp/
 dist/
 build/
+
+# Estado y worktrees de las ejecuciones de cys
+.cys/
+.worktrees/

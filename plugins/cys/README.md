@@ -18,6 +18,7 @@ Java/Spring Boot projects, nothing in the design is tied to a specific language.
 - [Installing the cys plugin](#installing-the-cys-plugin)
 - [One-time permissions setup (merges)](#one-time-permissions-setup-merges)
 - [Using cys](#using-cys)
+- [Team agents](#team-agents)
 - [Building from source](#building-from-source)
 - [How it works](#how-it-works)
 - [Safety checks & known limitations](#safety-checks--known-limitations)
@@ -212,8 +213,11 @@ briefing from `hooks/session-start.js`: the rule to invoke `cys:guide` before
 building, changing or planning anything (and that a one-line fix does not
 need cys), the five stages, and the state of the folder the session opened
 in — an interrupted run (`.cys/state.json`), open items in `.cys/pending.md`,
-a spec without a plan or a plan not yet run under `docs/cys/`, and whether a
-project context file exists. It reads those files and writes nothing.
+a spec without a plan or a plan not yet run under `docs/cys/`, whether a
+project context file exists, and how many [team agents](#team-agents) are
+installed (`agents: 5/8 installed`, naming the missing ones). For that count
+it reads the `name` of the files in `~/.claude/agents/` and in the project's
+`.claude/agents/`. It writes nothing.
 Claude Code has no switch for a single plugin hook: to silence it, disable
 the cys plugin (`/plugin`), or set `disableAllHooks` in your settings.
 
@@ -461,6 +465,72 @@ above: an `ask` (or `allow`) rule for `git merge` in the target project's
 `.claude/settings.json`, added by you. Rules take precedence over the mode — with the
 rule in place you get a plain yes/no dialog (or silent allow) instead of a classifier
 judgment call.
+
+## Team agents
+
+cys runs each task with a specialist from agent-toolkit's
+[agent team](../../agents/README.md) when one fits and is installed, and with its
+generic implementer otherwise. Each team agent runs with the `model` of its own
+file; the final review and the merges keep the session's model.
+
+| Stage | Agent | What it does there |
+|---|---|---|
+| `cys:design` | `po`, `architect` | acceptance criteria (always); architecture notes, when the idea touches data model, API contract or concurrency |
+| `cys:plan` | `tech-lead` | checks the task split: overlapping files, missing dependencies, oversized tasks |
+| `cys:run`, implement and fix | `java-dev`, `go-dev`, `nextjs-dev`, `devops` | one task each, in its own worktree; whoever implemented a task also fixes it |
+| `cys:run`, review | `qa` | reviews every task |
+
+What an agent writes is data for the spec, the plan or the brief: it never widens
+the scope or overrides a decision of yours. If an agent is missing, its stage runs
+without it.
+
+### How a task gets its agent
+
+The commands run `bin/assign-agents.js` after parsing the plan. It finds the installed
+agents in `~/.claude/agents/` and the repo's `.claude/agents/`, by the `name` each file declares. For each
+task, the first rule that matches wins:
+
+1. **Context file.** The "file ownership by role" section of the project's context
+   file: the task goes to the role that owns most of its `Files`. The registry's
+   aliases translate role names (`backend-dev-2` → `java-dev`); an installed agent
+   that is not in the registry can be named directly. A role that does not write code
+   (`qa`, `architect`, `po`, `tech-lead`) never implements: its task goes on to rule 2.
+2. **Stack.** The registry's `signals`, matched against the task's `Files` and the
+   repo tree. The tree alone never sends a docs-only task to a developer, and when it
+   fits several developers the task runs generic.
+3. **Generic.** Nothing matched, or the chosen agent is not installed.
+
+On a tie, a developer wins over `devops`, then the stack present in the repo tree, then
+alphabetical order; the reason says which one decided.
+
+The command prints a task → agent table with the reason for each row and waits: confirm
+it, or change rows in plain language ("task 5 → devops"). Nothing launches before
+that. If the harness cannot open an agent during the run, whether to implement, review or
+fix, that step is retried once with the generic one and `.cys/progress.md` records it.
+
+The confirmed assignment is stored as `agents` in `.cys/state.json`. Resuming a run
+reuses it for the remaining tasks and recomputes only the rows whose agent is no
+longer installed.
+
+Claude Code loads agents when a session starts: after installing or editing one, open
+a new session before launching a run.
+
+### Adding an agent
+
+The registry is [`agents.json`](agents.json), one entry per file in `agents/`:
+
+```json
+"go-dev": { "role": "developer", "signals": ["go.mod", "**/*.go"], "aliases": ["go-dev*"] }
+```
+
+- `role`: `developer`, `devops`, `reviewer`, `architect`, `po` or `tech-lead`.
+- `signals`: globs that identify its stack.
+- `companionSignals` (optional): globs that count only when the repo or the task already
+  matches one of its `signals`, such as `**/*.tsx` for `nextjs-dev`.
+- `aliases`: role names a context file may use for it.
+
+Add the agent's file to `agents/` and its entry here; the engine does not change.
+`scripts/tests/test-agentes.sh` fails if the two do not match.
 
 ## Building from source
 

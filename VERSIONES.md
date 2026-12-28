@@ -5,6 +5,7 @@ Resumen de cada versión publicada, de la más nueva a la más antigua. El detal
 
 | Versión | Fecha | Resumen |
 |---|---|---|
+| [`v0.7.6`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.6) | 2026-12-28 | `cys` usa el equipo de agentes: elige uno por tarea, `qa` revisa, y `architect`, `po` y `tech-lead` ayudan en el diseño y el plan |
 | [`v0.7.5`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.5) | 2026-12-27 | Mejoras de la primera prueba real de `cys`: avisos entre tareas, evidencia de pruebas, chequeos de inicio, planes sin código completo |
 | [`v0.7.4`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.4) | 2026-12-27 | `cys` listo para una primera prueba real: ramas de tarea desde la rama de integración, rama base elegible, spec y plan en el PR, y guía de primeros pasos |
 | [`v0.7.3`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.3) | 2026-12-27 | Hook de arranque de `cys`: resumen de etapas y estado del proyecto al abrir cada sesión |

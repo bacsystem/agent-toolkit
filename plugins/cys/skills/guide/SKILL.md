@@ -52,6 +52,23 @@ produces a plan there, execute its tasks yourself in dependency order:
 one at a time, or by hand-dispatching the platform's own subagents per
 task, without cys:run's orchestration.
 
+## The team
+
+Each stage brings in the agent-toolkit agents by name:
+
+| Stage | Agents |
+|---|---|
+| Design | `architect` (data model, API contract or concurrency), `po` (always) |
+| Plan | `tech-lead` |
+| Run, implementers | `java-dev`, `go-dev`, `nextjs-dev`, `devops` |
+| Run, reviewer | `qa` |
+
+`plugins/cys/agents.json` is the registry of these agents. Before
+launching, `/cys:flow` and `/cys:run-plan` show the task → agent table.
+An implementer or reviewer that is not installed falls back to the generic
+prompt, shown as `generic` in the table; design and plan say in one line
+that the agent is missing and continue without it.
+
 ## Session start
 
 The plugin's `hooks/session-start.js` runs when a Claude Code session starts
@@ -59,9 +76,11 @@ The plugin's `hooks/session-start.js` runs when a Claude Code session starts
 short briefing: the rule to invoke `cys:guide` before building, changing or
 planning anything, the five stages, and the state found in the folder — an
 interrupted run in `.cys/state.json`, open items in `.cys/pending.md`, a spec
-without a plan or a plan not yet run under `docs/cys/`, and whether the
-project has a context file. It reads a few files and writes nothing; this
-guide stays the full index.
+without a plan or a plan not yet run under `docs/cys/`, whether the
+project has a context file, and how many team agents are installed
+(`agents: N/8 installed`), from `~/.claude/agents/` and the project's
+`.claude/agents/`. It reads a few files and writes nothing; this guide
+stays the full index.
 
 ## Rules
 
