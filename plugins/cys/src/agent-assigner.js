@@ -36,11 +36,16 @@ function parseRole(text) {
   return dropNotes(text).trim().replace(/^(?:\*|__|`)+|(?:\*|__|`)+$/g, '').trim();
 }
 
+// What an ownership cell holds besides plain paths. Backticks come first: inside them only a
+// comma separates, so `research and development/` and `ops (legacy)/` stay whole.
+const QUOTED_NOTE_OR_SEPARATOR_RE = /(`[^`]*`)|(\s\([^)]*\))|,|\s(?:y|and)\s/g;
+
 function parsePaths(text) {
   // In `**role:** path` the bold closes after the colon; a glob like `**/x` has no space there.
-  return dropNotes(text.replace(/^(?:\*{1,2}|__)(?=\s)/, ''))
+  return text.replace(/^(?:\*{1,2}|__)(?=\s)/, '')
+    .replace(QUOTED_NOTE_OR_SEPARATOR_RE, (match, quoted, note) => quoted ?? (note ? '' : ','))
     .replaceAll('`', '')
-    .split(/,|\s(?:y|and)\s/)
+    .split(',')
     .map((part) => part.trim())
     .filter(Boolean);
 }

@@ -88,6 +88,12 @@ test('parseOwnership drops notes in parentheses and splits on "y" and "and", but
   ]);
 });
 
+test('parseOwnership keeps a path in backticks whole, except for commas', () => {
+  assert.deepEqual([...ownershipOf(
+    'devops: `ops/research and development/` and `ops (legacy)/` (old, see `docs/x`), `a, b`',
+  )], [['devops', ['ops/research and development/', 'ops (legacy)/', 'a', 'b']]]);
+});
+
 test('parseOwnership returns an empty Map when no heading names the section', () => {
   assert.equal(parseOwnership('# Project\nfile ownership is not defined\n- devops: infra').size, 0);
 });

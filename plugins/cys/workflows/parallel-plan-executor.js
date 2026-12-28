@@ -933,6 +933,7 @@ async function executeTask(taskId) {
   // así que sin esto el primer implement largo transcurre en silencio total.
   log(`Task ${taskId}: started (implement) on branch task-${taskId}`);
   let impl = ensureAgentResult(taskId, await implement(task), 'implementer');
+  const firstImpl = impl;
   const firstStartedAt = impl.startedAt; // tras una ronda de fix, impl es el resultado del fix
   await assertNotBlocked(taskId, impl);
 
@@ -1023,13 +1024,15 @@ async function executeTask(taskId) {
   const toMerge = mergeResult.mergedAt
     ? `, ${formatDuration(firstStartedAt, mergeResult.mergedAt)} from start to merge at ${mergeResult.mergedAt}`
     : '';
+  const fixed = impl === firstImpl ? '' : `, fixed by ${runnerByLabel.get(`fix-${taskId}`)} in ${duration}`;
   const outcome = impl.status === 'DONE_WITH_CONCERNS'
     ? `review clean, with concerns: ${escapeXml(impl.concerns ?? 'see report')}`
     : 'review clean';
   if (impl.status === 'DONE_WITH_CONCERNS') tasksWithConcerns.push({ id: taskId, concerns: impl.concerns ?? 'see report' });
   await appendLedger(
     `Task ${taskId}: complete ${impl.startedAt}..${impl.finishedAt} ` +
-    `(implemented by ${runnerByLabel.get(`implement-${taskId}`)} in ${duration}${toMerge}, ` +
+    `(implemented by ${runnerByLabel.get(`implement-${taskId}`)} in ` +
+    `${formatDuration(firstStartedAt, firstImpl.finishedAt)}${fixed}${toMerge}, ` +
     `reviewed by ${runnerByLabel.get(`review-${taskId}`)}, commits ` +
     `${impl.baseSha.slice(0, 7)}..${impl.headSha.slice(0, 7)}, ${outcome})`
   );

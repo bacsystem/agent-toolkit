@@ -648,6 +648,19 @@ test('labels and the ledger name the agent that ran each task', async () => {
   assert.match(lineOf(fallback, 1), /implemented by generic in [^)]*, reviewed by generic/, 'the ledger names who really ran');
 });
 
+test('after a fix round the ledger gives each agent its own time', async () => {
+  const failReview = failFirstReview();
+  const run = await runWithAgents({
+    agents: TEAM,
+    reply: (step) => {
+      if (!step.label.startsWith('fix-')) return failReview(step);
+      return step.agentType ? null : { ...IMPLEMENTED, startedAt: '10:05:00', finishedAt: '10:05:10' };
+    },
+  });
+  const line = run.launched('ledger').map(({ prompt }) => prompt).find((p) => p.includes('Task 1: complete'));
+  assert.match(line, /\(implemented by some-dev in 1m00s, fixed by generic in 0m10s, 2m00s from start to merge/);
+});
+
 test('without agents, or with null entries, no launch carries agentType', async () => {
   for (const agents of [undefined, { byTask: { 1: null }, reviewer: null }, { byTask: {} }]) {
     const { launched } = await runWithAgents({ agents, reply: failFirstReview() });
