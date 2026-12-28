@@ -34,9 +34,11 @@ for f in plugins/cys/commands/flow.md plugins/cys/commands/run-plan.md; do
   numeros="$(grep -oE '^[0-9]+\. ' "$f" | tr -d '. ' | paste -sd ' ' -)"
   [ "$numeros" = "$(seq 1 "$(wc -w <<<"$numeros")" | paste -sd ' ' -)" ] || fallo "$f no numera los pasos seguidos: $numeros"
   asignacion="$(paso "$f" "Assign the team agents")"
-  for texto in bin/assign-agents.js --installed args.agents confirm generic "not installed" project-context; do
+  for texto in bin/assign-agents.js "Installed agents:" args.agents confirm generic "not installed" project-context; do
     grep -qF -- "$texto" <<<"$asignacion" || fallo "$f no menciona '$texto' en el paso que asigna los agentes"
   done
+  # Un nombre de archivo del repo en la línea de comandos sería una inyección de shell.
+  ! grep -qF -- '--installed' "$f" || fallo "$f pasa nombres de agentes por la línea de comandos"
   lanzamiento="$(paso "$f" "Launch")"
   grep -qE 'maxConcurrency, agents }' <<<"$lanzamiento" || fallo "$f no pasa agents al lanzar el Workflow"
 done

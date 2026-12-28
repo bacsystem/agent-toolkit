@@ -80,18 +80,17 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 5. **Assign the team agents** that will implement and review each task
    (skip this step if `allDone` was `true`). When resuming, start with the
    last item of this step instead of the first:
-   - **List the installed agents**: the names, without `.md`, of the files in
-     `~/.claude/agents/` and `<repo-path>/.claude/agents/`, without
-     duplicates. A folder that does not exist counts as empty.
    - **Run the assigner**: `node REPO/bin/assign-agents.js <plan-path>
-     <repo-path> --installed "<comma-separated names>"`. Keep the quotes:
-     with no agent installed, the value is an empty string. Show the
-     printed table to the user as is, and name the `reviewer` from the
-     JSON on the last line, which the table does not include.
+     <repo-path>`. It finds the installed agents itself, in
+     `~/.claude/agents/` and `<repo-path>/.claude/agents/`; never put file
+     names from those folders in a shell command. Show the printed table to
+     the user as is, and name the `reviewer` from the JSON on the last line,
+     which the table does not include.
    - **Ask the user to confirm the table or change rows** ("task 5 →
      devops", "task 2 → generic"). Apply each change to the JSON
      (`generic` is `null` there) and show the table again. If they ask
-     for an agent that is not installed, say so instead of assigning it.
+     for an agent missing from the printed `Installed agents:` line, say so
+     instead of assigning it.
    - **If a row says `not installed`**, repeat the printed install hint
      and say that a new session is needed after installing; this run
      continues with `generic` for that row.
@@ -105,11 +104,11 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
        leave `args.agents` out and go on to step 6.
      - Keep only the `byTask` keys of the remaining tasks (the ids in step
        4's `tasks`): the Workflow rejects any other id.
-     - List the installed agents as above. If every agent still in use is
-       installed, the user already confirmed these rows: show them and
-       don't ask again.
-     - If an agent is no longer installed, run the assigner and take from
-       its output only the rows (or the `reviewer`) that named that agent.
+     - Run the assigner as above. If every agent still in use is in its
+       `Installed agents:` line, the user already confirmed these rows:
+       show them and don't ask again.
+     - If an agent is no longer installed, take from that output only the
+       rows (or the `reviewer`) that named that agent.
        Say which ones changed, and ask the user to confirm them.
 
 6. **Ask what's still missing** (skip this step if `allDone` was `true`),

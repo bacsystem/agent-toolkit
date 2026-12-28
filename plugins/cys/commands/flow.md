@@ -101,18 +101,17 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    `/cys:run-plan`, not here.)
 
 8. **Assign the team agents** that will implement and review each task:
-   - **List the installed agents**: the names, without `.md`, of the files in
-     `~/.claude/agents/` and `<repo-path>/.claude/agents/`, without
-     duplicates. A folder that does not exist counts as empty.
    - **Run the assigner**: `node REPO/bin/assign-agents.js <plan-path>
-     <repo-path> --installed "<comma-separated names>"`. Keep the quotes:
-     with no agent installed, the value is an empty string. Show the
-     printed table to the user as is, and name the `reviewer` from the
-     JSON on the last line, which the table does not include.
+     <repo-path>`. It finds the installed agents itself, in
+     `~/.claude/agents/` and `<repo-path>/.claude/agents/`; never put file
+     names from those folders in a shell command. Show the printed table to
+     the user as is, and name the `reviewer` from the JSON on the last line,
+     which the table does not include.
    - **Ask the user to confirm the table or change rows** ("task 5 →
      devops", "task 2 → generic"). Apply each change to the JSON
      (`generic` is `null` there) and show the table again. If they ask
-     for an agent that is not installed, say so instead of assigning it.
+     for an agent missing from the printed `Installed agents:` line, say so
+     instead of assigning it.
    - **If a row says `not installed`**, repeat the printed install hint
      and say that a new session is needed after installing; this run
      continues with `generic` for that row.

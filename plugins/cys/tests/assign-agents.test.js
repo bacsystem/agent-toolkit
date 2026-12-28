@@ -49,8 +49,24 @@ function repo(t, { files = {}, plan = PLAN } = {}) {
   return dir;
 }
 
-function run(dir, installed) {
-  return execFileSync(process.execPath, [cli, path.join(dir, 'plan.md'), dir, '--installed', installed], { encoding: 'utf8' });
+function installAgents(base, fileNames) {
+  const folder = path.join(base, '.claude', 'agents');
+  mkdirSync(folder, { recursive: true });
+  for (const fileName of fileNames) writeFileSync(path.join(folder, fileName), '');
+}
+
+// A HOME of its own per run: the CLI must never read the real ~/.claude here.
+function run(dir, homeAgents) {
+  const home = mkdtempSync(path.join(tmpdir(), 'assign-home-'));
+  try {
+    installAgents(home, homeAgents.map((name) => `${name}.md`));
+    return execFileSync(process.execPath, [cli, path.join(dir, 'plan.md'), dir], {
+      encoding: 'utf8',
+      env: { ...process.env, HOME: home, USERPROFILE: home },
+    });
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 }
 
 // The same slice the commands do: nothing before the JSON may contain a brace.
@@ -63,7 +79,7 @@ function ownershipSection(...rows) {
 }
 
 test('prints a table with one row per task and the JSON for args.agents', (t) => {
-  const out = run(repo(t), 'java-dev,devops,qa');
+  const out = run(repo(t), ['java-dev', 'devops', 'qa']);
   assert.match(out, /^\| Task \| Agent \| Reason \|$/m);
   assert.match(out, /^\| 1 \| java-dev \| stack: .*\|$/m);
   assert.match(out, /^\| 2 \| devops \| stack: .*\|$/m);
@@ -74,7 +90,7 @@ test('prints a table with one row per task and the JSON for args.agents', (t) =>
 
 test('the context file ownership overrides the stack and the row says so', (t) => {
   const context = ownershipSection('- go-dev → src', '- devops → .github');
-  const out = run(repo(t, { files: { 'CLAUDE.md': context } }), 'java-dev,go-dev,devops');
+  const out = run(repo(t, { files: { 'CLAUDE.md': context } }), ['java-dev', 'go-dev', 'devops']);
   assert.match(out, /^\| 1 \| go-dev \| context file: go-dev owns 2\/2 files \|$/m);
   assert.deepEqual(agentsFrom(out), { byTask: { 1: 'go-dev', 2: 'devops', 3: null }, reviewer: null });
 });
@@ -86,7 +102,7 @@ test('reads only the first context file that exists: CLAUDE.md, AGENTS.md, GEMIN
     'GEMINI.md': ownershipSection('- devops → README.md'),
   };
   const dir = repo(t, { files });
-  const docsOwner = () => agentsFrom(run(dir, 'java-dev,go-dev,devops')).byTask[3];
+  const docsOwner = () => agentsFrom(run(dir, ['java-dev', 'go-dev', 'devops'])).byTask[3];
 
   assert.equal(docsOwner(), 'java-dev');
   rmSync(path.join(dir, 'CLAUDE.md'));
@@ -96,7 +112,7 @@ test('reads only the first context file that exists: CLAUDE.md, AGENTS.md, GEMIN
 });
 
 test('a missing agent prints the install hint and the JSON is accepted by validateWorkflowArgs', (t) => {
-  const out = run(repo(t), 'qa');
+  const out = run(repo(t), ['qa']);
   assert.match(out, /^\| 1 \| generic \| java-dev not installed \(stack\) \|$/m);
   assert.match(out, /\n\nInstall missing agents with: scripts\/instalar-agentes\.sh --claude \(agent-toolkit\), then start a new session\.$/m);
   const agents = agentsFrom(out);
@@ -104,15 +120,28 @@ test('a missing agent prints the install hint and the JSON is accepted by valida
   assert.doesNotThrow(() => validateWorkflowArgs({ tasks, graph: { 1: [], 2: [], 3: [] }, integrationBranch: 'feature/x', executorPath: '/x', agents }));
 });
 
-test('installed names are trimmed, and an empty list means no agent is installed', (t) => {
+test('installed agents come from the home and the repo folders, without duplicates; neither folder is required', (t) => {
   const dir = repo(t);
-  assert.equal(agentsFrom(run(dir, ' java-dev , ,qa ')).byTask[1], 'java-dev');
-  assert.deepEqual(agentsFrom(run(dir, '')), { byTask: { 1: null, 2: null, 3: null }, reviewer: null });
+  const none = run(dir, []);
+  assert.match(none, /^Installed agents: none$/m);
+  assert.deepEqual(agentsFrom(none), { byTask: { 1: null, 2: null, 3: null }, reviewer: null });
+
+  installAgents(dir, ['java-dev.md', 'qa.md']);
+  const both = run(dir, ['devops', 'qa']);
+  assert.match(both, /^Installed agents: devops, java-dev, qa$/m);
+  assert.deepEqual(agentsFrom(both), { byTask: { 1: 'java-dev', 2: 'devops', 3: null }, reviewer: 'qa' });
+});
+
+test('a file in the agents folder whose name is not a plain agent name is ignored', (t) => {
+  const dir = repo(t);
+  installAgents(dir, ['$(id).md', '`id`.md', 'a;b.md', '-x.md', '{x}.md', 'two words.md', 'notes.txt', 'README.md', 'go-dev.md']);
+  mkdirSync(path.join(dir, '.claude', 'agents', 'folder.md'));
+  assert.match(run(dir, []), /^Installed agents: go-dev$/m);
 });
 
 test('a role with pipes or braces breaks neither the table nor the JSON slice', (t) => {
   const context = ownershipSection('- {ops} | infra → README.md');
-  const out = run(repo(t, { files: { 'CLAUDE.md': context } }), 'java-dev,devops');
+  const out = run(repo(t, { files: { 'CLAUDE.md': context } }), ['java-dev', 'devops']);
   assert.match(out, /^\| 3 \| generic \| context file: \(ops\) \\\| infra owns 1\/1 files → not installed \|$/m);
   assert.equal(agentsFrom(out).byTask[3], null);
 });
@@ -121,24 +150,24 @@ test('in a git repo the stack comes from the tracked files only', (t) => {
   const dir = repo(t, { files: { 'pom.xml': '', 'go.mod': '' }, plan: REPO_TREE_PLAN });
   execFileSync('git', ['init', '-q', dir]);
   execFileSync('git', ['-C', dir, 'add', 'pom.xml']);
-  assert.equal(agentsFrom(run(dir, 'java-dev,go-dev')).byTask[1], 'java-dev');
+  assert.equal(agentsFrom(run(dir, ['java-dev', 'go-dev'])).byTask[1], 'java-dev');
 });
 
 test('outside git the stack comes from the folder tree, without dependencies or worktrees', (t) => {
   const files = { 'node_modules/x/go.mod': '', '.worktrees/x/go.mod': '', '.git/go.mod': '' };
   const dir = repo(t, { files, plan: REPO_TREE_PLAN });
-  assert.equal(agentsFrom(run(dir, 'java-dev,go-dev')).byTask[1], null);
+  assert.equal(agentsFrom(run(dir, ['java-dev', 'go-dev'])).byTask[1], null);
   mkdirSync(path.join(dir, 'services', 'api'), { recursive: true });
   writeFileSync(path.join(dir, 'services', 'api', 'pom.xml'), '');
-  assert.equal(agentsFrom(run(dir, 'java-dev,go-dev')).byTask[1], 'java-dev');
+  assert.equal(agentsFrom(run(dir, ['java-dev', 'go-dev'])).byTask[1], 'java-dev');
 });
 
-test('exits 1 with usage when any argument is missing', (t) => {
+test('exits 1 with usage unless it gets exactly a plan and a repo', (t) => {
   const dir = repo(t);
   const plan = path.join(dir, 'plan.md');
-  for (const args of [[], [plan], [plan, dir], [plan, dir, '--installed']]) {
+  for (const args of [[], [plan], [plan, dir, '--installed', 'qa']]) {
     const result = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
     assert.equal(result.status, 1, `args: ${args.length}`);
-    assert.match(result.stderr, /^Usage: node bin\/assign-agents\.js <path-to-plan\.md> <repo-path> --installed <name,name,\.\.\.>$/m);
+    assert.match(result.stderr, /^Usage: node bin\/assign-agents\.js <path-to-plan\.md> <repo-path>$/m);
   }
 });

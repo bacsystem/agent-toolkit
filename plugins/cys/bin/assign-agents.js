@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { assignAgents, parseOwnership } from '../src/agent-assigner.js';
 import { parsePlan } from '../src/plan-parser.js';
@@ -10,10 +11,27 @@ const SKIPPED_DIRS = new Set(['.git', 'node_modules', '.worktrees']);
 const GIT_MAX_BUFFER = 256 * 1024 * 1024;
 const INSTALL_HINT = 'Install missing agents with: scripts/instalar-agentes.sh --claude (agent-toolkit), then start a new session.';
 
-const [, , planPath, repoPath, flag, installedNames] = process.argv;
-if (flag !== '--installed' || installedNames === undefined) {
-  console.error('Usage: node bin/assign-agents.js <path-to-plan.md> <repo-path> --installed <name,name,...>');
+const AGENT_FILE_RE = /^(?!README\.md$)([A-Za-z0-9][A-Za-z0-9._-]*)\.md$/;
+
+const cliArgs = process.argv.slice(2);
+if (cliArgs.length !== 2) {
+  console.error('Usage: node bin/assign-agents.js <path-to-plan.md> <repo-path>');
   process.exit(1);
+}
+const [planPath, repoPath] = cliArgs;
+
+// The names are read here, never taken as an argument: file names in a repo are not trusted,
+// and one like `$(cmd).md` would run if somebody built a shell command with it.
+function listInstalledAgents(repo) {
+  const names = [homedir(), repo].flatMap((base) => {
+    const folder = path.join(base, '.claude', 'agents');
+    if (!existsSync(folder)) return [];
+    return readdirSync(folder, { withFileTypes: true })
+      .filter((entry) => !entry.isDirectory())
+      .map((entry) => entry.name.match(AGENT_FILE_RE)?.[1])
+      .filter(Boolean);
+  });
+  return [...new Set(names)].toSorted();
 }
 
 function readContext(repo) {
@@ -49,14 +67,16 @@ function tableCell(text) {
   return text.replaceAll('{', '(').replaceAll('}', ')').replaceAll('|', '\\|');
 }
 
+const installed = listInstalledAgents(repoPath);
 const { byTask, reviewer, reasons } = assignAgents({
   tasks: parsePlan(readFileSync(planPath, 'utf8')),
   registry: JSON.parse(readFileSync(new URL('../agents.json', import.meta.url), 'utf8')),
   ownership: parseOwnership(readContext(repoPath)),
-  installed: installedNames.split(',').map((name) => name.trim()).filter(Boolean),
+  installed,
   repoFiles: listRepoFiles(repoPath),
 });
 
+console.log(`Installed agents: ${installed.join(', ') || 'none'}\n`);
 console.log('| Task | Agent | Reason |');
 console.log('| --- | --- | --- |');
 for (const [id, agent] of Object.entries(byTask)) {
