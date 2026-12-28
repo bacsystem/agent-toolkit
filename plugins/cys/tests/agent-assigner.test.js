@@ -56,6 +56,18 @@ test('parseOwnership reads a file with CRLF line endings', () => {
   assert.deepEqual([...parseOwnership('## File ownership\r\n- devops: infra\r\n')], [['devops', ['infra']]]);
 });
 
+test('parseOwnership reads bold role names and the -> arrow', () => {
+  const ownership = ownershipOf('**backend-dev**: src/main/java', '**frontend-dev:** web/**', '**`devops`** -> infra/**', '__go-dev__ → cmd');
+  assert.deepEqual([...ownership], [
+    ['backend-dev', ['src/main/java']],
+    ['frontend-dev', ['web/**']],
+    ['devops', ['infra/**']],
+    ['go-dev', ['cmd']],
+  ]);
+  const table = parseOwnership('## File ownership\n| Role | Paths |\n|---|---|\n| **devops** | **/k8s/** |\n');
+  assert.deepEqual([...table], [['devops', ['**/k8s/**']]]);
+});
+
 test('parseOwnership returns an empty Map when no heading names the section', () => {
   assert.equal(parseOwnership('# Project\nfile ownership is not defined\n- devops: infra').size, 0);
 });
@@ -112,14 +124,36 @@ test('an ownership tie goes to the developer and the reason says so', () => {
 
 test('an ownership tie between equal roles is alphabetical, whatever their order in the file', () => {
   const ownership = ownershipOf('go-dev → b', 'backend-dev → a');
-  assert.equal(assignOne(['a/x', 'b/x'], { ownership }).agent, 'java-dev');
+  const { agent, reason } = assignOne(['a/x', 'b/x'], { ownership });
+  assert.equal(agent, 'java-dev');
+  assert.match(reason, / \(tie → alphabetical\)$/);
 });
 
-test('a tie without any developer does not claim a developer won it', () => {
-  const ownership = ownershipOf('qa → e2e', 'devops → infra');
-  const { agent, reason } = assignOne(['e2e/x', 'infra/x'], { ownership });
+test('an ownership tie with a role that does not implement goes to the one that does', () => {
+  const ownership = ownershipOf('architect → adr', 'devops → infra');
+  const { agent, reason } = assignOne(['adr/x', 'infra/x'], { ownership });
   assert.equal(agent, 'devops');
-  assert.match(reason, / \(tie → alphabetical\)$/);
+  assert.match(reason, / \(tie → implementer\)$/);
+});
+
+test('an owner that does not implement leaves the task to the stack, and the reason says so', () => {
+  for (const role of ['qa', 'architect', 'po', 'tech-lead']) {
+    const { agent, reason } = assignOne(['src/test/java/ATest.java'], { ownership: ownershipOf(`${role} → src/test/java`) });
+    assert.equal(agent, 'java-dev', role);
+    assert.equal(reason, `context file: ${role} owns 1/1 files but does not implement; stack: java-dev signals match 1/1 files`);
+  }
+});
+
+test('an owner that does not implement, on files without a stack, gives generic', () => {
+  const { agent, reason } = assignOne(['docs/guide.md'], { ownership: ownershipOf('po → docs') });
+  assert.equal(agent, null);
+  assert.equal(reason, 'context file: po owns 1/1 files but does not implement; no stack signal');
+});
+
+test('an owner that does not implement and is not installed is still not an implementer', () => {
+  const { agent, reason } = assignOne(['src/main/java/A.java'], { ownership: ownershipOf('qa → src'), installed: ['java-dev'] });
+  assert.equal(agent, 'java-dev');
+  assert.match(reason, /qa owns 1\/1 files but does not implement/);
 });
 
 test('an owner that is not installed gives null and does not fall through to the stack', () => {
@@ -162,6 +196,28 @@ test('a code file without signals goes to the developer of the repo tree', () =>
   }
 });
 
+test('in a repo with several stacks, the task files decide wherever the module lives', () => {
+  const mixedRepo = ['backend/pom.xml', 'web/next.config.mjs', 'tools/go.mod', 'api/Dockerfile'];
+  const cases = [
+    [['backend/src/main/java/com/acme/A.java'], 'java-dev'],
+    [['api/src/main/java/A.java', 'api/src/main/java/B.java', 'api/src/test/java/ATest.java', 'api/Dockerfile'], 'java-dev'],
+    [['web/app/login/page.tsx', 'web/components/Button.tsx'], 'nextjs-dev'],
+    [['components/Button.tsx'], 'nextjs-dev'],
+    [['deploy/k8s/app.yml'], 'devops'],
+  ];
+  for (const [files, expected] of cases) {
+    const { agent, reason } = assignOne(files, { repoFiles: mixedRepo });
+    assert.equal(agent, expected, files.join(','));
+    assert.doesNotMatch(reason, /tie/);
+  }
+});
+
+test('a code file without signals in a repo with several stacks is generic, not the first alphabetically', () => {
+  const { agent, reason } = assignOne(['tests/login.test.js'], { repoFiles: ['backend/pom.xml', 'web/next.config.mjs'] });
+  assert.equal(agent, null);
+  assert.equal(reason, 'no signal in the task files, and the repo tree fits several: java-dev, nextjs-dev');
+});
+
 test('a docs-only task never takes the developer of the repo tree', () => {
   const { agent, reason } = assignOne(['README.md', 'docs/guide.md']);
   assert.equal(agent, null);
@@ -180,7 +236,9 @@ test('a stack tie between developer and devops goes to the developer and says so
 
 test('a stack tie between developers goes to the one present in the repo tree, then alphabetical', () => {
   const files = ['main.go', 'app/page.tsx'];
-  assert.equal(assignOne(files, { repoFiles: NEXT_REPO }).agent, 'nextjs-dev');
+  const inTree = assignOne(files, { repoFiles: NEXT_REPO });
+  assert.equal(inTree.agent, 'nextjs-dev');
+  assert.match(inTree.reason, / \(tie → repo tree\)$/);
   assert.equal(assignOne(files, { repoFiles: [] }).agent, 'go-dev');
   const reversedRegistry = Object.fromEntries(Object.entries(registry).reverse());
   assert.equal(assignOne(files, { repoFiles: [], agentRegistry: reversedRegistry }).agent, 'go-dev');

@@ -2,9 +2,12 @@ import { globMatch } from './glob-match.js';
 
 const HEADING_RE = /^(#+)\s+(.*)$/;
 const OWNERSHIP_TITLE_RE = /propiedad de archivos|file ownership/i;
-const BULLET_ROW_RE = /^\s*[-*]\s+([^→:]+)(?:→|:)(.+)$/;
+const BULLET_ROW_RE = /^\s*[-*]\s+(.+?)(?:→|->|:)(.+)$/;
 const TABLE_ROW_RE = /^\s*\|([^|]+)\|([^|]+)\|/;
 const TABLE_SEPARATOR_RE = /^\s*\|[\s:|-]+$/;
+
+// Registry roles that write code; the others design, plan or review.
+const IMPLEMENTER_ROLES = new Set(['developer', 'devops']);
 
 const CODE_FILE_PATTERNS = [
   '*.java', '*.kt', '*.go', '*.ts', '*.tsx', '*.js', '*.mjs', '*.cjs', '*.py', '*.sql', '*.rs', '*.cs',
@@ -21,8 +24,13 @@ function extractOwnershipLines(contextText) {
   return end === -1 ? section : section.slice(0, end);
 }
 
+function parseRole(text) {
+  return text.replace(/[`*]|__/g, '').trim();
+}
+
 function parsePaths(text) {
-  return text.replaceAll('`', '').split(',').map((part) => part.trim()).filter(Boolean);
+  // In `**role:** path` the bold closes after the colon; a glob like `**/x` has no space there.
+  return text.replace(/^(?:\*\*|__)(?=\s)/, '').replaceAll('`', '').split(',').map((part) => part.trim()).filter(Boolean);
 }
 
 export function parseOwnership(contextText) {
@@ -33,7 +41,7 @@ export function parseOwnership(contextText) {
     if (TABLE_SEPARATOR_RE.test(line) || isTableHeader) return;
     const row = line.match(TABLE_ROW_RE) ?? line.match(BULLET_ROW_RE);
     if (!row) return;
-    const role = row[1].replaceAll('`', '').trim();
+    const role = parseRole(row[1]);
     ownership.set(role, [...(ownership.get(role) ?? []), ...parsePaths(row[2])]);
   });
   return ownership;
@@ -62,21 +70,35 @@ function ownsFile(ownedPaths, file) {
   });
 }
 
+// In order; the first criterion that tells two candidates apart decides.
+const TIE_BREAKERS = [
+  ['developer', (a, b) => Number(b.isDeveloper) - Number(a.isDeveloper)],
+  ['implementer', (a, b) => Number(b.implements) - Number(a.implements)],
+  ['repo tree', (a, b) => Number(b.inRepoTree) - Number(a.inRepoTree)],
+  ['alphabetical', (a, b) => (a.name < b.name ? -1 : 1)],
+];
+
+function findTieBreaker(a, b) {
+  return TIE_BREAKERS.find(([, compare]) => compare(a, b) !== 0);
+}
+
 function compareCandidates(a, b) {
-  return b.hits - a.hits
-    || Number(b.isDeveloper) - Number(a.isDeveloper)
-    || Number(b.inRepoTree) - Number(a.inRepoTree)
-    || (a.name < b.name ? -1 : 1);
+  return b.hits - a.hits || findTieBreaker(a, b)[1](a, b);
 }
 
 function pickWinner(candidates) {
   if (candidates.length === 0) return null;
   const [winner, runnerUp] = candidates.toSorted(compareCandidates);
-  if (runnerUp?.hits !== winner.hits) return { ...winner, tieNote: '' };
-  return { ...winner, tieNote: ` (tie → ${winner.isDeveloper ? 'developer' : 'alphabetical'})` };
+  const tieNote = runnerUp?.hits === winner.hits ? ` (tie → ${findTieBreaker(winner, runnerUp)[0]})` : '';
+  return { ...winner, tieNote };
 }
 
-function assignByOwnership(files, { registry, ownership, installed }) {
+function canImplement(role, registry) {
+  const entry = registry[findAgentType(role, registry)];
+  return !entry || IMPLEMENTER_ROLES.has(entry.role);
+}
+
+function assignByOwnership(files, { registry, ownership, installed, repoFiles }) {
   const candidates = [...ownership].map(([role, ownedPaths]) => {
     const agent = resolveRole(role, registry, installed);
     return {
@@ -84,16 +106,20 @@ function assignByOwnership(files, { registry, ownership, installed }) {
       agent,
       hits: files.filter((file) => ownsFile(ownedPaths, file)).length,
       isDeveloper: registry[agent]?.role === 'developer',
+      implements: canImplement(role, registry),
       inRepoTree: false,
     };
   });
   const winner = pickWinner(candidates.filter(({ hits }) => hits > 0));
   if (!winner) return null;
+  const owner = `context file: ${winner.name} owns ${winner.hits}/${files.length} files`;
+  if (!winner.implements) {
+    const { agent, reason } = assignByStack(files, { registry, installed, repoFiles })
+      ?? { agent: null, reason: 'no stack signal' };
+    return { agent, reason: `${owner} but does not implement; ${reason}` };
+  }
   const notInstalled = winner.agent === null ? ' → not installed' : '';
-  return {
-    agent: winner.agent,
-    reason: `context file: ${winner.name} owns ${winner.hits}/${files.length} files${notInstalled}${winner.tieNote}`,
-  };
+  return { agent: winner.agent, reason: `${owner}${notInstalled}${winner.tieNote}` };
 }
 
 function assignByStack(files, { registry, installed, repoFiles }) {
@@ -104,11 +130,16 @@ function assignByStack(files, { registry, installed, repoFiles }) {
       name,
       hits: files.filter((file) => matchesAny(signals, file)).length,
       isDeveloper: role === 'developer',
+      implements: true,
       inRepoTree: repoFiles.some((file) => matchesAny(signals, file)),
     }))
     .filter(({ hits, isDeveloper, inRepoTree }) => hits > 0 || (hasCode && isDeveloper && inRepoTree));
   const winner = pickWinner(candidates);
   if (!winner) return null;
+  if (winner.hits === 0 && candidates.length > 1) {
+    const names = candidates.map(({ name }) => name).toSorted().join(', ');
+    return { agent: null, reason: `no signal in the task files, and the repo tree fits several: ${names}` };
+  }
   if (!installed.includes(winner.name)) {
     return { agent: null, reason: `${winner.name} not installed (stack)` };
   }
@@ -125,7 +156,7 @@ export function assignAgents({ tasks, registry, ownership, installed, repoFiles 
   const reasons = {};
   for (const { id, files: { create, modify, test } } of tasks) {
     const files = [...create, ...modify, ...test];
-    const { agent, reason } = assignByOwnership(files, { registry, ownership, installed })
+    const { agent, reason } = assignByOwnership(files, { registry, ownership, installed, repoFiles })
       ?? assignByStack(files, { registry, installed, repoFiles })
       ?? { agent: null, reason: 'no context ownership, no stack signal' };
     byTask[String(id)] = agent;
