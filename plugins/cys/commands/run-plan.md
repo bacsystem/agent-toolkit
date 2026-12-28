@@ -56,6 +56,12 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      **not** `develop`/`main`/`master` directly. If the user asked for one of those
      directly, warn them (mainline should never take agent merges directly) and confirm
      they really want that before proceeding.
+   - If the repo has no context file (`CLAUDE.md`, `AGENTS.md` or `GEMINI.md`), say so once
+     and suggest the `project-context` skill; the user may continue without it.
+   - Ask now whether they will want a PR at the end (`openPr`, step 5). If yes, check
+     `git -C <repo-path> remote` prints at least one remote and `gh auth status` succeeds;
+     if either fails, say so now and have them fix it or run without `openPr`, instead of
+     finding out when the handoff tries to push.
 
 4. **Parse the plan**: if step 2 confirmed resuming a previous run, run
    `node REPO/bin/plan-remainder.js <plan-path> <repo-path>/.cys/state.json`

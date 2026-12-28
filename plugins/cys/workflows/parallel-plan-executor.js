@@ -338,6 +338,8 @@ const tasksById = new Map(tasks.map((t) => [t.id, t]));
 // recuperar solo lo pendiente. Arranca en 'pending' para todas; se actualiza en cada
 // settle() y el archivo se borra al llegar al final natural del script.
 const taskStates = new Map(tasks.map((t) => [t.id, { status: 'pending' }]));
+// Tareas que terminaron DONE_WITH_CONCERNS: el handoff las lleva a .cys/pending.md.
+const tasksWithConcerns = [];
 
 function stateJson() {
   const tasksObj = {};
@@ -452,9 +454,16 @@ const MERGE_SCHEMA = {
   properties: {
     mergeStatus: { enum: ['MERGED', 'CONFLICT'] },
     detail: { type: 'string' },
+    mergedAt: { type: 'string', description: 'HH:MM:SS wall-clock time right after the merge (from `date +%H:%M:%S`)' },
   },
   required: ['mergeStatus'],
 };
+
+// Encabezados fijos del reporte de cada tarea. Primera corrida real (2026-12-27): los avisos
+// de un reporte ("nota para los llamadores", "no cubierto", reservas) no llegaban a las
+// tareas dependientes ni al handoff porque cada agente los escribía donde quería. Con
+// encabezados fijos, el implementador de una tarea dependiente y el handoff saben qué leer.
+const REPORT_SECTIONS = '"## Concerns", "## Notes for dependent tasks", "## Not covered", "## Deviations from the brief"';
 
 const HANDOFF_SCHEMA = {
   type: 'object',
@@ -579,6 +588,7 @@ async function implement(task) {
   // repo objetivo y sus ramas se pisaron. El aislamiento correcto es un worktree DEL
   // REPO OBJETIVO, creado y liberado por el propio agente.
   const worktreeDir = `${repoPath}/.worktrees/task-${task.id}`;
+  const depIds = graph[task.id] ?? [];
   return agent(
     `You are implementing Task ${task.id}: "${task.title}", from the plan at ${planPath}, ` +
     `in repo ${repoPath}.\n\n` +
@@ -618,15 +628,39 @@ async function implement(task) {
     `any code — it binds HOW you implement (naming, unit size, YAGNI, comments, test hygiene) ` +
     `and your self-review checks against it.\n\n` +
     `Read the "## Global Constraints" section from ${planPath} yourself — it binds this task.\n\n` +
+    (depIds.length > 0
+      ? `This task depends on task(s) ${depIds.join(', ')}, already merged into ` +
+        `${integrationBranch}. Before writing any code, read the sections ${REPORT_SECTIONS} ` +
+        `of each of their reports (${depIds.map((id) => `${repoPath}/.cys/task-${id}-report.md`).join(', ')}): ` +
+        `a note left there for callers (an ordering rule, a validation nobody does, a test ` +
+        `fixture that leaves rows behind) binds you as much as the brief does. Say in your ` +
+        `report which of those notes you acted on.\n\n`
+      : '') +
     `Your very first action overall: run \`date +%H:%M:%S\` and report that value as ` +
     `startedAt; run it again right before reporting and use it as finishedAt.\n\n` +
     `Follow strict test-driven development for every code change: write the failing test ` +
-    `first, run it and verify it fails, implement minimally, verify it passes. Implement exactly ` +
+    `first, run it and verify it fails, implement minimally, verify it passes. Implement ` +
     `what the brief specifies, write tests, verify RED then GREEN, commit, then self-review ` +
     `(completeness, quality, YAGNI discipline, test hygiene) before reporting.\n\n` +
+    `The brief's code specifies behavior; it is not text to copy. If a test in the brief ` +
+    `does not discriminate (it would pass with the production code broken), or a literal ` +
+    `in it violates Global Constraints or code-standards.md, write the stricter version and ` +
+    `record what you changed and why under "## Deviations from the brief" in your report. ` +
+    `Never keep a defect you noticed because the brief had it.\n\n` +
+    `Before reporting DONE, run the project's full verification command (the one Global ` +
+    `Constraints names, or the project's standard build-and-test command) inside your ` +
+    `worktree, not only the tests the brief names: your code meets the other tasks' code ` +
+    `for the first time there. Save that final run's output to ` +
+    `${repoPath}/.cys/task-${task.id}-tests.log (the main repo, not your worktree) so the ` +
+    `reviewer can read it after your worktree is gone. When the task implements a rule ` +
+    `about money, balances, concurrency, authorization or persistence, break the code on ` +
+    `purpose at least once per rule after GREEN, confirm a test goes red, restore it, and ` +
+    `record each mutation and the test that caught it in the report.\n\n` +
     `Write your full report (what you built, TDD evidence, files changed, self-review ` +
     `findings) to .cys/task-${task.id}-report.md in repo ${repoPath} (the main ` +
-    `repo, not your worktree), record HEAD's SHA as headSha, then release your worktree: ` +
+    `repo, not your worktree). End it with the four sections ${REPORT_SECTIONS}, each ` +
+    `present even when its content is "None": dependent tasks and the handoff read them ` +
+    `by name. Record HEAD's SHA as headSha, then release your worktree: ` +
     `run \`git -C ${repoPath} worktree remove --force ${worktreeDir}\` — your branch and ` +
     `commits remain, and this frees task-${task.id} for a potential fix round. Report back ` +
     `via the required fields. Use BLOCKED or NEEDS_CONTEXT if you cannot proceed — there ` +
@@ -645,7 +679,13 @@ async function review(task, impl) {
     `of the change, do not re-run git.\n\n` +
     `Read the task brief already written at .cys/task-${task.id}-brief.md and the ` +
     `implementer's report at ${impl.reportFile}. Treat the report as unverified claims — ` +
-    `verify against the diff.\n\n` +
+    `verify against the diff. The implementer was told to save its final test run to ` +
+    `${repoPath}/.cys/task-${task.id}-tests.log: read it and check the counts and the command ` +
+    `the report claims against it; a missing log, or one that shows fewer tests or a ` +
+    `narrower command than the report says, is an Important finding. The report's ` +
+    `"## Deviations from the brief" section lists where the implementer tightened or ` +
+    `corrected the brief's own code: judge each deviation on its merits (a stricter test or ` +
+    `a standards fix is right; a scope change is not), never as a spec failure by itself.\n\n` +
     `Read the "## Global Constraints" section from ${planPath} yourself — it binds this task.\n\n` +
     `Also read ${executorPath}/skills/check/references/code-standards.md once — code-quality ` +
     `findings below are held to it (naming, unit size, YAGNI, dead code, comments, test hygiene).\n\n` +
@@ -669,8 +709,9 @@ async function fix(task, impl, findings) {
     `\`git -C ${repoPath} worktree list\`, locate it, and work inside that one instead. When done, release it with \`git -C ${repoPath} worktree remove ` +
     `--force ${repoPath}/.worktrees/task-${task.id}\` — the branch and its commits remain.\n\n` +
     `Run \`date +%H:%M:%S\` first (startedAt) and again before reporting (finishedAt).\n\n` +
-    `Re-run the tests covering your change and append the results to ` +
-    `${impl.reportFile}. Report back the new HEAD SHA as headSha; branch and ` +
+    `Re-run the project's full verification command, overwrite ` +
+    `${repoPath}/.cys/task-${task.id}-tests.log with its output and append a summary to ` +
+    `${impl.reportFile}, keeping its sections ${REPORT_SECTIONS} up to date. Report back the new HEAD SHA as headSha; branch and ` +
     `baseSha (${impl.baseSha}) stay the same.`,
     { label: `fix-${task.id}`, phase: 'Implement', schema: IMPLEMENTER_SCHEMA }
   );
@@ -683,8 +724,14 @@ async function fix(task, impl, findings) {
 async function handoff(finalReview) {
   const prArgs = pr ?? {};
   const wantPr = openPr === true;
+  const concernsXml = tasksWithConcerns.length > 0
+    ? tasksWithConcerns.map((t) => `<task id="${t.id}">${t.concerns}</task>`).join('\n')
+    : '<none/>';
   return agent(
     `In repo ${repoPath}, prepare the git-flow handoff for branch ${integrationBranch}.\n\n` +
+    `0. Save the final whole-branch review quoted at the end of this prompt, verbatim, to ` +
+    `${repoPath}/.cys/final-review.md (overwrite): it is the run's record and must outlive ` +
+    `this prompt.\n\n` +
     `1. Inspect the run's work: \`git log --oneline ${integrationBranch}\` — the task-N merge ` +
     `commits and the commits they brought in. Derive the dominant Conventional ` +
     `Commit type and propose a SemVer bump per git-flow rules (>=1.0: feat=minor, fix=patch, ` +
@@ -695,9 +742,13 @@ async function handoff(finalReview) {
     `under "## Bugs" for broken/incorrect behavior or "## Gaps" for missing/deferred scope — ` +
     `create the file first with this exact skeleton if it does not exist yet:\n` +
     `"# Pendientes\\n\\n## Bugs\\n\\n## Gaps\\n\\n## Tareas\\n". Keep the finding's own wording ` +
-    `and file:line reference; never touch "## Tareas". Count how many items you appended as ` +
+    `and file:line reference; never touch "## Tareas". Then do the same with what the tasks ` +
+    `themselves left open: for every task listed in the <concerns> tags below, and for every ` +
+    `${repoPath}/.cys/task-<id>-report.md whose "## Concerns" or "## Not covered" section is ` +
+    `not "None", append each item that the final review did not already cover (one line, ` +
+    `prefixed "task <id>:"). Count how many items you appended in total as ` +
     `pendingLogged (0 if every finding was already resolved) — you need this number for step ` +
-    `3 below.\n\n` +
+    `3 below.\n<concerns>\n${concernsXml}\n</concerns>\n\n` +
     `3. Write ${repoPath}/.cys/handoff.md containing: a suggested PR title ` +
     `(Conventional Commit subject covering the run), a PR body with Summary / Type of change / ` +
     `Main changes (one bullet per task) / Version / Checklist sections, the final review ` +
@@ -790,7 +841,8 @@ async function executeTask(taskId) {
         `Otherwise, merge branch task-${taskId} into branch ${integrationBranch} of repo ${repoPath} ` +
         `using \`git merge --no-ff\` — always create a merge commit, even when a fast-forward would ` +
         `be possible, so every task's integration leaves a consistent, explicit commit regardless of ` +
-        `execution order. Report mergeStatus MERGED on success. If there is a real merge conflict, do ` +
+        `execution order. Report mergeStatus MERGED on success, with \`date +%H:%M:%S\` run right ` +
+        `after the merge as mergedAt. If there is a real merge conflict, do ` +
         `not resolve it automatically — stop and report mergeStatus CONFLICT with the conflict details in "detail".` +
         (mergeAuthorization
           // Piloto 2026-07-16, hallazgo F8: sin esto, el agente de merge no tiene forma de
@@ -820,12 +872,26 @@ async function executeTask(taskId) {
   }
 
   const duration = formatDuration(impl.startedAt, impl.finishedAt);
+  // Primera corrida real: la duración "implementador" dejaba fuera revisión y merge (~2 min
+  // por tarea), y una tarea DONE_WITH_CONCERNS quedaba como "review clean": la reserva solo
+  // sobrevivió porque la revisión final la volvió a encontrar.
+  const toMerge = mergeResult.mergedAt
+    ? `, ${formatDuration(impl.startedAt, mergeResult.mergedAt)} from start to merge at ${mergeResult.mergedAt}`
+    : '';
+  const outcome = impl.status === 'DONE_WITH_CONCERNS'
+    ? `review clean, with concerns: ${impl.concerns ?? 'see report'}`
+    : 'review clean';
+  if (impl.status === 'DONE_WITH_CONCERNS') tasksWithConcerns.push({ id: taskId, concerns: impl.concerns ?? 'see report' });
   await appendLedger(
     `Task ${taskId}: complete ${impl.startedAt}..${impl.finishedAt} ` +
-    `(${duration}, commits ` +
-    `${impl.baseSha.slice(0, 7)}..${impl.headSha.slice(0, 7)}, review clean)`
+    `(implementer ${duration}${toMerge}, commits ` +
+    `${impl.baseSha.slice(0, 7)}..${impl.headSha.slice(0, 7)}, ${outcome})`
   );
-  await settle(taskId, 'done', `done in ${duration}`, { branch: `task-${taskId}`, headSha: impl.headSha });
+  await settle(taskId, 'done', `done in ${duration}`, {
+    branch: `task-${taskId}`,
+    headSha: impl.headSha,
+    ...(impl.status === 'DONE_WITH_CONCERNS' ? { concerns: impl.concerns ?? 'see report' } : {}),
+  });
   return impl;
 }
 
@@ -837,6 +903,12 @@ async function executeTask(taskId) {
 let results = new Map();
 if (!finishOnly) {
   await writeState();
+  // Señal de vida en el ledger desde el arranque: en la primera corrida real .cys/progress.md
+  // no existió hasta que la primera tarea cerró una fase, más de un minuto sin nada que mirar.
+  appendLedger(
+    `Run started: ${tasks.length} task(s) from ${planPath} into ${integrationBranch} ` +
+    `(parallel width ${computeParallelWidth(graph)}${maxConcurrency ? `, capped at ${maxConcurrency}` : ''})`
+  ).catch((error) => log(`[ledger] no se pudo escribir la línea de arranque: ${error?.message ?? error}`));
   results = await runDag(graph, runTask, { maxConcurrency });
   // Las tareas skipped nunca pasan por runTask; reconciliar para que la barra cierre en N/N.
   settledCount = results.size;

@@ -156,8 +156,10 @@ Para probar `cys` en un proyecto, desde cero, como usuario:
    abra el PR). El plugin `cys` desde el marketplace (arriba) y las skills de este repo con
    `scripts/instalar.sh --all`: `cys` usa `git-flow` para cerrar y `project-context` para preparar el
    proyecto.
-2. **Prepara el repo.** Un repo git con al menos un commit y el árbol limpio. Si tiene rama `develop`,
-   `cys` la usa de base; si no, te preguntará cuál (normalmente `main`). Si el repo no tiene
+2. **Prepara el repo.** Un repo git con al menos un commit y el árbol limpio. Si quieres que abra el
+   PR al final, el repo necesita un remoto en GitHub y `gh auth status` en verde; `cys` lo comprueba
+   antes de empezar. Si tiene rama `develop`, `cys` la usa de base; si no, te preguntará cuál
+   (normalmente `main`). Si el repo no tiene
    `CLAUDE.md`, abre una sesión en él y pide `project-context`: así los agentes conocen el stack,
    los comandos de prueba y las reglas.
 3. **Permisos para los merges.** Los agentes hacen `git merge` dentro de tu repo. En modo normal
@@ -177,8 +179,9 @@ Para probar `cys` en un proyecto, desde cero, como usuario:
    propio worktree bajo `.worktrees/`; los reportes quedan en `.cys/`. Si se corta, vuelve a entrar con
    `/cys:run-plan` y el mismo plan: retoma lo que faltaba.
 6. **Al terminar.** Con `openPr` activo tendrás un PR abierto contra la rama base; el merge es tuyo.
-   Si quedaron hallazgos, estarán en `.cys/pending.md`. Para cerrar con CHANGELOG y versión, usa
-   `git-flow` en la rama del PR.
+   Si quedaron hallazgos, estarán en `.cys/pending.md`; la revisión final completa, en
+   `.cys/final-review.md`; la salida de las pruebas de cada tarea, en `.cys/task-N-tests.log`. Para
+   cerrar con CHANGELOG y versión, usa `git-flow` en la rama del PR.
 
 Para la primera prueba conviene una idea pequeña con 4 o 5 tareas independientes (una herramienta de
 línea de comandos en Node sin dependencias, por ejemplo), sin base de datos ni servicios externos.

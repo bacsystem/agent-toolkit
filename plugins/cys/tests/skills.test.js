@@ -306,3 +306,28 @@ test('built workflow no serializa el fix con los merges: trabaja en su propio wo
   assert.ok(!built.includes('enqueueMainRepo(() => fix('), 'una ronda de fix bloqueaba todos los merges sin tocar el árbol principal');
 });
 
+
+test('los comandos comprueban remoto y gh al inicio cuando se quiere PR, y sugieren project-context sin archivo de contexto (#63)', () => {
+  for (const cmd of ['flow.md', 'run-plan.md']) {
+    const text = readFileSync(path.join(root, 'commands', cmd), 'utf8');
+    assert.match(text, /git -C <repo-path> remote/, `${cmd} comprueba el remoto`);
+    assert.match(text, /gh auth status/, `${cmd} comprueba gh`);
+    assert.match(text, /`project-context`/, `${cmd} sugiere project-context`);
+    const preflight = text.indexOf('gh auth status');
+    const design = text.indexOf(cmd === 'flow.md' ? '**Design**' : '**Parse the plan**');
+    assert.ok(preflight > 0 && preflight < design, `${cmd}: el chequeo va antes de diseñar/parsear`);
+  }
+});
+
+test('plan da el test completo y solo la firma del código, y comprueba la proporción plan/spec (#61)', () => {
+  const text = readFileSync(path.join(skillsDir, 'plan', 'SKILL.md'), 'utf8');
+  assert.match(text, /give the exact signature \(name,\s+parameters, return type\)/);
+  assert.match(text, /\*\*Proportion:\*\*/);
+  assert.ok(!text.includes('show the full code'), 'ya no pide el código completo de la implementación');
+});
+
+test('design verifica las versiones dictadas y exige puerto configurable para servicios nuevos (#63)', () => {
+  const text = readFileSync(path.join(skillsDir, 'design', 'SKILL.md'), 'utf8');
+  assert.match(text, /Versions the user dictates are checked, not transcribed/);
+  assert.match(text, /configurable port with a documented default/);
+});

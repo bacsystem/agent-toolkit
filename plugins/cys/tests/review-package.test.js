@@ -55,3 +55,35 @@ test('falla ruidosamente con SHAs inválidos o args faltantes', () => {
     })
   );
 });
+
+test('deja fuera del diff los archivos generados (wrappers, lockfiles, linguist-generated) y los lista aparte', () => {
+  const { repo, baseSha } = makeRepoWithTwoCommits();
+  writeFileSync(path.join(repo, 'mvnw'), '#!/bin/sh\necho wrapper-body-should-not-be-in-diff\n');
+  writeFileSync(path.join(repo, 'package-lock.json'), '{"lockfileVersion": 3, "marker": "lock-body-should-not-be-in-diff"}\n');
+  writeFileSync(path.join(repo, 'schema.gen.ts'), 'export const generatedMarker = 1;\n');
+  writeFileSync(path.join(repo, '.gitattributes'), 'schema.gen.ts linguist-generated=true\n');
+  writeFileSync(path.join(repo, 'src.js'), 'export const real = 1;\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-m', 'feat: scaffolding');
+  const headSha = git(repo, 'rev-parse', 'HEAD');
+
+  const pkg = execFileSync('node', [cli, repo, baseSha, headSha, path.join(repo, '.cys')], { encoding: 'utf8' }).trim();
+  const content = readFileSync(pkg, 'utf8');
+
+  assert.ok(content.includes('+export const real = 1;'), 'el código real sigue en el diff');
+  assert.ok(!content.includes('wrapper-body-should-not-be-in-diff'), 'mvnw no va en el diff');
+  assert.ok(!content.includes('lock-body-should-not-be-in-diff'), 'package-lock.json no va en el diff');
+  assert.ok(!content.includes('generatedMarker'), 'un archivo linguist-generated no va en el diff');
+  assert.ok(content.includes('+schema.gen.ts linguist-generated=true'), '.gitattributes sí se revisa');
+  const omitted = content.split('## Omitted from the diff')[1].split('## Diff')[0];
+  for (const f of ['mvnw', 'package-lock.json', 'schema.gen.ts']) {
+    assert.ok(omitted.includes(`- ${f}`), `${f} debe estar en la lista de omitidos`);
+    assert.ok(content.split('## Stat')[1].split('## Omitted')[0].includes(f), `${f} sigue contando en el stat`);
+  }
+});
+
+test('sin archivos generados la sección de omitidos dice None', () => {
+  const { repo, baseSha, headSha } = makeRepoWithTwoCommits();
+  const pkg = execFileSync('node', [cli, repo, baseSha, headSha, path.join(repo, '.cys')], { encoding: 'utf8' }).trim();
+  assert.match(readFileSync(pkg, 'utf8'), /## Omitted from the diff[^\n]*\n\nNone\n/);
+});

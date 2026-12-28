@@ -6,7 +6,9 @@ description: Use when an approved design spec exists and you need the implementa
 # cys:plan
 
 Write an implementation plan a zero-context engineer could execute:
-bite-sized tasks, exact paths, complete code, TDD, frequent commits.
+bite-sized tasks, exact paths, the decisions they cannot make alone, TDD,
+frequent commits. The plan says what to build and how to prove it; the
+implementer writes the code.
 The plan doubles as machine input — the parallel-plan-executor parses
 its task blocks into a dependency graph, so format discipline is load-
 bearing, not cosmetic.
@@ -75,12 +77,21 @@ Hard rules (the executor's parser depends on them):
 
 ## Steps within a task
 
-Each step is one 2-5 minute action, with complete content — never
-"add error handling" or "similar to Task N":
+Each step is one 2-5 minute action, unambiguous but not exhaustive —
+never "add error handling" or "similar to Task N", and never the whole
+program either:
 
-1. Write the failing test (show the full test code).
+1. Write the failing test (show the full test code: name, inputs and
+   assertions with the spec's exact values).
 2. Run it, expect FAIL (show the command and expected error).
-3. Write the minimal implementation (show the full code).
+3. Write the minimal implementation: give the exact signature (name,
+   parameters, return type), the file, and the values or rules the spec
+   pins. Show a body only where the signature and the test leave the
+   algorithm open, or where the spec fixes exact copy (a message, a
+   field mapping). The first real cys run (2026-12-27) shipped a plan
+   with every body written out: eleven implementers copied it verbatim,
+   and four of them kept a defect they had noticed "because the brief
+   says so". A body in the plan is a defect the implementer will not fix.
 4. Run the test, expect PASS.
 5. Commit (show the exact `git add` + `git commit -m` commands,
    Conventional Commit message in English).
@@ -88,6 +99,10 @@ Each step is one 2-5 minute action, with complete content — never
 ## Self-review before handing off
 
 - **Spec coverage:** every spec requirement maps to a task; list gaps.
+- **Proportion:** compare the plan's length with the spec's. A plan
+  several times longer than its spec is a transcript of the program,
+  not a plan: replace implementation bodies with signatures and the
+  test that pins them, then check each step is still unambiguous.
 - **Placeholder scan:** no "TBD", no code-free code steps.
 - **Type consistency:** names and signatures match across tasks — the
   Produces of task N must be exactly what task M Consumes.
