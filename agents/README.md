@@ -130,6 +130,13 @@ Este `README.md` no es un agente: sin frontmatter (`name`, `description`), Claud
 Los demás roles los lanza el tech-lead como teammates / subagentes; cada desarrollador en
 paralelo trabaja en su propio worktree.
 
+### Con cys
+
+En una ejecución de [`cys`](../plugins/cys/README.md#team-agents), el grafo de dependencias del plan
+reemplaza el reparto que hace el tech-lead. `architect` y `po` aconsejan en la especificación,
+`tech-lead` revisa el plan, cada desarrollador implementa una tarea en su propio worktree, `qa` revisa
+y `devops` toma las tareas de infraestructura. Los agentes se escriben y se instalan igual que siempre.
+
 ## Requisitos
 
 - El ciclo de revisión usa el skill [`pr-review`](../skills/pr-review) y el de entrega el
