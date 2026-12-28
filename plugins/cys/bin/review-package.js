@@ -90,7 +90,8 @@ writeFileSync(
     '',
     '## Omitted from the diff (generated files; still counted in the stat)',
     '',
-    omitted.length > 0 ? omitted.map((o) => `- ${o.file} (${o.reason})`).join('\n') : 'None',
+    // Un nombre con caracteres de control se muestra como cadena JSON para no romper la lista.
+    omitted.length > 0 ? omitted.map((o) => `- ${/[\x00-\x1f\x7f]/.test(o.file) ? JSON.stringify(o.file) : o.file} (${o.reason})`).join('\n') : 'None',
     '',
     '## Diff',
     '',
