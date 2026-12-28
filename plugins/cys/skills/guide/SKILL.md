@@ -63,6 +63,9 @@ Each stage brings in the agent-toolkit agents by name:
 | Run, implementers | `java-dev`, `go-dev`, `nextjs-dev`, `devops` |
 | Run, reviewer | `qa` |
 
+`security-reviewer` takes no part in a run: call it on its own, before an
+important release, to audit the whole system.
+
 `plugins/cys/agents.json` is the registry of these agents. Before
 launching, `/cys:flow` and `/cys:run-plan` show the task → agent table.
 An implementer or reviewer that is not installed falls back to the generic
@@ -78,7 +81,7 @@ planning anything, the five stages, and the state found in the folder — an
 interrupted run in `.cys/state.json`, open items in `.cys/pending.md`, a spec
 without a plan or a plan not yet run under `docs/cys/`, whether the
 project has a context file, and how many team agents are installed
-(`agents: N/8 installed`), from `~/.claude/agents/` and the project's
+(`agents: N/9 installed`), from `~/.claude/agents/` and the project's
 `.claude/agents/`. It reads a few files and writes nothing; this guide
 stays the full index.
 

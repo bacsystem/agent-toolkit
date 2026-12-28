@@ -59,6 +59,11 @@ seguridad() {
       "$dato" ;;
     qa) printf '%s\n' \
       '- Nunca leas ni subas secretos, `.env`, certificados ni datos reales.' "$dato" ;;
+    security-reviewer) printf '%s\n' \
+      '- Solo lectura: no modificas código, configuración, dependencias ni infraestructura, tampoco con Bash. Reportas y corrige el dueño.' \
+      '- Nunca leas, cites ni publiques secretos, `.env`, certificados ni datos reales. De un secreto expuesto das solo el tipo, el archivo y la línea.' \
+      '- Nunca publiques una vulnerabilidad sin corregir donde la vea alguien ajeno al equipo: en un repo público no va en issues, PR ni commits.' \
+      "$publico" "$dato" ;;
     tech-lead) printf '%s\n' \
       "${aprobacion} Tampoco crees repos ni contenido público sin ella; el reporte de \`/pr-review\` en el PR del proyecto sí se publica." \
       '- Nunca subas ni publiques (commit, PR, issue o mensaje) secretos, `.env`, certificados ni datos reales.' \
@@ -158,7 +163,7 @@ if entradas="$(node -e '
     [ -n "$nombre" ] || continue
     [ -e "$dir/$nombre.md" ] || falla "agents.json: $nombre no tiene agents/$nombre.md"
     case "$role" in
-      developer|devops|reviewer|architect|po|tech-lead) ;;
+      developer|devops|reviewer|security|architect|po|tech-lead) ;;
       *) falla "agents.json: role inválido '$role' en $nombre" ;;
     esac
   done <<< "$entradas"

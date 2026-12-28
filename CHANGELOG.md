@@ -5,6 +5,15 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.7] - 2026-12-28
+
+### Añadido
+- Agente `security-reviewer`: audita el sistema completo antes de una versión importante (autenticación y permisos, dependencias, secretos, datos expuestos y configuración). Es de solo lectura y entrega hallazgos con `archivo:línea`, consecuencia y severidad, clasificados con referencias públicas (OWASP ASVS y Top 10, CWE, OSV, CIS). Los cambios de un PR los sigue revisando `pr-review`. Para usarlo hay que volver a correr `scripts/instalar-agentes.sh`.
+- `tech-lead` propone esa auditoría antes de una versión importante.
+
+### Cambiado
+- `cys`: el registro de agentes tiene el papel `security`, que no implementa ni revisa tareas; esa revisión sigue siendo de `qa`. El hook de arranque cuenta ahora 9 agentes.
+
 ## [0.7.6] - 2026-12-28
 
 `cys` trabaja con el equipo de agentes de `agents/` y con las skills del repo. Diseño en

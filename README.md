@@ -69,8 +69,8 @@ El detalle de cada una está en su `SKILL.md`.
 
 ## Agentes
 
-Un equipo genérico: `tech-lead`, `architect`, `po`, `qa`, `devops`, `java-dev`, `go-dev` y
-`nextjs-dev`. Cada uno lee las reglas de tu proyecto en su `CLAUDE.md`, `AGENTS.md` o `GEMINI.md`.
+Un equipo genérico: `tech-lead`, `architect`, `po`, `qa`, `security-reviewer`, `devops`,
+`java-dev`, `go-dev` y `nextjs-dev`. Cada uno lee las reglas de tu proyecto en su `CLAUDE.md`, `AGENTS.md` o `GEMINI.md`.
 Detalle en [`agents/`](./agents).
 
 ## Hooks

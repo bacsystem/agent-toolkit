@@ -4,6 +4,7 @@
   "nextjs-dev": { "role": "developer", "signals": ["next.config.*", "**/app/**/page.tsx", "**/app/**/layout.tsx"], "companionSignals": ["**/*.tsx"], "aliases": ["frontend-dev*", "nextjs-dev*"] },
   "devops":     { "role": "devops",    "signals": ["Dockerfile", "Dockerfile.*", "compose*.y*ml", "docker-compose*.y*ml", ".github/workflows/**", "**/k8s/**", "**/helm/**"], "aliases": ["devops*"] },
   "qa":         { "role": "reviewer" },
+  "security-reviewer": { "role": "security" },
   "architect":  { "role": "architect" },
   "po":         { "role": "po" },
   "tech-lead":  { "role": "tech-lead" }

@@ -1,7 +1,7 @@
 # agents
 
 Agentes reutilizables para Claude Code y Gemini / Antigravity: un equipo completo (producto, arquitectura,
-liderazgo técnico, desarrollo por tecnología, QA y DevOps) que trabaja sobre
+liderazgo técnico, desarrollo por tecnología, QA, seguridad y DevOps) que trabaja sobre
 cualquier repositorio. Los agentes son **genéricos**: todo lo propio de cada
 proyecto lo leen de su archivo de contexto (`GEMINI.md`, `AGENTS.md` o `CLAUDE.md`).
 
@@ -13,6 +13,7 @@ proyecto lo leen de su archivo de contexto (`GEMINI.md`, `AGENTS.md` o `CLAUDE.m
 | [`architect`](./architect.md) | Revisión de impacto, modelo de datos, contrato de API, diseño para concurrencia, escalabilidad y tolerancia a fallos (capacidad, balanceador, timeouts, reintentos, circuit breaker, backpressure, prueba de carga), decisiones con trade-offs y ADR. No escribe código | opus | gemini-pro / pro |
 | [`po`](./po.md) | Issues con historia de usuario, criterios verificables, invariantes, criterios de carga con números e INVEST; prioriza y acepta entregas. No escribe código | sonnet · esfuerzo medio | gemini-flash / flash |
 | [`qa`](./qa.md) | Valida contra los criterios, ejecuta las verificaciones, diseña casos por riesgo (concurrencia real, carga, fallos) y reporta defectos reproducibles | sonnet · esfuerzo medio | gemini-flash / flash |
+| [`security-reviewer`](./security-reviewer.md) | Audita el sistema completo antes de una versión importante: permisos, dependencias, secretos, datos expuestos y configuración. Solo lectura; los PR los revisa `/pr-review` | opus | gemini-pro / pro |
 | [`devops`](./devops.md) | CI/CD, imágenes, entornos, despliegues reversibles, secretos, respaldos, observabilidad y carga | sonnet · esfuerzo medio | gemini-flash / flash |
 | [`java-dev`](./java-dev.md) | Backend Java 21 + Spring Boot + PostgreSQL | sonnet | gemini-flash / flash |
 | [`go-dev`](./go-dev.md) | Backend Go (servicios HTTP, lotes, SQLite/PostgreSQL) | sonnet | gemini-flash / flash |
@@ -135,7 +136,7 @@ paralelo trabaja en su propio worktree.
 En una ejecución de [`cys`](../plugins/cys/README.md#team-agents), el grafo de dependencias del plan
 reemplaza el reparto que hace el tech-lead. `architect` y `po` aconsejan en la especificación,
 `tech-lead` revisa el plan, cada desarrollador implementa una tarea en su propio worktree, `qa` revisa
-y `devops` toma las tareas de infraestructura. Los agentes se escriben y se instalan igual que siempre.
+y `devops` toma las tareas de infraestructura. `security-reviewer` no participa: se lanza aparte. Los agentes se escriben y se instalan igual que siempre.
 
 ## Requisitos
 
