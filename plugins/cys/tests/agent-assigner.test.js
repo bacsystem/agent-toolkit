@@ -68,6 +68,10 @@ test('parseOwnership reads bold role names and the -> arrow', () => {
   assert.deepEqual([...table], [['devops', ['**/k8s/**']]]);
 });
 
+test('parseOwnership keeps underscores and asterisks that are not the bold of the whole role', () => {
+  assert.deepEqual([...ownershipOf('python__dev: tools', '**python__ops**: infra').keys()], ['python__dev', 'python__ops']);
+});
+
 test('parseOwnership returns an empty Map when no heading names the section', () => {
   assert.equal(parseOwnership('# Project\nfile ownership is not defined\n- devops: infra').size, 0);
 });
@@ -222,6 +226,13 @@ test('a docs-only task never takes the developer of the repo tree', () => {
   const { agent, reason } = assignOne(['README.md', 'docs/guide.md']);
   assert.equal(agent, null);
   assert.equal(reason, 'no context ownership, no stack signal');
+});
+
+test('documentation inside a code folder is not code', () => {
+  for (const file of ['src/README.md', 'app/docs/guide.adoc', 'lib/notes.rst']) {
+    assert.equal(assignOne([file]).agent, null, file);
+  }
+  assert.equal(assignOne(['src/README.md', 'src/messages.properties']).agent, 'java-dev', 'one code file is enough');
 });
 
 test('the repo tree never brings in devops', () => {

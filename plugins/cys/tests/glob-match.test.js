@@ -60,3 +60,18 @@ test('a leading ./ or / on the path is ignored and backslashes are normalized', 
   assertMatches('src/main/java/**', 'src\\main\\java\\A.java');
   assertMatches('src/main/java/**', '.\\src\\main\\java\\A.java');
 });
+
+test('wildcards combine inside one segment and across several', () => {
+  assertMatches('a*b*c', 'aXbYbZc');
+  assertDoesNotMatch('a*b*c', 'aXbYbZ');
+  assertMatches('src/**/a*/**/z?.js', 'src/x/ab/c/d/z1.js');
+  assertMatches('a/**b', 'a/x/y/b');
+  assertDoesNotMatch('a/*b', 'a/x/b');
+  assertMatches('**', 'a/b/c');
+});
+
+test('many wildcards do not make the match explode', () => {
+  // With backtracking the time multiplies with each wildcard; the pattern can come from any repo's context file.
+  assertDoesNotMatch(`${'a*'.repeat(12)}b`, 'a'.repeat(64));
+  assertDoesNotMatch(`${'**/a*'.repeat(12)}b`, 'a/'.repeat(60));
+});

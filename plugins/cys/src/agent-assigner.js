@@ -14,6 +14,8 @@ const CODE_FILE_PATTERNS = [
   'src/**', 'app/**', 'internal/**', 'cmd/**', 'lib/**', 'pkg/**',
 ];
 
+const DOC_FILE_PATTERNS = ['*.md', '*.mdx', '*.adoc', '*.rst'];
+
 function extractOwnershipLines(contextText) {
   const lines = contextText.split(/\r?\n/);
   const start = lines.findIndex((line) => OWNERSHIP_TITLE_RE.test(line.match(HEADING_RE)?.[2] ?? ''));
@@ -25,7 +27,8 @@ function extractOwnershipLines(contextText) {
 }
 
 function parseRole(text) {
-  return text.replace(/[`*]|__/g, '').trim();
+  // Only the marks around the name: `python__dev` keeps its underscores.
+  return text.trim().replace(/^(?:\*\*|__|`)+|(?:\*\*|__|`)+$/g, '').trim();
 }
 
 function parsePaths(text) {
@@ -123,7 +126,7 @@ function assignByOwnership(files, { registry, ownership, installed, repoFiles })
 }
 
 function assignByStack(files, { registry, installed, repoFiles }) {
-  const hasCode = files.some((file) => matchesAny(CODE_FILE_PATTERNS, file));
+  const hasCode = files.some((file) => matchesAny(CODE_FILE_PATTERNS, file) && !matchesAny(DOC_FILE_PATTERNS, file));
   const candidates = Object.entries(registry)
     .filter(([, { signals }]) => signals)
     .map(([name, { role, signals }]) => ({
