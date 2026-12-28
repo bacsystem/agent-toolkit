@@ -41,7 +41,9 @@ function git(...args) {
 function changedFiles() {
   const raw = execFileSync('git', ['-C', repoPath, 'diff', '--no-renames', '--name-only', '-z', `${baseSha}..${headSha}`], { maxBuffer: 1024 * 1024 * 1024 });
   try {
-    return { files: new TextDecoder('utf-8', { fatal: true }).decode(raw).split('\0').filter(Boolean), lossless: true };
+    const decoded = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(raw);
+    if (!Buffer.from(decoded, 'utf8').equals(raw)) return { files: [], lossless: false };
+    return { files: decoded.split('\0').filter(Boolean), lossless: true };
   } catch {
     return { files: [], lossless: false };
   }
@@ -53,7 +55,8 @@ function blobOid(file) {
   const entries = git('--literal-pathspecs', 'ls-tree', '-z', '--full-tree', headSha, '--', file).split('\0').filter(Boolean);
   for (const entry of entries) {
     const m = /^(\d+) (\w+) ([0-9a-f]+)\t(.*)$/s.exec(entry);
-    if (m && m[4] === file) return m[2] === 'blob' && m[1] !== '160000' ? m[3] : 'not-a-blob';
+    // Solo archivos regulares: un enlace simbólico, un submódulo o un árbol se quedan en el diff.
+    if (m && m[4] === file) return m[2] === 'blob' && (m[1] === '100644' || m[1] === '100755') ? m[3] : 'not-a-blob';
   }
   return null; // borrado en headSha
 }
@@ -98,7 +101,7 @@ function describeOmitted(o) {
 let commits, stat, diff, omitted;
 try {
   commits = git('log', '--oneline', `${baseSha}..${headSha}`);
-  stat = git('diff', '--stat', `${baseSha}..${headSha}`);
+  stat = git('diff', '--no-renames', '--stat', '--summary', `${baseSha}..${headSha}`);
   const { files, lossless } = changedFiles();
   const marked = linguistGeneratedAmong(files);
   // Un nombre con caracteres de control no se excluye: su contenido se queda en el diff.
