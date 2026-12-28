@@ -31,6 +31,10 @@ for f in plugins/cys/commands/flow.md plugins/cys/commands/run-plan.md; do
   orden="$(grep -oE '^[0-9]+\. \*\*(Parse the plan|Assign the team agents|Ask what)' "$f" | sed -E 's/^[0-9]+\. \*\*//' | paste -sd '|' -)"
   [ "$orden" = "Parse the plan|Assign the team agents|Ask what" ] \
     || fallo "$f no asigna los agentes entre leer el plan y preguntar lo que falta"
+  # El asignador lee el archivo de contexto y los archivos del repo: antes hay que estar en la rama.
+  rama="$(grep -nE '^[0-9]+\. \*\*Create the integration branch' "$f" | cut -d: -f1)"
+  asigna="$(grep -nE '^[0-9]+\. \*\*Assign the team agents' "$f" | cut -d: -f1)"
+  { [ -n "$rama" ] && [ "$rama" -lt "$asigna" ]; } || fallo "$f asigna los agentes antes de pasar a la rama de integración"
   numeros="$(grep -oE '^[0-9]+\. ' "$f" | tr -d '. ' | paste -sd ' ' -)"
   [ "$numeros" = "$(seq 1 "$(wc -w <<<"$numeros")" | paste -sd ' ' -)" ] || fallo "$f no numera los pasos seguidos: $numeros"
   asignacion="$(paso "$f" "Assign the team agents")"

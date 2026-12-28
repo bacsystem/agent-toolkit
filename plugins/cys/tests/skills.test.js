@@ -344,6 +344,7 @@ test('cys:design consults architect by topic and po always, with the not-install
   const questions = s.indexOf('**Clarifying questions**');
   const consult = s.indexOf('**Consult the team**');
   const approaches = s.indexOf('**Propose 2-3 approaches**');
+  assert.ok(questions >= 0, 'the questions step must exist');
   assert.ok(questions < consult && consult < approaches, 'the team is consulted after the questions and before the approaches');
   const step = s.slice(consult, approaches);
   assert.match(step, /`architect`[\s\S]{0,200}data\s+model,\s+API\s+contract\s+or\s+concurrency/i);

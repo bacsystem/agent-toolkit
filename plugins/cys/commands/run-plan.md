@@ -58,7 +58,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      they really want that before proceeding.
    - If the repo has no context file (`CLAUDE.md`, `AGENTS.md` or `GEMINI.md`), say so once
      and suggest the `project-context` skill; the user may continue without it.
-   - Ask now whether they will want a PR at the end (`openPr`, step 6). If yes, check
+   - Ask now whether they will want a PR at the end (`openPr`, step 7). If yes, check
      `git -C <repo-path> remote` prints at least one remote and `gh auth status` succeeds;
      if either fails, say so now and have them fix it or run without `openPr`, instead of
      finding out when the handoff tries to push.
@@ -73,11 +73,29 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    - If `allDone` is `true` (only present when resuming): every task was
      already merged in the earlier run — nothing to implement, only the
      final whole-branch review and handoff never finished. Tell the user
-     this, skip steps 5, 6 and 8 below (no tasks to assign, no new merges, no
-     new branch), and launch (step 10) with `finishOnly: true` and empty `tasks`/`graph`
+     this, skip steps 5, 6 and 7 below (no new branch, no tasks to assign, no
+     new merges), and launch (step 10) with `finishOnly: true` and empty `tasks`/`graph`
      instead of what `plan-remainder.js` printed for those two fields.
 
-5. **Assign the team agents** that will implement and review each task
+5. **Create the integration branch if it doesn't exist, and switch to it** (skip if `allDone`
+   was `true` — the branch already has everything merged on it): run
+   `git -C <repo-path> show-ref --verify --quiet
+   refs/heads/<integration-branch>`. If it exits non-zero, create it from `<base-branch>`:
+   `git -C <repo-path> branch --no-track <integration-branch> <base-branch>`. If
+   it exits 0, the branch already exists — step 3's sanity check already
+   covers its naming. Either way, then `git -C <repo-path> switch <integration-branch>`:
+   the `.gitignore` commit of step 9 must land on the integration branch, never on
+   `<base-branch>`, the agent assigner of step 6 reads the context file and the files of the
+   checked-out branch, and the run assumes the repo is on it. Before launching (step 10),
+   re-check with `git -C <repo-path> branch --show-current` and switch back if needed.
+   `--no-track` matters: if the target repo has no local `develop` (only
+   `origin/develop`), git resolves the name against the remote-tracking
+   branch and, without `--no-track`, sets the new branch's upstream to
+   it — a later `git push` with no explicit refspec from that branch
+   would push straight to `develop`. Reported by a real user who hit
+   exactly this.
+
+6. **Assign the team agents** that will implement and review each task
    (skip this step if `allDone` was `true`). When resuming, start with the
    last item of this step instead of the first:
    - **Run the assigner**: `node REPO/bin/assign-agents.js <plan-path>
@@ -101,7 +119,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      step 10.
    - **When resuming**, reuse `agents` from `<repo-path>/.cys/state.json`:
      - If it is missing or `null`, the interrupted run had no assignment:
-       leave `args.agents` out and go on to step 6.
+       leave `args.agents` out and go on to step 7.
      - Keep only the `byTask` keys of the remaining tasks (the ids in step
        4's `tasks`): the Workflow rejects any other id.
      - Run the assigner as above. If every agent still in use is in its
@@ -111,7 +129,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
        rows (or the `reviewer`) that named that agent.
        Say which ones changed, and ask the user to confirm them.
 
-6. **Ask what's still missing** (skip this step if `allDone` was `true`),
+7. **Ask what's still missing** (skip this step if `allDone` was `true`),
    in plain language, one question at a time:
    - Whether to push and open a PR at the end (`openPr`), and if so, the PR base branch
      (`pr.base`, default `<base-branch>` from step 3: always pass it explicitly, the engine
@@ -128,26 +146,10 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      integer, or leave unlimited (the default). Don't ask for narrower plans; a low
      `parallelWidth` never benefits from capping.
 
-7. **Summarize before launching**: plan path, repo, task count, integration branch,
+8. **Summarize before launching**: plan path, repo, task count, integration branch,
    openPr/PR settings, `maxConcurrency` if set, and confirm the authorization text with
-   the user. This is a real run against their repo — don't skip the confirmation.
-
-8. **Create the integration branch if it doesn't exist** (skip if `allDone`
-   was `true` — the branch already has everything merged on it): run
-   `git -C <repo-path> show-ref --verify --quiet
-   refs/heads/<integration-branch>`. If it exits non-zero, create it from `<base-branch>`:
-   `git -C <repo-path> branch --no-track <integration-branch> <base-branch>`. If
-   it exits 0, the branch already exists — step 3's sanity check already
-   covers its naming. Either way, then `git -C <repo-path> switch <integration-branch>`:
-   the `.gitignore` commit of step 9 must land on the integration branch, never on
-   `<base-branch>`, and the run assumes the repo is on it. Before launching (step 10),
-   re-check with `git -C <repo-path> branch --show-current` and switch back if needed.
-   `--no-track` matters: if the target repo has no local `develop` (only
-   `origin/develop`), git resolves the name against the remote-tracking
-   branch and, without `--no-track`, sets the new branch's upstream to
-   it — a later `git push` with no explicit refspec from that branch
-   would push straight to `develop`. Reported by a real user who hit
-   exactly this.
+   the user. This is a real run against their repo — don't skip the confirmation. If
+   they decline, tell them the repo is on `<integration-branch>` and offer to switch back.
 
 9. **Ensure `.cys/` and `.worktrees/` are gitignored**: check whether
    `<repo-path>/.gitignore` already covers `.cys/` and `.worktrees/` (a
