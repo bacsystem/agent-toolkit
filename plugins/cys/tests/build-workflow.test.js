@@ -112,16 +112,16 @@ test('built workflow has zero external-plugin references and never scans the fil
 test('built workflow serializes every main-repo working-tree operation through one queue', () => {
   assert.ok(output.includes('function enqueueMainRepo('));
   assert.ok(
-    output.includes('enqueueMainRepo(() => fix(task, impl'),
-    'fix() debe pasar por la cola del repo principal'
+    output.includes('enqueueMainRepo(() =>\n      agent(') || output.includes('enqueueMainRepo(() => agent('),
+    'merge debe pasar por la cola del repo principal'
   );
   assert.equal(
-    (output.match(/enqueueMainRepo\(/g) ?? []).length, 6,
-    'exactamente seis apariciones: la definición y los call sites de ledger, fix, merge, writeState y deleteState'
+    (output.match(/enqueueMainRepo\(/g) ?? []).length, 5,
+    'exactamente cinco apariciones: la definición y los call sites de ledger, merge, writeState y deleteState (fix trabaja en su worktree desde 0.7.4)'
   );
   assert.ok(
     !output.includes('fixQueueTail') && !output.includes('mergeQueueTail'),
-    'no deben quedar colas separadas: fix y merge comparten working tree'
+    'no deben quedar colas separadas'
   );
   assert.equal(
     (output.match(/let \w+QueueTail/g) ?? []).length, 1,
