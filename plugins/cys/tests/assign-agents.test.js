@@ -49,10 +49,14 @@ function repo(t, { files = {}, plan = PLAN } = {}) {
   return dir;
 }
 
+function agentFile(name) {
+  return `---\nname: ${name}\ndescription: x\n---\nPrompt\n`;
+}
+
 function installAgents(base, fileNames) {
   const folder = path.join(base, '.claude', 'agents');
   mkdirSync(folder, { recursive: true });
-  for (const fileName of fileNames) writeFileSync(path.join(folder, fileName), '');
+  for (const fileName of fileNames) writeFileSync(path.join(folder, fileName), agentFile(path.basename(fileName, '.md')));
 }
 
 // A HOME of its own per run: the CLI must never read the real ~/.claude here.
@@ -132,11 +136,21 @@ test('installed agents come from the home and the repo folders, without duplicat
   assert.deepEqual(agentsFrom(both), { byTask: { 1: 'java-dev', 2: 'devops', 3: null }, reviewer: 'qa' });
 });
 
-test('a file in the agents folder whose name is not a plain agent name is ignored', (t) => {
+test('a declared name that is not a plain agent name is ignored, whatever the file is called', (t) => {
   const dir = repo(t);
-  installAgents(dir, ['$(id).md', '`id`.md', 'a;b.md', '-x.md', '{x}.md', 'two words.md', 'notes.txt', 'README.md', 'go-dev.md']);
+  installAgents(dir, ['$(id).md', '`id`.md', 'a;b.md', '-x.md', '{x}.md', 'two words.md', 'notes.txt', 'go-dev.md']);
   mkdirSync(path.join(dir, '.claude', 'agents', 'folder.md'));
   assert.match(run(dir, []), /^Installed agents: go-dev$/m);
+});
+
+test('an agent is known by the name it declares, not by its file name', (t) => {
+  const dir = repo(t, { files: {
+    'CLAUDE.md': ownershipSection('- python-dev → README.md'),
+    '.claude/agents/backend.md': agentFile('python-dev'),
+  } });
+  const out = run(dir, []);
+  assert.match(out, /^Installed agents: python-dev$/m);
+  assert.equal(agentsFrom(out).byTask[3], 'python-dev');
 });
 
 test('a role with pipes or braces breaks neither the table nor the JSON slice', (t) => {

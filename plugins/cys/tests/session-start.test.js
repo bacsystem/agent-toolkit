@@ -38,6 +38,10 @@ const PENDING = `# Pendientes
 // Every test passes a home (or sets HOME for the command): none may read the real ~/.claude.
 const noAgentsHome = repo();
 
+function agentFile(name) {
+  return `---\nname: ${name}\n---\n`;
+}
+
 test('carpeta vacía: regla de entrada, etapas, "No cys state" y cierre', () => {
   const text = briefing(repo({ 'CLAUDE.md': '# x' }), { home: noAgentsHome });
   assert.match(text, /invoke `cys:guide` before answering/);
@@ -200,8 +204,8 @@ test('invocado a través de una ruta con symlink también imprime el resumen', (
 
 
 test('cuenta los agentes del registro instalados en el home y en el proyecto, sin repetir', () => {
-  const home = repo({ '.claude/agents/java-dev.md': 'x', '.claude/agents/qa.md': 'x', '.claude/agents/not-in-registry.md': 'x' });
-  const dir = repo({ '.claude/agents/devops.md': 'x', '.claude/agents/java-dev.md': 'x' });
+  const home = repo({ '.claude/agents/java-dev.md': agentFile('java-dev'), '.claude/agents/qa.md': agentFile('qa'), '.claude/agents/not-in-registry.md': agentFile('not-in-registry') });
+  const dir = repo({ '.claude/agents/devops.md': agentFile('devops'), '.claude/agents/java-dev.md': agentFile('java-dev') });
   assert.match(briefing(dir, { home }), /^- agents: 3\/8 installed \(missing: architect, go-dev, nextjs-dev, po, tech-lead\)$/m);
 });
 
@@ -213,18 +217,27 @@ test('sin carpetas de agentes: 0 instalados, en su línea tras el estado y sin c
 test('con todos los agentes instalados no hay lista de faltantes', () => {
   const registry = JSON.parse(readFileSync(path.join(here, '..', 'agents.json'), 'utf8'));
   const names = Object.keys(registry);
-  const home = repo(Object.fromEntries(names.map((name) => [`.claude/agents/${name}.md`, 'x'])));
+  const home = repo(Object.fromEntries(names.map((name) => [`.claude/agents/${name}.md`, agentFile(name)])));
   assert.match(briefing(repo(), { home }), new RegExp(`^- agents: ${names.length}/${names.length} installed$`, 'm'));
 });
 
 test('como comando: busca los agentes en el home del usuario', () => {
-  const home = repo({ '.claude/agents/qa.md': 'x' });
+  const home = repo({ '.claude/agents/qa.md': agentFile('qa') });
   const stdout = execFileSync(process.execPath, [script], { cwd: repo(), env: { ...process.env, HOME: home }, encoding: 'utf8' });
   assert.match(JSON.parse(stdout).hookSpecificOutput.additionalContext, /agents: 1\/8 installed/);
 });
 
+test('cuenta un agente por el nombre que declara, no por el del archivo', () => {
+  const home = repo({ '.claude/agents/backend.md': agentFile('java-dev'), '.claude/agents/qa.md': agentFile('other') });
+  assert.match(briefing(repo(), { home }), /^- agents: 1\/8 installed \(missing: [^)]*\bqa\b/m);
+});
+
 test('sin el registro de agentes (instalación incompleta) el resumen sale igual, sin esa línea', () => {
-  const plugin = repo({ 'package.json': '{"type":"module"}', 'hooks/session-start.js': readFileSync(script, 'utf8') });
+  const plugin = repo({
+    'package.json': '{"type":"module"}',
+    'hooks/session-start.js': readFileSync(script, 'utf8'),
+    'src/installed-agents.js': readFileSync(path.join(here, '..', 'src', 'installed-agents.js'), 'utf8'),
+  });
   const stdout = execFileSync(process.execPath, [path.join(plugin, 'hooks', 'session-start.js')], {
     cwd: repo(),
     env: { ...process.env, HOME: noAgentsHome },

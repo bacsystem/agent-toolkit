@@ -11,6 +11,7 @@ import { closeSync, existsSync, fstatSync, lstatSync, openSync, readFileSync, re
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { listInstalledAgents } from '../src/installed-agents.js';
 
 export const STAGES = [
   { stage: '1. Design', skill: 'cys:design', out: 'idea → approved spec (docs/cys/specs/)' },
@@ -141,8 +142,8 @@ function installedAgents(cwd, home) {
     // An incomplete plugin install loses this line, not the briefing.
     return null;
   }
-  const folders = [home, cwd].map((base) => path.join(base, '.claude', 'agents'));
-  const missing = names.filter((name) => !folders.some((folder) => existsSync(path.join(folder, `${name}.md`)))).sort();
+  const installed = listInstalledAgents([home, cwd]);
+  const missing = names.filter((name) => !installed.includes(name)).sort();
   const detail = missing.length > 0 ? ` (missing: ${missing.join(', ')})` : '';
   return `- agents: ${names.length - missing.length}/${names.length} installed${detail}`;
 }
