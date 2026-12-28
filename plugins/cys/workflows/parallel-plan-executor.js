@@ -511,7 +511,8 @@ function appendLedger(line) {
 }
 
 // Serializa TODA operación que toca el working tree de repoPath: los merges (checkout de
-// la rama de integración) y los fixes (checkout de task-<id> sin worktree propio). Un
+// la rama de integración) y los fixes (que abren un worktree de task-<id>, pero antes del
+// cambio de 0.7.4 hacían checkout en el repo). Un
 // repo git solo puede tener una rama checked out a la vez, así que dos colas
 // independientes sobre el mismo árbol seguían pisándose entre sí — la carrera fix-vs-fix
 // estaba cerrada, pero fix-vs-merge no. El paralelismo real vive en los implement(), que
@@ -603,9 +604,14 @@ async function implement(task) {
     `new information.\n\n` +
     `Other tasks run in parallel against that same repository — NEVER switch branches or ` +
     `edit files in ${repoPath} itself. Your very first repo action: create your own ` +
-    `isolated worktree by running \`git -C ${repoPath} worktree add ${worktreeDir} ` +
-    `-b task-${task.id}\` (fixed, predictable branch name so a later fix round can find ` +
-    `it), then do ALL your work — edits, tests, commits — inside ${worktreeDir}. Record ` +
+    `isolated worktree. If branch task-${task.id} does not exist yet, run \`git -C ${repoPath} ` +
+    `worktree add ${worktreeDir} -b task-${task.id} ${integrationBranch}\` — the start point ` +
+    `is ALWAYS ${integrationBranch}, never the repo's current HEAD, so the task begins from ` +
+    `everything already merged and not from some other task's branch. If the branch already ` +
+    `exists but is not merged (an earlier run was cut off), reuse it: \`git -C ${repoPath} ` +
+    `worktree add ${worktreeDir} task-${task.id}\` (no -b), keep its commits and continue ` +
+    `from where it stopped. The branch name is fixed and predictable so a later fix round can ` +
+    `find it. Then do ALL your work — edits, tests, commits — inside ${worktreeDir}. Record ` +
     `that worktree's initial HEAD SHA as baseSha.\n\n` +
     `Run: \`node ${executorPath}/bin/task-brief.js ${planPath} ${task.id} ${repoPath}/.cys\` — ` +
     `it prints your brief file path, already inside the target repo where the reviewer will ` +
@@ -655,11 +661,15 @@ async function review(task, impl) {
 
 async function fix(task, impl, findings) {
   return agent(
-    `On branch task-${task.id} in repo ${repoPath} (do not create a new worktree — check out ` +
-    `that existing branch), fix these review findings for Task ${task.id}: ${findings}\n\n` +
-    `If git refuses the checkout because task-${task.id} is already checked out in another ` +
-    `worktree (the implementer's), run \`git worktree list\`, locate it, and do the work ` +
-    `inside that worktree instead.\n\n` +
+    `Fix these review findings for Task ${task.id}, on its existing branch task-${task.id} ` +
+    `in repo ${repoPath}: ${findings}\n\n` +
+    `NEVER check out or switch branches in ${repoPath} itself — other tasks run there in ` +
+    `parallel and the repo must stay on ${integrationBranch}. Work in a worktree of that ` +
+    `existing branch: \`git -C ${repoPath} worktree add ${repoPath}/.worktrees/task-${task.id} ` +
+    `task-${task.id}\` (no -b: the branch exists). If git says the branch is already checked ` +
+    `out in another worktree, run \`git -C ${repoPath} worktree list\`, locate it, and work ` +
+    `inside that one instead. When done, release it with \`git -C ${repoPath} worktree remove ` +
+    `--force ${repoPath}/.worktrees/task-${task.id}\` — the branch and its commits remain.\n\n` +
     `Run \`date +%H:%M:%S\` first (startedAt) and again before reporting (finishedAt).\n\n` +
     `Re-run the tests covering your change and append the results to ` +
     `${impl.reportFile}. Report back the new HEAD SHA as headSha; branch and ` +

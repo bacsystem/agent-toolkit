@@ -5,6 +5,7 @@ Resumen de cada versión publicada, de la más nueva a la más antigua. El detal
 
 | Versión | Fecha | Resumen |
 |---|---|---|
+| [`v0.7.4`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.4) | 2026-12-27 | `cys` listo para una primera prueba real: ramas de tarea desde la rama de integración, rama base elegible, spec y plan en el PR, y guía de primeros pasos |
 | [`v0.7.3`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.3) | 2026-12-27 | Hook de arranque de `cys`: resumen de etapas y estado del proyecto al abrir cada sesión |
 | [`v0.7.2`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.2) | 2026-12-27 | Diagramas nuevos de `cys` (flujo y motor), en Mermaid y SVG, en inglés y español |
 | [`v0.7.1`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.1) | 2026-12-27 | El repo anterior de `cys` se eliminó; la documentación deja de apuntar a él |

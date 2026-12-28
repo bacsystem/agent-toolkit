@@ -70,8 +70,8 @@ test('los comandos crean la integrationBranch desde develop si no existe antes d
   const runPlan = readFileSync(path.join(root, 'commands', 'run-plan.md'), 'utf8');
   for (const [name, content] of [['flow.md', flow], ['run-plan.md', runPlan]]) {
     assert.ok(
-      content.includes('create it from `develop`'),
-      `commands/${name} debe crear la rama de integración desde develop si no existe (antes solo cubría el caso "ya existe")`
+      content.includes('create it from `<base-branch>`'),
+      `commands/${name} debe crear la rama de integración desde la base elegida (develop si existe, si no la que diga el usuario)`
     );
   }
 });
@@ -81,7 +81,7 @@ test('los comandos crean la integrationBranch con --no-track, para no heredar el
   const runPlan = readFileSync(path.join(root, 'commands', 'run-plan.md'), 'utf8');
   for (const [name, content] of [['flow.md', flow], ['run-plan.md', runPlan]]) {
     assert.ok(
-      content.includes('branch --no-track <integration-branch> develop'),
+      content.includes('branch --no-track <integration-branch> <base-branch>'),
       `commands/${name}: sin --no-track, si solo existe origin/develop (no develop local), git resuelve la rama y ` +
         `por defecto le pone el tracking apuntando a origin/develop — un push sin refspec explícito empujaría ahí`
     );
@@ -233,8 +233,8 @@ test('los comandos aseguran que .cys/ esté en .gitignore del repo destino antes
   const runPlan = readFileSync(path.join(root, 'commands', 'run-plan.md'), 'utf8');
   for (const [name, content] of [['flow.md', flow], ['run-plan.md', runPlan]]) {
     assert.ok(
-      content.includes('Ensure `.cys/` is gitignored'),
-      `commands/${name} debe verificar y asegurar que .cys/ esté en .gitignore antes de que el run escriba ahí`
+      content.includes('Ensure `.cys/` and `.worktrees/` are gitignored'),
+      `commands/${name} debe verificar y asegurar que .cys/ y .worktrees/ estén en .gitignore antes de que el run escriba ahí`
     );
   }
 });
@@ -280,5 +280,19 @@ test('las etapas del hook de arranque coinciden con la tabla de cys:guide', asyn
     assert.ok(guide.includes('`' + stage.skill + '`'), `cys:guide no nombra ${stage.skill}, que el hook anuncia`);
   }
   assert.ok(guide.includes('session-start'), 'cys:guide debe mencionar el hook de arranque');
+});
+
+test('los comandos exigen al menos un commit y deciden la rama base en vez de asumir develop', () => {
+  for (const name of ['flow.md', 'run-plan.md']) {
+    const content = readFileSync(path.join(root, 'commands', name), 'utf8');
+    assert.ok(/rev-parse\s+--verify HEAD/.test(content), `commands/${name}: un repo sin commits rompe ramas, worktrees y merges`);
+    assert.ok(content.includes('`base-branch`'), `commands/${name}: debe definir base-branch`);
+    assert.ok(!/create it from `develop`/.test(content), `commands/${name}: develop ya no va fijo`);
+  }
+  const flow = readFileSync(path.join(root, 'commands', 'flow.md'), 'utf8');
+  assert.ok(
+    flow.indexOf('switch <integration-branch>') !== -1 && flow.indexOf('switch <integration-branch>') < flow.indexOf('invoke the `cys:design` skill'),
+    'flow.md: la rama de integración se crea y se activa ANTES de diseñar, para que spec y plan no caigan en main'
+  );
 });
 

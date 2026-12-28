@@ -483,3 +483,29 @@ test('el resumen final incluye conteos de resultado, ancho de paralelismo y trab
     'el resumen no debe inventar un número de speedup — solo mostrar los datos'
   );
 });
+
+test('built workflow starts every task branch from the integration branch and reuses an unmerged one (#56 items 1-2)', () => {
+  const built = output;
+  assert.ok(
+    built.includes('worktree add ${worktreeDir} -b task-${task.id} ${integrationBranch}'),
+    'sin start point, la rama de tarea nace del HEAD del repo (que un fix pudo dejar en otra task-N)'
+  );
+  assert.ok(
+    built.includes('worktree add ${worktreeDir} task-${task.id}\\` (no -b)'),
+    'una rama task-N sin mergear de una corrida cortada debe reusarse, no recrearse con -b'
+  );
+});
+
+test('built workflow keeps the fix agent out of the main repo checkout: it works in a worktree of task-N', () => {
+  const built = output;
+  assert.ok(
+    built.includes('NEVER check out or switch branches in ${repoPath} itself'),
+    'el fix agent hacía checkout de task-N en el repo principal y movía HEAD para las demás tareas'
+  );
+  assert.ok(
+    built.includes('worktree add ${repoPath}/.worktrees/task-${task.id} ') && built.includes('(no -b: the branch exists)'),
+    'el fix agent debe abrir un worktree de la rama existente'
+  );
+  assert.ok(!built.includes('check out that existing branch'), 'no debe quedar la instrucción vieja de checkout');
+});
+
