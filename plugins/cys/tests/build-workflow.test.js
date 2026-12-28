@@ -572,6 +572,12 @@ function defaultReply({ label }) {
   return 'ok';
 }
 
+// Las etiquetas de tarea terminan con quién la hace, `implement-1 (some-dev)`; las pruebas las
+// buscan sin esa parte.
+function stepOf({ label }) {
+  return label.replace(/ \(.*\)$/, '');
+}
+
 // reply(opts, prompt) devuelve undefined para usar la respuesta por defecto.
 async function runWithAgents({ agents, taskIds = [1], dependencies = {}, reply = () => undefined }) {
   const launches = [];
@@ -582,11 +588,12 @@ async function runWithAgents({ agents, taskIds = [1], dependencies = {}, reply =
   };
   const fakeAgent = async (prompt, opts) => {
     launches.push({ prompt, opts });
-    const custom = reply(opts, prompt);
-    return custom === undefined ? defaultReply(opts) : custom;
+    const step = { ...opts, label: stepOf(opts) };
+    const custom = reply(step, prompt);
+    return custom === undefined ? defaultReply(step) : custom;
   };
   const { results } = await runBuiltWorkflow(args, fakeAgent, () => {});
-  const launched = (label) => launches.filter(({ opts }) => opts.label === label);
+  const launched = (label) => launches.filter(({ opts }) => stepOf(opts) === label);
   return { results, launched };
 }
 
@@ -622,6 +629,23 @@ test('implement and fix run as the agent of the task, and both reviews as the re
     assert.ok(launched(label).length > 0, `${label} must run`);
     assert.ok(launched(label).every(({ opts }) => !('agentType' in opts)), `${label} stays generic`);
   }
+});
+
+test('labels and the ledger name the agent that ran each task', async () => {
+  const labelsOf = (run, name) => run.launched(name).map(({ opts }) => opts.label);
+  const lineOf = (run, id) => run.launched('ledger').map(({ prompt }) => prompt).find((p) => p.includes(`Task ${id}: complete`));
+
+  const team = await runWithAgents({ agents: { byTask: { 1: 'some-dev', 2: null }, reviewer: 'some-reviewer' }, taskIds: [1, 2], reply: failFirstReview() });
+  assert.deepEqual(labelsOf(team, 'implement-1'), ['implement-1 (some-dev)']);
+  assert.deepEqual(labelsOf(team, 'fix-1'), ['fix-1 (some-dev)']);
+  assert.deepEqual(labelsOf(team, 'implement-2'), ['implement-2 (generic)']);
+  assert.deepEqual(labelsOf(team, 'review-2'), ['review-2 (some-reviewer)']);
+  assert.match(lineOf(team, 1), /Task 1: complete [^(]*\(implemented by some-dev in 1m00s[^)]*, reviewed by some-reviewer/);
+  assert.match(lineOf(team, 2), /Task 2: complete [^(]*\(implemented by generic in /);
+
+  const fallback = await runWithAgents({ agents: TEAM, reply: ({ agentType }) => (agentType ? null : undefined) });
+  assert.deepEqual(labelsOf(fallback, 'implement-1'), ['implement-1 (some-dev)', 'implement-1 (generic)']);
+  assert.match(lineOf(fallback, 1), /implemented by generic in [^)]*, reviewed by generic/, 'the ledger names who really ran');
 });
 
 test('without agents, or with null entries, no launch carries agentType', async () => {

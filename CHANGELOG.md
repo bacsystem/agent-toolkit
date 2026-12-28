@@ -17,6 +17,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 - Si un agente del equipo no se puede abrir para implementar, revisar o corregir, ese paso se reintenta una vez con el genérico y queda anotado en `.cys/progress.md`.
 - Registro `plugins/cys/agents.json`: rol, señales de stack y alias de cada agente. Sumar un agente es agregar una entrada, sin tocar el motor; `test-agentes.sh` comprueba que coincida con `agents/`.
 - `cys`: `qa` revisa cada tarea, si está instalado.
+- `cys`: `/workflows` y `.cys/progress.md` dicen qué agente implementa y revisa cada tarea, por ejemplo `implement-2 (devops)`.
 - `cys:design` consulta a `po` siempre y a `architect` cuando la idea toca datos, API o concurrencia; `cys:plan` pide a `tech-lead` que revise el reparto de tareas. Si falta alguno, la etapa sigue sin él.
 - El hook de arranque de `cys` dice cuántos agentes del registro están instalados.
 - El handoff termina con los pasos siguientes: `git-flow`, `docs-sync` y `retro`. Los nombra; no los ejecuta.

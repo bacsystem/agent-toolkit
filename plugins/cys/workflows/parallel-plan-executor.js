@@ -402,13 +402,22 @@ function teamPreamble(type) {
     `and the context file disagree, the plan's Global Constraints win for this run.\n\n`;
 }
 
+// Quién hizo de verdad cada paso (etiqueta sin sufijo → agente), ya con el reintento genérico.
+const runnerByLabel = new Map();
+
 // El script no puede saber si el agente está instalado: agent() devuelve null o lanza. Un
 // solo reintento, sin agente; si el genérico también falla, falla la tarea. buildPrompt(type)
 // arma el prompt; con null, el genérico.
 async function launchWithFallback({ taskId, type, buildPrompt, opts, onFallback = () => {} }) {
-  if (!type) return agent(buildPrompt(null), opts);
+  // La etiqueta es lo único que /workflows muestra de cada agente: lleva quién hace el trabajo.
+  const launch = (runner) => {
+    runnerByLabel.set(opts.label, runner ?? 'generic');
+    const labeled = { ...opts, label: `${opts.label} (${runner ?? 'generic'})` };
+    return agent(buildPrompt(runner), runner ? { ...labeled, agentType: runner } : labeled);
+  };
+  if (!type) return launch(null);
   try {
-    const result = await agent(buildPrompt(type), { ...opts, agentType: type });
+    const result = await launch(type);
     if (result !== null) return result;
   } catch (err) {
     log(`Task ${taskId}: agent ${type} failed to launch: ${err?.message ?? err}`);
@@ -416,7 +425,7 @@ async function launchWithFallback({ taskId, type, buildPrompt, opts, onFallback 
   onFallback();
   // Sin await: el reintento no espera en la cola del repo detrás de un merge pausado por un permiso.
   appendLedger(`Task ${taskId}: agent ${type} unavailable, ran generic`);
-  return agent(buildPrompt(null), opts);
+  return launch(null);
 }
 
 const assignedCount = tasks.filter((t) => agentTypeFor(t.id)).length;
@@ -1020,7 +1029,8 @@ async function executeTask(taskId) {
   if (impl.status === 'DONE_WITH_CONCERNS') tasksWithConcerns.push({ id: taskId, concerns: impl.concerns ?? 'see report' });
   await appendLedger(
     `Task ${taskId}: complete ${impl.startedAt}..${impl.finishedAt} ` +
-    `(implementer ${duration}${toMerge}, commits ` +
+    `(implemented by ${runnerByLabel.get(`implement-${taskId}`)} in ${duration}${toMerge}, ` +
+    `reviewed by ${runnerByLabel.get(`review-${taskId}`)}, commits ` +
     `${impl.baseSha.slice(0, 7)}..${impl.headSha.slice(0, 7)}, ${outcome})`
   );
   await settle(taskId, 'done', `done in ${duration}`, {
