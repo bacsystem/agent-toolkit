@@ -26,14 +26,23 @@ function extractOwnershipLines(contextText) {
   return end === -1 ? section : section.slice(0, end);
 }
 
+// `api/ (infra)` is a path with a note; `app/(auth)/**`, without the space, is all path.
+function dropNotes(text) {
+  return text.replace(/\s\([^)]*\)/g, '');
+}
+
 function parseRole(text) {
   // Only the marks around the name: `python__dev` keeps its underscores.
-  return text.trim().replace(/^(?:\*\*|__|`)+|(?:\*\*|__|`)+$/g, '').trim();
+  return dropNotes(text).trim().replace(/^(?:\*|__|`)+|(?:\*|__|`)+$/g, '').trim();
 }
 
 function parsePaths(text) {
   // In `**role:** path` the bold closes after the colon; a glob like `**/x` has no space there.
-  return text.replace(/^(?:\*\*|__)(?=\s)/, '').replaceAll('`', '').split(',').map((part) => part.trim()).filter(Boolean);
+  return dropNotes(text.replace(/^(?:\*{1,2}|__)(?=\s)/, ''))
+    .replaceAll('`', '')
+    .split(/,|\s(?:y|and)\s/)
+    .map((part) => part.trim())
+    .filter(Boolean);
 }
 
 export function parseOwnership(contextText) {
@@ -125,17 +134,26 @@ function assignByOwnership(files, { registry, ownership, installed, repoFiles })
   return { agent: winner.agent, reason: `${owner}${notInstalled}${winner.tieNote}` };
 }
 
+// Companion signals are too common to identify a stack (any React project has `.tsx` files):
+// they count only when the repo or the task itself shows one of the agent's own signals.
+function findActiveSignals({ signals, companionSignals = [] }, files) {
+  return files.some((file) => matchesAny(signals, file)) ? [...signals, ...companionSignals] : signals;
+}
+
 function assignByStack(files, { registry, installed, repoFiles }) {
   const hasCode = files.some((file) => matchesAny(CODE_FILE_PATTERNS, file) && !matchesAny(DOC_FILE_PATTERNS, file));
   const candidates = Object.entries(registry)
     .filter(([, { signals }]) => signals)
-    .map(([name, { role, signals }]) => ({
-      name,
-      hits: files.filter((file) => matchesAny(signals, file)).length,
-      isDeveloper: role === 'developer',
-      implements: true,
-      inRepoTree: repoFiles.some((file) => matchesAny(signals, file)),
-    }))
+    .map(([name, entry]) => {
+      const activeSignals = findActiveSignals(entry, [...files, ...repoFiles]);
+      return {
+        name,
+        hits: files.filter((file) => matchesAny(activeSignals, file)).length,
+        isDeveloper: entry.role === 'developer',
+        implements: true,
+        inRepoTree: repoFiles.some((file) => matchesAny(entry.signals, file)),
+      };
+    })
     .filter(({ hits, isDeveloper, inRepoTree }) => hits > 0 || (hasCode && isDeveloper && inRepoTree));
   const winner = pickWinner(candidates);
   if (!winner) return null;

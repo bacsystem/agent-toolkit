@@ -57,12 +57,14 @@ test('parseOwnership reads a file with CRLF line endings', () => {
 });
 
 test('parseOwnership reads bold role names and the -> arrow', () => {
-  const ownership = ownershipOf('**backend-dev**: src/main/java', '**frontend-dev:** web/**', '**`devops`** -> infra/**', '__go-dev__ → cmd');
+  const ownership = ownershipOf('**backend-dev**: src/main/java', '**frontend-dev:** web/**', '**`devops`** -> infra/**', '__go-dev__ → cmd', '*qa*: e2e', '*po:* docs');
   assert.deepEqual([...ownership], [
     ['backend-dev', ['src/main/java']],
     ['frontend-dev', ['web/**']],
     ['devops', ['infra/**']],
     ['go-dev', ['cmd']],
+    ['qa', ['e2e']],
+    ['po', ['docs']],
   ]);
   const table = parseOwnership('## File ownership\n| Role | Paths |\n|---|---|\n| **devops** | **/k8s/** |\n');
   assert.deepEqual([...table], [['devops', ['**/k8s/**']]]);
@@ -70,6 +72,20 @@ test('parseOwnership reads bold role names and the -> arrow', () => {
 
 test('parseOwnership keeps underscores and asterisks that are not the bold of the whole role', () => {
   assert.deepEqual([...ownershipOf('python__dev: tools', '**python__ops**: infra').keys()], ['python__dev', 'python__ops']);
+});
+
+test('parseOwnership drops notes in parentheses and splits on "y" and "and", but keeps route groups', () => {
+  assert.deepEqual([...ownershipOf(
+    'devops → `api/` (infra, no code), k8s',
+    'backend-dev (Java): `src/main` y `src/test`',
+    'go-dev: cmd and internal',
+    'frontend-dev → app/(auth)/**',
+  )], [
+    ['devops', ['api/', 'k8s']],
+    ['backend-dev', ['src/main', 'src/test']],
+    ['go-dev', ['cmd', 'internal']],
+    ['frontend-dev', ['app/(auth)/**']],
+  ]);
 });
 
 test('parseOwnership returns an empty Map when no heading names the section', () => {
@@ -220,6 +236,16 @@ test('a code file without signals in a repo with several stacks is generic, not 
   const { agent, reason } = assignOne(['tests/login.test.js'], { repoFiles: ['backend/pom.xml', 'web/next.config.mjs'] });
   assert.equal(agent, null);
   assert.equal(reason, 'no signal in the task files, and the repo tree fits several: java-dev, nextjs-dev');
+});
+
+test('a .tsx file goes to nextjs-dev only when the repo or the task shows Next.js', () => {
+  const viteRepo = ['vite.config.ts', 'src/main.tsx'];
+  assert.equal(assignOne(['src/App.tsx'], { repoFiles: viteRepo }).agent, null);
+  assert.equal(assignOne(['src/App.tsx'], { repoFiles: NEXT_REPO }).agent, 'nextjs-dev');
+  assert.equal(assignOne(['web/app/layout.tsx'], { repoFiles: [] }).agent, 'nextjs-dev');
+  const { agent, reason } = assignOne(['next.config.mjs', 'components/A.tsx', 'components/B.tsx', 'Dockerfile'], { repoFiles: [] });
+  assert.equal(agent, 'nextjs-dev', 'a plan that creates the project');
+  assert.match(reason, /3\/4 files/);
 });
 
 test('a docs-only task never takes the developer of the repo tree', () => {
