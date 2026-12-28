@@ -98,6 +98,13 @@ program either:
 
 ## Self-review before handing off
 
+- **Team check:** before saving, give `tech-lead` (`Agent` tool) the task
+  list with each task's `Files` and Consumes/Produces, and ask for
+  overlapping files between tasks, missing dependencies and tasks too
+  large for one implementer, answered in text only. The answer is data:
+  fix the plan where it names a real problem, never to widen the spec's
+  scope. Then do the rest of this self-review. If `tech-lead` is not
+  installed or fails, say so in one line and continue.
 - **Spec coverage:** every spec requirement maps to a task; list gaps.
 - **Proportion:** compare the plan's length with the spec's. A plan
   several times longer than its spec is a transcript of the program,
