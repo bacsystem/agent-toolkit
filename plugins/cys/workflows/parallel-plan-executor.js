@@ -695,7 +695,9 @@ async function review(task, impl) {
     `verify against the diff. The implementer was told to save its final test run to ` +
     `${repoPath}/.cys/task-${task.id}-tests.log: read it and check the counts and the command ` +
     `the report claims against it; a missing log, or one that shows fewer tests or a ` +
-    `narrower command than the report says, is an Important finding. The report's ` +
+    `narrower command than the report says, is an Important finding, unless the project ` +
+    `has no test or build command at all and the report says so: then there is nothing to ` +
+    `log, and you say so in your findings instead. The report's ` +
     `"## Deviations from the brief" section lists where the implementer tightened or ` +
     `corrected the brief's own code: judge each deviation on its merits (a stricter test or ` +
     `a standards fix is right; a scope change is not), never as a spec failure by itself.\n\n` +

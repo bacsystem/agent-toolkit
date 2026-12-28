@@ -38,9 +38,17 @@ function git(...args) {
 
 // Respeta `linguist-generated` de .gitattributes: la marca que GitHub usa para plegar
 // archivos generados en su propia vista del diff.
+// Lee los atributos del commit revisado (headSha), no del checkout actual: la rama de
+// integración aún no tiene el .gitattributes que la tarea pueda haber añadido. `--source`
+// existe desde git 2.40; con un git más viejo se cae al checkout, como antes.
 function linguistGeneratedAmong(files) {
   if (files.length === 0) return new Set();
-  const out = git('check-attr', '-z', 'linguist-generated', '--', ...files);
+  let out;
+  try {
+    out = git('check-attr', `--source=${headSha}`, '-z', 'linguist-generated', '--', ...files);
+  } catch {
+    out = git('check-attr', '-z', 'linguist-generated', '--', ...files);
+  }
   const marked = new Set();
   const fields = out.split('\0');
   for (let i = 0; i + 2 < fields.length; i += 3) {
