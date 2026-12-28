@@ -390,10 +390,6 @@ function agentTypeFor(taskId) {
   return agents?.byTask?.[String(taskId)] ?? null;
 }
 
-function agentOpts(type) {
-  return type ? { agentType: type } : {};
-}
-
 // Los agentes del equipo esperan un issue, un contrato del architect y una tarea del
 // tech-lead, y cierran con un PR; en esta corrida esas piezas tienen otro nombre o no existen.
 function teamPreamble(type) {
@@ -404,6 +400,25 @@ function teamPreamble(type) {
     `Do not push or open a pull request: you deliver by reporting back. Your own startup ` +
     `(context file, build and test commands, file ownership) still applies; where the brief ` +
     `and the context file disagree, the plan's Global Constraints win for this run.\n\n`;
+}
+
+// El script no puede saber si el agente está instalado: agent() devuelve null o lanza. Un
+// solo reintento, sin agente; si el genérico también falla, falla la tarea. buildPrompt(type)
+// arma el prompt; con null, el genérico.
+async function launchWithFallback({ taskId, type, buildPrompt, opts, onFallback = () => {} }) {
+  if (!type) return agent(buildPrompt(null), opts);
+  try {
+    const result = await agent(buildPrompt(type), { ...opts, agentType: type });
+    if (result !== null) return result;
+  } catch (err) {
+    log(`Task ${taskId}: agent ${type} failed to launch: ${err?.message ?? err}`);
+  }
+  onFallback();
+  // Sin await: el reintento no puede depender del agente del ledger ni esperar en la cola
+  // del repo detrás de un merge pausado por un permiso.
+  appendLedger(`Task ${taskId}: agent ${type} unavailable, ran generic`)
+    .catch((error) => log(`[ledger] no se pudo registrar el reintento genérico: ${error?.message ?? error}`));
+  return agent(buildPrompt(null), opts);
 }
 
 const assignedCount = tasks.filter((t) => agentTypeFor(t.id)).length;
@@ -581,13 +596,17 @@ function appendLedger(line) {
   ledgerPending.push(line);
   if (ledgerChain) return ledgerChain;
   ledgerChain = (async () => {
-    while (ledgerPending.length > 0) {
-      const batch = ledgerPending;
-      ledgerPending = [];
-      if (batch.length > 1) log(`[ledger] agrupó ${batch.length} líneas en 1 solo agente`);
-      await appendLedgerBatch(batch);
+    try {
+      while (ledgerPending.length > 0) {
+        const batch = ledgerPending;
+        ledgerPending = [];
+        if (batch.length > 1) log(`[ledger] agrupó ${batch.length} líneas en 1 solo agente`);
+        await appendLedgerBatch(batch);
+      }
+    } finally {
+      // También si el agente falla: una cadena rechazada haría fallar toda línea posterior.
+      ledgerChain = null;
     }
-    ledgerChain = null;
   })();
   return ledgerChain;
 }
@@ -662,7 +681,6 @@ async function implement(task) {
   // REPO OBJETIVO, creado y liberado por el propio agente.
   const worktreeDir = `${repoPath}/.worktrees/task-${task.id}`;
   const depIds = graph[task.id] ?? [];
-  const type = agentTypeFor(task.id);
   const body =
     `You are implementing Task ${task.id}: "${task.title}", from the plan at ${planPath}, ` +
     `in repo ${repoPath}.\n\n` +
@@ -742,34 +760,21 @@ async function implement(task) {
     `via the required fields. Use BLOCKED or NEEDS_CONTEXT if you cannot proceed — there ` +
     `is no one to ask mid-run, so describe exactly what's missing in "concerns"; it will ` +
     `be resolved after this run, not now.`;
-  const prompt = (type ? teamPreamble(type) : '') + body;
 
-  // El script no puede saber si el agente está instalado: agent() devuelve null o lanza. Un
-  // solo reintento, sin agente; si el genérico también falla, falla la tarea.
-  async function launchWithFallback(type, prompt, body, opts) {
-    try {
-      const result = await agent(prompt, { ...opts, ...agentOpts(type) });
-      if (!(result === null && type)) return result;
-    } catch (err) {
-      if (!type) throw err;
-      log(`Task ${task.id}: agent ${type} failed to launch: ${err?.message ?? err}`);
-    }
-    tasksRunGeneric.add(task.id);
-    await appendLedger(`Task ${task.id}: agent ${type} unavailable, ran generic`);
-    return agent(body, opts);
-  }
-
-  return launchWithFallback(type, prompt, body, {
-    label: `implement-${task.id}`, phase: 'Implement', schema: IMPLEMENTER_SCHEMA,
+  return launchWithFallback({
+    taskId: task.id,
+    type: agentTypeFor(task.id),
+    buildPrompt: (type) => (type ? teamPreamble(type) : '') + body,
+    opts: { label: `implement-${task.id}`, phase: 'Implement', schema: IMPLEMENTER_SCHEMA },
+    onFallback: () => tasksRunGeneric.add(task.id),
   });
 }
 
 async function review(task, impl) {
-  return agent(
-    (agents?.reviewer
-      ? `When the project's context file requires its review skill (\`pr-review\`), follow that ` +
-        `skill as the script for this review; everything below still applies as written.\n\n`
-      : '') +
+  const reviewSkillNote =
+    `When the project's context file requires its review skill (\`pr-review\`), follow that ` +
+    `skill as the script for this review; everything below still applies as written.\n\n`;
+  const body =
     `You are reviewing Task ${task.id}: "${task.title}" from the plan at ${planPath}. This ` +
     `is a task-scoped gate (spec compliance + code quality), not a merge review.\n\n` +
     `Run: \`node ${executorPath}/bin/review-package.js ${repoPath} ${impl.baseSha} ${impl.headSha} ${repoPath}/.cys\` — ` +
@@ -799,13 +804,18 @@ async function review(task, impl) {
     `Report: Part 1 spec compliance (Missing/Extra/Misunderstood, file:line) — verdict PASS ` +
     `or FAIL. Part 2 code quality (Critical/Important/Minor findings, file:line) — verdict ` +
     `APPROVED or NEEDS_FIXES. Findings text goes in "findings"; both verdicts are required ` +
-    `fields.`,
-    { label: `review-${task.id}`, phase: 'Review', schema: REVIEWER_SCHEMA, ...agentOpts(agents?.reviewer ?? null) }
-  );
+    `fields.`;
+
+  return launchWithFallback({
+    taskId: task.id,
+    type: agents?.reviewer ?? null,
+    buildPrompt: (type) => (type ? reviewSkillNote : '') + body,
+    opts: { label: `review-${task.id}`, phase: 'Review', schema: REVIEWER_SCHEMA },
+  });
 }
 
 async function fix(task, impl, findings) {
-  return agent(
+  const body =
     `Fix these review findings for Task ${task.id}, on its existing branch task-${task.id} ` +
     `in repo ${repoPath}: ${findings}\n\n` +
     `NEVER check out or switch branches in ${repoPath} itself — other tasks run there in ` +
@@ -819,9 +829,15 @@ async function fix(task, impl, findings) {
     `Re-run the project's full verification command, overwrite ` +
     `${repoPath}/.cys/task-${task.id}-tests.log with its output and append a summary to ` +
     `${impl.reportFile}, keeping its sections ${REPORT_SECTIONS} up to date. Report back the new HEAD SHA as headSha; branch and ` +
-    `baseSha (${impl.baseSha}) stay the same.`,
-    { label: `fix-${task.id}`, phase: 'Implement', schema: IMPLEMENTER_SCHEMA, ...agentOpts(agentTypeFor(task.id)) }
-  );
+    `baseSha (${impl.baseSha}) stay the same.`;
+
+  return launchWithFallback({
+    taskId: task.id,
+    type: agentTypeFor(task.id),
+    buildPrompt: (type) => (type ? teamPreamble(type) : '') + body,
+    opts: { label: `fix-${task.id}`, phase: 'Implement', schema: IMPLEMENTER_SCHEMA },
+    onFallback: () => tasksRunGeneric.add(task.id),
+  });
 }
 
 // Fase Handoff (v0.5.0): prepara el cierre estilo git-flow SIN ejecutarlo — el merge del

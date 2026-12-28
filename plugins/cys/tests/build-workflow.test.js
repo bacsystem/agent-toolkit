@@ -676,6 +676,69 @@ for (const [how, fail] of [
   });
 }
 
+for (const [how, fail] of [
+  ['returns null', () => null],
+  ['throws', () => { throw new Error('unknown agent type'); }],
+]) {
+  test(`a reviewer that ${how} is retried once as generic, with the generic prompt, and the task finishes`, async () => {
+    const { results, launched } = await runWithAgents({
+      agents: TEAM,
+      reply: ({ agentType }) => (agentType === 'some-reviewer' ? fail() : undefined),
+    });
+    assert.equal(results[1].status, 'done');
+    const [first, retry, ...rest] = launched('review-1');
+    assert.equal(first.opts.agentType, 'some-reviewer');
+    assert.ok(!('agentType' in retry.opts));
+    assert.deepEqual(retry.opts.schema, first.opts.schema);
+    assert.ok(retry.prompt.startsWith('You are reviewing Task 1'));
+    assert.equal(rest.length, 0);
+    assert.ok(launched('ledger').some(({ prompt }) => prompt.includes('<line>Task 1: agent some-reviewer unavailable, ran generic</line>')));
+  });
+
+  test(`a fix agent that ${how} is retried once as generic`, async () => {
+    const failReview = failFirstReview();
+    const { results, launched } = await runWithAgents({
+      agents: TEAM,
+      reply: (opts) => (opts.label === 'fix-1' && opts.agentType ? fail() : failReview(opts)),
+    });
+    assert.equal(results[1].status, 'done');
+    assert.deepEqual(launched('fix-1').map(({ opts }) => opts.agentType), ['some-dev', undefined]);
+    assert.ok(launched('fix-1')[1].prompt.startsWith('Fix these review findings'));
+  });
+}
+
+test('a generic reviewer that fails too is not retried again, and the task fails', async () => {
+  const { results, launched } = await runWithAgents({
+    agents: TEAM,
+    reply: ({ label }) => (label === 'review-1' ? null : undefined),
+  });
+  assert.equal(results[1].status, 'failed');
+  assert.equal(launched('review-1').length, 2);
+  assert.equal(launched('merge-1').length, 0, 'no task merges without a review');
+});
+
+test('the fix prompt of a team agent carries the preamble with the no-push rule; the generic one does not change', async () => {
+  const fixPrompt = async (agents) => (await runWithAgents({ agents, reply: failFirstReview() })).launched('fix-1')[0].prompt;
+  const withAgent = await fixPrompt(TEAM);
+  const generic = await fixPrompt(undefined);
+  assert.ok(generic.startsWith('Fix these review findings for Task 1'));
+  assert.ok(withAgent.endsWith(generic));
+  assert.match(withAgent.slice(0, -generic.length), /do not push or open a pull request/i);
+});
+
+test('a ledger agent that fails does not stop the generic retry, and later lines are still written', async () => {
+  const { results, launched } = await runWithAgents({
+    agents: TEAM,
+    reply: ({ label, agentType }, prompt) => {
+      if (label === 'ledger' && prompt.includes('ran generic')) throw new Error('ledger down');
+      return agentType === 'some-dev' ? null : undefined;
+    },
+  });
+  assert.equal(launched('implement-1').length, 2);
+  assert.equal(results[1].status, 'done');
+  assert.ok(launched('ledger').some(({ prompt }) => prompt.includes('<line>Task 1: complete')));
+});
+
 test('a generic implementer that fails is not retried, whether it returns null or throws', async () => {
   const failures = [() => null, () => { throw new Error('API error'); }];
   for (const fail of failures) {
