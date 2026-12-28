@@ -80,7 +80,8 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 5. **Ask what's still missing** (skip this step if `allDone` was `true`),
    in plain language, one question at a time:
    - Whether to push and open a PR at the end (`openPr`), and if so, the PR base branch
-     (`pr.base`) and any optional fields (`assignees`, `labels`, `milestone`, `closes`).
+     (`pr.base`, default `<base-branch>` from step 3: always pass it explicitly, the engine
+     otherwise assumes `develop`) and any optional fields (`assignees`, `labels`, `milestone`, `closes`).
    - **Their explicit merge authorization**, naming the branches (e.g. "I authorize
      merging task-1 through task-N"). Do not fabricate or assume this text on the user's
      behalf, and do not treat a bare "yes"/"go ahead" as sufficient — ask them to name
@@ -127,7 +128,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 
 9. **Launch**: invoke the `Workflow` tool with:
    - `scriptPath`: `<REPO>/workflows/parallel-plan-executor.js`
-   - `args`: if `allDone` was `true`, `{ tasks: [], graph: {}, planPath, repoPath, integrationBranch, executorPath: <REPO>, finishOnly: true, openPr, pr }` (no `mergeAuthorization`/`maxConcurrency` — nothing runs in this mode). Otherwise,
+   - `args`: if `allDone` was `true`, `{ tasks: [], graph: {}, planPath, repoPath, integrationBranch, executorPath: <REPO>, finishOnly: true, openPr, pr }` (no `mergeAuthorization`/`maxConcurrency` — nothing runs in this mode; `openPr` comes from the step 3 question and `pr.base` is `<base-branch>` unless the user named another). Otherwise,
      `{ tasks, graph, planPath, repoPath, integrationBranch, executorPath: <REPO>, openPr, pr, mergeAuthorization, maxConcurrency }`
      (executorPath is REPO — the workflow invokes REPO/bin scripts by exact path;
      omit `openPr`/`pr`/`mergeAuthorization`/`maxConcurrency` if not provided)

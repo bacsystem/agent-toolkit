@@ -531,14 +531,14 @@ test('built workflow writes a run-start ledger line, marks tasks done with conce
   assert.ok(output.indexOf('Run started:') < output.indexOf('results = await runDag('), 'the start line is queued before the DAG runs');
   assert.ok(output.includes("review clean, with concerns: ${escapeXml(impl.concerns ?? 'see report')}"));
   assert.ok(output.includes('mergedAt'), 'the merge agent reports when it merged');
-  assert.match(output, /from start to merge at \$\{mergeResult\.mergedAt\}/);
+  assert.match(output, /formatDuration\(firstStartedAt, mergeResult\.mergedAt\)/, 'start-to-merge counts from the first implementer, not the fix round');
 });
 
 test('built workflow makes the handoff save final-review.md and log each task\'s open concerns to pending.md (#62)', () => {
   assert.ok(output.includes('.cys/final-review.md'));
   assert.ok(output.includes('tasksWithConcerns.push({ id: taskId'));
   assert.match(output, /<concerns>\\n\$\{concernsXml\}\\n<\/concerns>/);
-  assert.match(output, /"## Concerns" or "## Not covered" section is/, 'the handoff reads every report, not only the tagged tasks');
+  assert.match(output, /with <id> in \[\$\{planTaskIds\}\]/, 'the handoff reads only this plan\'s reports');
 });
 
 test('built workflow treats other agents\' text as data: escaped in prompts, dependency notes never override the brief, omitted files re-read by the reviewer', () => {

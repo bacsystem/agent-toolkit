@@ -741,6 +741,7 @@ async function fix(task, impl, findings) {
 async function handoff(finalReview) {
   const prArgs = pr ?? {};
   const wantPr = openPr === true;
+  const planTaskIds = tasks.map((t) => t.id).join(', ');
   const concernsXml = tasksWithConcerns.length > 0
     ? tasksWithConcerns.map((t) => `<task id="${t.id}">${escapeXml(t.concerns).slice(0, 2000)}</task>`).join('\n')
     : '<none/>';
@@ -761,7 +762,8 @@ async function handoff(finalReview) {
     `"# Pendientes\\n\\n## Bugs\\n\\n## Gaps\\n\\n## Tareas\\n". Keep the finding's own wording ` +
     `and file:line reference; never touch "## Tareas". Then do the same with what the tasks ` +
     `themselves left open: for every task listed in the <concerns> tags below, and for every ` +
-    `${repoPath}/.cys/task-<id>-report.md whose "## Concerns" or "## Not covered" section is ` +
+    `${repoPath}/.cys/task-<id>-report.md with <id> in [${planTaskIds}] (this plan's tasks; ` +
+    `reports with other ids belong to earlier runs and are ignored) whose "## Concerns" or "## Not covered" section is ` +
     `not "None", append each item that the final review did not already cover (one line, ` +
     `prefixed "task <id>:"). Count how many items you appended in total as ` +
     `pendingLogged (0 if every finding was already resolved) — you need this number for step ` +
@@ -808,6 +810,7 @@ async function executeTask(taskId) {
   // así que sin esto el primer implement largo transcurre en silencio total.
   log(`Task ${taskId}: started (implement) on branch task-${taskId}`);
   let impl = ensureAgentResult(taskId, await implement(task), 'implementer');
+  const firstStartedAt = impl.startedAt; // tras una ronda de fix, impl es el resultado del fix
   await assertNotBlocked(taskId, impl);
 
   // Salida rápida (piloto bs-inventory 2026-07-21): una tarea re-despachada tras un
@@ -895,7 +898,7 @@ async function executeTask(taskId) {
   // por tarea), y una tarea DONE_WITH_CONCERNS quedaba como "review clean": la reserva solo
   // sobrevivió porque la revisión final la volvió a encontrar.
   const toMerge = mergeResult.mergedAt
-    ? `, ${formatDuration(impl.startedAt, mergeResult.mergedAt)} from start to merge at ${mergeResult.mergedAt}`
+    ? `, ${formatDuration(firstStartedAt, mergeResult.mergedAt)} from start to merge at ${mergeResult.mergedAt}`
     : '';
   const outcome = impl.status === 'DONE_WITH_CONCERNS'
     ? `review clean, with concerns: ${escapeXml(impl.concerns ?? 'see report')}`

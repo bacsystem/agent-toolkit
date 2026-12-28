@@ -102,7 +102,8 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 
 8. **Ask what's still missing**, one question at a time:
    - Whether to push and open a PR at the end (`openPr`), and if so
-     `pr.base` (default `<base-branch>`) and optional fields
+     `pr.base` (default `<base-branch>`; always pass it explicitly, the
+     engine otherwise assumes `develop`) and optional fields
      (`assignees`, `labels`, `milestone`, `closes`).
    - **Their explicit merge authorization**, naming the branches (e.g.
      "I authorize merging task-1 through task-N into feature/x"). Never
