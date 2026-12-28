@@ -30,8 +30,14 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    - `repo-path` exists and is a git repo with a clean working tree
      (`git -C <repo-path> status`). If dirty, tell the user and stop —
      the design/plan stages create commits of their own.
-   - If the repo has no `develop` branch, ask the user which branch the
-     eventual PR should target before continuing.
+   - The repo has at least one commit (`git -C <repo-path> rev-parse
+     --verify HEAD`). If not, ask the user to make an initial commit
+     first and stop: branches, worktrees and merges all need one.
+   - Decide the **`base-branch`**: the branch the integration branch
+     starts from and the eventual PR targets. It is `develop` when that
+     branch exists (`git -C <repo-path> show-ref --verify --quiet
+     refs/heads/develop`); otherwise ask the user which branch to use
+     (usually `main`). Keep that name: steps 4, 8 and 9 use it.
 
 3. **Check for leftover state from an interrupted run**: check whether
    `<repo-path>/.cys/state.json` exists. If it does not, continue
@@ -45,17 +51,37 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    - **Delete it and continue**: delete
      `<repo-path>/.cys/state.json`, then proceed.
 
-4. **Design**: invoke the `cys:design` skill, working against
+4. **Create the integration branch and switch to it, before designing**:
+   ask the user for `integration-branch` (suggest `feature/<slug of the
+   idea>`; if they name `develop`/`main`/`master`, warn that mainline
+   should never take agent merges and confirm). If it does not exist
+   (`git -C <repo-path> show-ref --verify --quiet
+   refs/heads/<integration-branch>` exits non-zero), create it from `<base-branch>`:
+   `git -C <repo-path> branch --no-track <integration-branch> <base-branch>`.
+   If it exists, ask whether to continue on it or pick another name. Then
+   `git -C <repo-path> switch <integration-branch>`: the spec, the plan and
+   the `.gitignore` change
+   below are committed there, never on `<base-branch>`, so the PR carries
+   them and the user's mainline stays untouched.
+   `--no-track` matters: if the target repo has no local `develop` (only
+   `origin/develop`), git resolves the name against the remote-tracking
+   branch and, without `--no-track`, sets the new branch's upstream to
+   it — a later `git push` with no explicit refspec from that branch
+   would push straight to `develop`. Reported by a real user who hit
+   exactly this.
+
+5. **Design**: invoke the `cys:design` skill, working against
    `repo-path` (explore ITS files, write the spec under ITS
    `docs/cys/specs/`), not against the session's cwd. The user approving
    the written spec is the gate — if they don't approve, stop; nothing
    launches.
 
-5. **Plan**: invoke the `cys:plan` skill against the approved spec; the
+6. **Plan**: invoke the `cys:plan` skill against the approved spec; the
    plan lands under `<repo-path>/docs/cys/plans/`. Commit spec and plan
-   in `repo-path` per each skill's own instructions.
+   in `repo-path` per each skill's own instructions (they land on
+   `<integration-branch>`, checked out in step 4).
 
-6. **Parse the plan**: run `node REPO/bin/parse-plan.js <plan-path>`,
+7. **Parse the plan**: run `node REPO/bin/parse-plan.js <plan-path>`,
    capturing stdout as JSON (`{ tasks, graph, warnings }`). Show any
    warnings to the user. If parsing errors or the graph is empty, report
    the exact error and stop — don't work around it silently. (This step
@@ -64,52 +90,38 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    never match an older `state.json`'s `planPath`; resuming belongs to
    `/cys:run-plan`, not here.)
 
-7. **Ask what's still missing**, one question at a time:
-   - `integration-branch`: suggest `feature/<plan-slug>` created from
-     `develop`. If the user names `develop`/`main`/`master` directly,
-     warn (mainline should never take agent merges) and confirm.
+8. **Ask what's still missing**, one question at a time:
    - Whether to push and open a PR at the end (`openPr`), and if so
-     `pr.base` and optional fields (`assignees`, `labels`, `milestone`,
-     `closes`).
+     `pr.base` (default `<base-branch>`) and optional fields
+     (`assignees`, `labels`, `milestone`, `closes`).
    - **Their explicit merge authorization**, naming the branches (e.g.
      "I authorize merging task-1 through task-N into feature/x"). Never
      fabricate it; a bare "yes" is not enough — they name the branches.
      Pass their words verbatim as `args.mergeAuthorization`.
-   - **Only if `parallelWidth` (from step 6's JSON) is greater than 6**: mention
+   - **Only if `parallelWidth` (from step 7's JSON) is greater than 6**: mention
      that this plan can run up to that many tasks at once (worktrees +
      subagents + merges all in parallel), and ask whether to cap it with
      `maxConcurrency` — a positive integer, or leave unlimited (the
      default). Don't ask for narrower plans; a low `parallelWidth` never
      benefits from capping.
 
-8. **Summarize and confirm**: plan path, repo, task count, parallelism
-   the graph shows, integration branch, PR settings, `maxConcurrency` if
-   set, authorization text. Re-check the working tree is still clean; if
-   the integration branch already exists, ask whether to continue on it
-   or pick another name.
+9. **Summarize and confirm**: plan path, repo, task count, parallelism
+   the graph shows, base branch, integration branch, PR settings,
+   `maxConcurrency` if set, authorization text. Re-check the working tree
+   is still clean and that `<repo-path>` is still on
+   `<integration-branch>` (`git -C <repo-path> branch --show-current`);
+   if not, switch back to it before launching.
 
-9. **Create the integration branch if it doesn't exist**: run
-   `git -C <repo-path> show-ref --verify --quiet
-   refs/heads/<integration-branch>`. If it exits non-zero, create it from `develop`:
-   `git -C <repo-path> branch --no-track <integration-branch> develop`. If
-   it exits 0, the branch already exists — step 8 already handled
-   confirming that with the user, nothing more to do here.
-   `--no-track` matters: if the target repo has no local `develop` (only
-   `origin/develop`), git resolves `develop` against the remote-tracking
-   branch and, without `--no-track`, sets the new branch's upstream to
-   `origin/develop` by default — a later `git push` with no explicit
-   refspec from that branch would push straight to `develop`. Reported by
-   a real user who hit exactly this.
-
-10. **Ensure `.cys/` is gitignored**: check whether `<repo-path>/.gitignore`
-    already has a `.cys/` entry (a line matching `.cys/`, `.cys`, or a
-    broader pattern that already covers it). If not, append `.cys/` to
-    `.gitignore` (create the file if it doesn't exist) and commit that
-    one-line addition now, before the run writes anything there — task
-    briefs/reports, review diffs, `handoff.md`, `pending.md`, and
-    `progress.md` should never risk landing in the target repo's history.
-    Reported by a real user who found 21 untracked `.cys/*` files sitting
-    in a project that had never had this checked.
+10. **Ensure `.cys/` and `.worktrees/` are gitignored**: check whether
+    `<repo-path>/.gitignore` already covers `.cys/` and `.worktrees/` (a
+    line matching each name, with or without the slash, or a broader
+    pattern). Append whichever is missing (create the file if it doesn't
+    exist) and commit that addition now, before the run writes anything
+    there — task briefs/reports, review diffs, `handoff.md`, `pending.md`,
+    `progress.md` and the per-task worktrees should never risk landing in
+    the target repo's history or dirtying `git status` mid-run. Reported
+    by a real user who found 21 untracked `.cys/*` files sitting in a
+    project that had never had this checked.
 
 11. **Launch** the `Workflow` tool with:
    - `scriptPath`: `REPO/workflows/parallel-plan-executor.js`

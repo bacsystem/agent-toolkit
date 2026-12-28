@@ -5,6 +5,18 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.4] - 2026-12-27
+
+### Corregido
+- `cys`: las ramas de cada tarea nacen de la rama de integración, no del `HEAD` del repo, y el agente que corrige hallazgos trabaja en un worktree de `task-N` en vez de hacer checkout en el repo principal. Antes, tras una corrección, las tareas siguientes podían partir de la rama de otra tarea.
+- `cys`: una rama `task-N` que quedó sin mergear de una corrida cortada se reutiliza al reanudar, en vez de fallar con "la rama ya existe".
+- `/cys:flow` y `/cys:run-plan`: la rama base es `develop` si existe y, si no, la que elija el usuario; antes `develop` iba fijo y el flujo fallaba en repos sin esa rama. También exigen al menos un commit en el repo.
+- `/cys:flow`: crea la rama de integración y se cambia a ella antes de diseñar, así la especificación y el plan quedan en el PR y no en `main`.
+- `/cys:flow` y `/cys:run-plan`: añaden `.worktrees/` al `.gitignore` junto a `.cys/`.
+
+### Cambiado
+- README raíz: guía "Primeros pasos con cys" para hacer la primera prueba como usuario. README de `cys`: se quita la sección de copiar `/run-plan` a mano, que el plugin hizo innecesaria.
+
 ## [0.7.3] - 2026-12-27
 
 ### Agregado

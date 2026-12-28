@@ -45,8 +45,13 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 3. **Sanity-check before running anything**:
    - Confirm `plan-path` exists and looks like an approved plan (has `### Task N:`
      blocks). If it looks like a spec instead of a plan, say so and stop.
-   - Confirm `repo-path` is a git repo with a clean working tree (`git status`). If it's
-     dirty, tell the user and stop — don't run against uncommitted work.
+   - Confirm `repo-path` is a git repo with a clean working tree (`git status`) and at
+     least one commit (`git -C <repo-path> rev-parse --verify HEAD`). If it's dirty, tell
+     the user and stop — don't run against uncommitted work; if it has no commits, ask
+     for an initial commit first.
+   - Decide the **`base-branch`** the integration branch starts from: `develop` when it
+     exists (`git -C <repo-path> show-ref --verify --quiet refs/heads/develop`),
+     otherwise ask the user (usually `main`). It is also the default `pr.base`.
    - Confirm `integration-branch` is an ephemeral feature branch (e.g. `feature/<name>`),
      **not** `develop`/`main`/`master` directly. If the user asked for one of those
      directly, warn them (mainline should never take agent merges directly) and confirm
@@ -89,26 +94,30 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 7. **Create the integration branch if it doesn't exist** (skip if `allDone`
    was `true` — the branch already has everything merged on it): run
    `git -C <repo-path> show-ref --verify --quiet
-   refs/heads/<integration-branch>`. If it exits non-zero, create it from `develop`:
-   `git -C <repo-path> branch --no-track <integration-branch> develop`. If
+   refs/heads/<integration-branch>`. If it exits non-zero, create it from `<base-branch>`:
+   `git -C <repo-path> branch --no-track <integration-branch> <base-branch>`. If
    it exits 0, the branch already exists — step 3's sanity check already
-   covers its naming, nothing more to do here.
+   covers its naming. Either way, then `git -C <repo-path> switch <integration-branch>`:
+   the `.gitignore` commit of step 8 must land on the integration branch, never on
+   `<base-branch>`, and the run assumes the repo is on it. Before launching (step 9),
+   re-check with `git -C <repo-path> branch --show-current` and switch back if needed.
    `--no-track` matters: if the target repo has no local `develop` (only
-   `origin/develop`), git resolves `develop` against the remote-tracking
+   `origin/develop`), git resolves the name against the remote-tracking
    branch and, without `--no-track`, sets the new branch's upstream to
-   `origin/develop` by default — a later `git push` with no explicit
-   refspec from that branch would push straight to `develop`. Reported by
-   a real user who hit exactly this.
+   it — a later `git push` with no explicit refspec from that branch
+   would push straight to `develop`. Reported by a real user who hit
+   exactly this.
 
-8. **Ensure `.cys/` is gitignored**: check whether `<repo-path>/.gitignore`
-   already has a `.cys/` entry (a line matching `.cys/`, `.cys`, or a
-   broader pattern that already covers it). If not, append `.cys/` to
-   `.gitignore` (create the file if it doesn't exist) and commit that
-   one-line addition now, before the run writes anything there — task
-   briefs/reports, review diffs, `handoff.md`, `pending.md`, and
-   `progress.md` should never risk landing in the target repo's history.
-   Reported by a real user who found 21 untracked `.cys/*` files sitting
-   in a project that had never had this checked.
+8. **Ensure `.cys/` and `.worktrees/` are gitignored**: check whether
+   `<repo-path>/.gitignore` already covers `.cys/` and `.worktrees/` (a
+   line matching each name, with or without the slash, or a broader
+   pattern). Append whichever is missing (create the file if it doesn't
+   exist) and commit that addition now, before the run writes anything
+   there — task briefs/reports, review diffs, `handoff.md`, `pending.md`,
+   `progress.md` and the per-task worktrees should never risk landing in
+   the target repo's history or dirtying `git status` mid-run. Reported
+   by a real user who found 21 untracked `.cys/*` files sitting in a
+   project that had never had this checked.
 
 9. **Launch**: invoke the `Workflow` tool with:
    - `scriptPath`: `<REPO>/workflows/parallel-plan-executor.js`

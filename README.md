@@ -148,6 +148,41 @@ flowchart LR
 
 Fuente: [`plugins/cys/diagrams/flujo.mmd`](./plugins/cys/diagrams/flujo.mmd); en SVG, [`flujo.svg`](./plugins/cys/diagrams/flujo.svg). Lo que pasa dentro de la ejecución, tarea por tarea: [`motor.svg`](./plugins/cys/diagrams/motor.svg).
 
+### Primeros pasos con cys
+
+Para probar `cys` en un proyecto, desde cero, como usuario:
+
+1. **Instala lo necesario.** Node 20 o más nuevo, `git` y `gh` (con sesión iniciada, si quieres que
+   abra el PR). El plugin `cys` desde el marketplace (arriba) y las skills de este repo con
+   `scripts/instalar.sh --all`: `cys` usa `git-flow` para cerrar y `project-context` para preparar el
+   proyecto.
+2. **Prepara el repo.** Un repo git con al menos un commit y el árbol limpio. Si tiene rama `develop`,
+   `cys` la usa de base; si no, te preguntará cuál (normalmente `main`). Si el repo no tiene
+   `CLAUDE.md`, abre una sesión en él y pide `project-context`: así los agentes conocen el stack,
+   los comandos de prueba y las reglas.
+3. **Permisos para los merges.** Los agentes hacen `git merge` dentro de tu repo. En modo normal
+   Claude Code te preguntará la primera vez: elige "permitir siempre". En modo automático, agrega la
+   regla a `.claude/settings.json` del repo antes de empezar (el README de `cys` trae el ejemplo).
+4. **Arranca.** En una sesión nueva de Claude Code:
+
+   ```
+   /cys:flow /ruta/absoluta/al/repo "qué quieres construir, en una o dos frases"
+   ```
+
+   `cys` te hará preguntas de una en una: primero el nombre de la rama de integración (la crea y se
+   cambia a ella, así la especificación y el plan quedan en el PR), luego escribe la especificación y
+   espera tu aprobación, luego el plan. Antes de lanzar te pregunta si quieres abrir PR y te pide tu
+   autorización para los merges nombrando las ramas. Después lanza la ejecución en paralelo.
+5. **Mientras corre.** Pregunta "¿cómo va el workflow?" o abre `/workflows`. Cada tarea trabaja en su
+   propio worktree bajo `.worktrees/`; los reportes quedan en `.cys/`. Si se corta, vuelve a entrar con
+   `/cys:run-plan` y el mismo plan: retoma lo que faltaba.
+6. **Al terminar.** Con `openPr` activo tendrás un PR abierto contra la rama base; el merge es tuyo.
+   Si quedaron hallazgos, estarán en `.cys/pending.md`. Para cerrar con CHANGELOG y versión, usa
+   `git-flow` en la rama del PR.
+
+Para la primera prueba conviene una idea pequeña con 4 o 5 tareas independientes (una herramienta de
+línea de comandos en Node sin dependencias, por ejemplo), sin base de datos ni servicios externos.
+
 ## Estructura
 
 ```

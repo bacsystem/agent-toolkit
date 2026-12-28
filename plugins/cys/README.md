@@ -293,8 +293,8 @@ tell it what you want in a sentence, with these pieces of information:
 - the path to your plan (`planPath`),
 - the path to your target project (`repoPath`),
 - the name of the integration branch (`integrationBranch`) — an ephemeral feature branch
-  cut from `develop`, **never** `develop`/`main` directly (see the recommended topology
-  below),
+  cut from `develop` (or from the base branch you name, when the repo has no `develop`),
+  **never** `develop`/`main` directly (see the recommended topology below),
 - whether you want it to push and open the PR at the end (`openPr`) and against which
   branch (`pr.base`),
 - **your explicit authorization for the merges**, naming the branches — this matters,
@@ -407,40 +407,15 @@ many simultaneous local git worktrees on your own machine for a plan with a wide
 independent tasks. `/run-plan` and `/cys:flow` offer to set it for you when the parsed
 plan's inferred parallel width exceeds 6 — you don't need to compute this by hand.
 
-### The `/run-plan` slash command
+### The `/cys:run-plan` and `/cys:flow` commands
 
-If you'd rather not type out the natural-language request from the step-by-step guide
-every time, this repo ships a Claude Code custom slash command that wraps it:
-`commands/run-plan.md`.
-
-#### Installing it
-
-1. Copy `commands/run-plan.md` from this repo to either:
-   - `~/.claude/commands/run-plan.md` — available in **every** project on your machine, or
-   - `<your-project>/.claude/commands/run-plan.md` — available only inside that one project.
-
-   Global (`~/.claude/commands/`) is the right choice for most people, since this tool is
-   meant to be invoked against other projects, not just the one it happens to live in.
-
-2. Open the copied file and replace the `REPO = ...` placeholder near the top with the
-   absolute path of `plugins/cys` inside your clone of agent-toolkit, e.g.
-   `REPO = /home/you/agent-toolkit/plugins/cys`. This is the one thing you must edit — the
-   command has no other way to find the workflow script.
-
-3. That's it — no restart needed. Claude Code picks up commands under `.claude/commands/`
-   the next time you use them.
-
-#### Using it
-
-```
-/run-plan /path/to/your-plan.md /path/to/your/project feature/my-plan
-```
-
-All three arguments are optional to type up front — the command will ask you for
-anything you leave out, plus whatever [manual invocation](#manual-invocation-reference)
-above lists as optional (`openPr`, `pr` fields, your merge authorization). It never
-invents your authorization text on your behalf; it always asks you to name the branches
-yourself.
+Installing the plugin gives you both slash commands; nothing to copy or edit.
+`/cys:flow <repo-path> <idea>` runs the whole flow; `/cys:run-plan <plan-path>
+<repo-path> <integration-branch>` enters at stage 3 with an approved plan. Any
+argument you leave out is asked for, plus what [manual
+invocation](#manual-invocation-reference) lists as optional (`openPr`, `pr`
+fields, your merge authorization). The commands never invent your authorization
+text: they always ask you to name the branches yourself.
 
 ### Handoff phase
 
@@ -458,8 +433,8 @@ integration branch and **creates** the pull request via `gh` against `pr.base` (
 
 ### Recommended branching topology
 
-Point `integrationBranch` at an **ephemeral feature branch cut from `develop`** — never
-at `develop`/`main` directly:
+Point `integrationBranch` at an **ephemeral feature branch cut from `develop`** (or from
+`main`, in a repo without `develop`: the commands ask) — never at `develop`/`main` directly:
 
 ```
 main (release)                   ← never touched by agents
