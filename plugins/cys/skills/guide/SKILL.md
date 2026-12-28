@@ -52,6 +52,23 @@ produces a plan there, execute its tasks yourself in dependency order:
 one at a time, or by hand-dispatching the platform's own subagents per
 task, without cys:run's orchestration.
 
+## The team
+
+Each stage brings in the agent-toolkit agents by name:
+
+| Stage | Agents |
+|---|---|
+| Design | `architect` (data model, API contract or concurrency), `po` (always) |
+| Plan | `tech-lead` |
+| Run, implementers | `java-dev`, `go-dev`, `nextjs-dev`, `devops` |
+| Run, reviewer | `qa` |
+
+`plugins/cys/agents.json` is the registry of these agents. Before
+launching, `/cys:flow` and `/cys:run-plan` show the task → agent table.
+An implementer or reviewer that is not installed falls back to the generic
+prompt, shown as `generic` in the table; design and plan say in one line
+that the agent is missing and continue without it.
+
 ## Session start
 
 The plugin's `hooks/session-start.js` runs when a Claude Code session starts
