@@ -58,6 +58,18 @@ function linguistGeneratedAmong(files) {
   return marked;
 }
 
+// El revisor no arma comandos con nombres que escribió otro agente: cada omitido trae su
+// argumento de `git show` ya entrecomillado para la shell, y lo usa tal cual. Un nombre con
+// caracteres de control se muestra como JSON y sin comando.
+function shellQuote(text) {
+  return `'${text.replace(/'/g, `'\\''`)}'`;
+}
+
+function describeOmitted(o) {
+  if (/[\x00-\x1f\x7f]/.test(o.file)) return `- ${JSON.stringify(o.file)} (${o.reason}; name has control characters, inspect it with git ls-tree)`;
+  return `- ${o.file} (${o.reason}) — read with: git -C ${shellQuote(repoPath)} show ${shellQuote(`${headSha}:${o.file}`)}`;
+}
+
 let commits, stat, diff, omitted;
 try {
   commits = git('log', '--oneline', `${baseSha}..${headSha}`);
@@ -90,8 +102,7 @@ writeFileSync(
     '',
     '## Omitted from the diff (generated files; still counted in the stat)',
     '',
-    // Un nombre con caracteres de control se muestra como cadena JSON para no romper la lista.
-    omitted.length > 0 ? omitted.map((o) => `- ${/[\x00-\x1f\x7f]/.test(o.file) ? JSON.stringify(o.file) : o.file} (${o.reason})`).join('\n') : 'None',
+    omitted.length > 0 ? omitted.map(describeOmitted).join('\n') : 'None',
     '',
     '## Diff',
     '',
