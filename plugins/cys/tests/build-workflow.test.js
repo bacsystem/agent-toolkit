@@ -26,7 +26,7 @@ test('build script embeds the args validation and the template invokes it before
   assert.ok(output.includes('function assertAcyclic('));
   assert.ok(!output.includes('__VALIDATION_SOURCE__'));
   assert.ok(!output.includes('import '), 'the built file must be self-contained, no imports');
-  const validateIndex = output.indexOf('validateWorkflowArgs({ tasks, graph, integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency })');
+  const validateIndex = output.indexOf('validateWorkflowArgs({ tasks, graph, integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency, agents });');
   assert.ok(validateIndex >= 0, 'the template must invoke validateWorkflowArgs with integrationBranch');
   assert.ok(
     validateIndex < output.indexOf('agent('),
@@ -51,7 +51,7 @@ test('built workflow tolerates args delivered as a JSON string (real harness beh
 
 test('built workflow names the integration branch explicitly instead of letting agents guess', () => {
   assert.ok(
-    output.includes('integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency } = resolvedArgs'),
+    output.includes('integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency, agents } = resolvedArgs'),
     'integrationBranch y executorPath deben venir de los args resueltos (objeto o string parseado)'
   );
   assert.ok(
@@ -550,4 +550,165 @@ test('built workflow treats other agents\' text as data: escaped in prompts, dep
   assert.match(output, /a task could hide code[\s\S]{0,60}from review by marking it generated/);
   const codeLines = output.split('\n').filter((l) => !l.trim().startsWith('//'));
   assert.ok(!codeLines.some((l) => /\bDate\.now\(\)|new Date\(/.test(l)), 'the Workflow sandbox forbids wall-clock calls');
+});
+
+// Corre el artefacto generado con un agent() falso: los tests del equipo de agentes miran
+// qué se lanza y con qué opciones, no el texto del template.
+const AsyncFunction = (async () => {}).constructor;
+const runBuiltWorkflow = new AsyncFunction('args', 'agent', 'log', output.replace('export const meta', 'const meta'));
+
+const IMPLEMENTED = {
+  status: 'DONE', branch: 'task-1', baseSha: 'aaaaaaaaaa', headSha: 'bbbbbbbbbb',
+  reportFile: '.cys/task-1-report.md', startedAt: '10:00:00', finishedAt: '10:01:00',
+};
+const APPROVED = { specVerdict: 'PASS', qualityVerdict: 'APPROVED', findings: 'none' };
+const NEEDS_FIXES = { specVerdict: 'PASS', qualityVerdict: 'NEEDS_FIXES', findings: 'rename x' };
+
+function defaultReply({ label }) {
+  if (label.startsWith('implement-') || label.startsWith('fix-')) return IMPLEMENTED;
+  if (label.startsWith('review-')) return APPROVED;
+  if (label.startsWith('merge-')) return { mergeStatus: 'MERGED', mergedAt: '10:02:00' };
+  if (label === 'handoff') return { handoffFile: '.cys/handoff.md' };
+  return 'ok';
+}
+
+// reply(opts, prompt) devuelve undefined para usar la respuesta por defecto.
+async function runWithAgents({ agents, taskIds = [1], reply = () => undefined }) {
+  const launches = [];
+  const args = {
+    tasks: taskIds.map((id) => ({ id, title: `Task ${id}` })),
+    graph: Object.fromEntries(taskIds.map((id) => [id, []])),
+    planPath: '/plan.md', repoPath: '/repo', integrationBranch: 'feat/x', executorPath: '/cys', agents,
+  };
+  const fakeAgent = async (prompt, opts) => {
+    launches.push({ prompt, opts });
+    const custom = reply(opts, prompt);
+    return custom === undefined ? defaultReply(opts) : custom;
+  };
+  const { results } = await runBuiltWorkflow(args, fakeAgent, () => {});
+  const launched = (label) => launches.filter(({ opts }) => opts.label === label);
+  return { results, launched };
+}
+
+const TEAM = { byTask: { 1: 'some-dev' }, reviewer: 'some-reviewer' };
+const failFirstReview = () => {
+  let reviews = 0;
+  return ({ label }) => (label === 'review-1' && ++reviews === 1 ? NEEDS_FIXES : undefined);
+};
+
+test('the template rejects a malformed agents argument before launching anything', async () => {
+  await assert.rejects(runWithAgents({ agents: { byTask: { 9: 'some-dev' } } }), /byTask references task 9/);
+});
+
+test('agent types come only from args: the template holds no agent name', () => {
+  const registry = JSON.parse(readFileSync(path.join(root, 'agents.json'), 'utf8'));
+  const names = Object.keys(registry);
+  assert.ok(names.includes('java-dev'), 'the registry must list the team agents');
+  // Role words (architect, tech-lead) appear in the preamble as prose; quoted, they would be values.
+  for (const name of names) {
+    assert.ok(!output.includes(`'${name}'`) && !output.includes(`"${name}"`), `template must not hold ${name} as a value`);
+  }
+  for (const name of names.filter((n) => n.endsWith('-dev'))) {
+    assert.ok(!output.includes(name), `template must not mention ${name}`);
+  }
+});
+
+test('implement and fix run as the agent of the task, and both reviews as the reviewer', async () => {
+  const { launched } = await runWithAgents({ agents: TEAM, reply: failFirstReview() });
+  assert.deepEqual(launched('implement-1').map(({ opts }) => opts.agentType), ['some-dev']);
+  assert.deepEqual(launched('fix-1').map(({ opts }) => opts.agentType), ['some-dev']);
+  assert.deepEqual(launched('review-1').map(({ opts }) => opts.agentType), ['some-reviewer', 'some-reviewer']);
+  for (const label of ['merge-1', 'final-review', 'handoff', 'ledger', 'state']) {
+    assert.ok(launched(label).length > 0, `${label} must run`);
+    assert.ok(launched(label).every(({ opts }) => !('agentType' in opts)), `${label} stays generic`);
+  }
+});
+
+test('without agents, or with null entries, no launch carries agentType', async () => {
+  for (const agents of [undefined, { byTask: { 1: null }, reviewer: null }, { byTask: {} }]) {
+    const { launched } = await runWithAgents({ agents, reply: failFirstReview() });
+    for (const label of ['implement-1', 'review-1', 'fix-1']) {
+      assert.ok(launched(label).length > 0, `${label} must run`);
+      assert.ok(launched(label).every(({ opts }) => !('agentType' in opts)), `${label} with ${JSON.stringify(agents)}`);
+    }
+  }
+});
+
+test('the translation preamble goes only with an agent; the brief body is the same with or without one', async () => {
+  const withAgent = (await runWithAgents({ agents: TEAM })).launched('implement-1')[0].prompt;
+  const generic = (await runWithAgents({})).launched('implement-1')[0].prompt;
+  assert.ok(generic.startsWith('You are implementing Task 1'));
+  assert.ok(withAgent.endsWith(generic), 'the body must not change');
+  const preamble = withAgent.slice(0, -generic.length);
+  assert.match(preamble, /your issue is this brief/i);
+  assert.match(preamble, /architect's contract is the spec[\s\S]{0,80}Interfaces/i);
+  assert.match(preamble, /tech-lead's task is this brief/i);
+  assert.match(preamble, /Global Constraints win/);
+  assert.match(preamble, /do not push or open a pull request/i);
+});
+
+test('the reviewer is pointed at the project review skill only when a reviewer agent is set', async () => {
+  const withReviewer = (await runWithAgents({ agents: TEAM })).launched('review-1')[0].prompt;
+  const generic = (await runWithAgents({})).launched('review-1')[0].prompt;
+  assert.ok(withReviewer.endsWith(generic), 'review package, tests log and verdicts must not change');
+  assert.match(withReviewer.slice(0, -generic.length), /pr-review/);
+  assert.ok(!generic.includes('pr-review'));
+});
+
+for (const [how, fail] of [
+  ['returns null', () => null],
+  ['throws', () => { throw new Error('unknown agent type'); }],
+]) {
+  test(`an agent that ${how} is retried once as generic, logged, and not used again for the fix`, async () => {
+    const failReview = failFirstReview();
+    const { results, launched } = await runWithAgents({
+      agents: TEAM,
+      reply: (opts) => (opts.agentType === 'some-dev' ? fail() : failReview(opts)),
+    });
+    assert.equal(results[1].status, 'done');
+    const [first, retry, ...rest] = launched('implement-1');
+    assert.equal(first.opts.agentType, 'some-dev');
+    assert.ok(!('agentType' in retry.opts));
+    assert.ok(retry.prompt.startsWith('You are implementing Task 1'), 'the generic retry gets no team preamble');
+    assert.equal(rest.length, 0);
+    assert.ok(!('agentType' in launched('fix-1')[0].opts), 'the fix goes to whoever implemented');
+    assert.ok(launched('ledger').some(({ prompt }) => prompt.includes('<line>Task 1: agent some-dev unavailable, ran generic</line>')));
+  });
+}
+
+test('a generic implementer that fails is not retried, whether it returns null or throws', async () => {
+  const failures = [() => null, () => { throw new Error('API error'); }];
+  for (const fail of failures) {
+    for (const [agents, launches] of [[undefined, 1], [TEAM, 2]]) {
+      const { results, launched } = await runWithAgents({
+        agents,
+        reply: ({ label }) => (label === 'implement-1' ? fail() : undefined),
+      });
+      assert.equal(results[1].status, 'failed');
+      assert.equal(launched('implement-1').length, launches);
+    }
+  }
+});
+
+test('state.json carries agents, null when there are none', async () => {
+  const stateOf = ({ launched }) => JSON.parse(launched('state')[0].prompt.match(/\n<content>([\s\S]*)<\/content>$/)[1]);
+  assert.deepEqual(stateOf(await runWithAgents({ agents: TEAM })).agents, TEAM);
+  assert.equal(stateOf(await runWithAgents({})).agents, null);
+});
+
+test('the Run started line reports how many tasks have an agent and who reviews', async () => {
+  const startLine = ({ launched }) => launched('ledger').map(({ prompt }) => prompt).find((p) => p.includes('Run started:'));
+  const partial = await runWithAgents({ taskIds: [1, 2, 3], agents: { byTask: { 1: 'some-dev', 2: null }, reviewer: 'some-reviewer' } });
+  assert.match(startLine(partial), /\(parallel width 3, agents: 1 of 3 tasks, reviewer some-reviewer\)/);
+  assert.match(startLine(await runWithAgents({})), /agents: 0 of 1 tasks, reviewer generic\)/);
+});
+
+test('the handoff lists git-flow, docs-sync and retro as next steps to invoke, never to run', async () => {
+  const { prompt } = (await runWithAgents({})).launched('handoff')[0];
+  const nextSteps = prompt.slice(prompt.indexOf('## Next steps'), prompt.indexOf('4. Do NOT push'));
+  assert.ok(prompt.includes('## Next steps'));
+  for (const skill of ['git-flow', 'docs-sync', 'retro']) {
+    assert.match(nextSteps, new RegExp(`${skill}[^;.]*if installed`), `${skill} is conditional`);
+  }
+  assert.match(nextSteps, /These are suggestions for the user: do not run them\./);
 });
