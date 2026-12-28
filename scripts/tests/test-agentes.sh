@@ -6,12 +6,14 @@
 #  (d) las frases comunes de «Arranque» están literales;
 #  (e) las reglas de seguridad de cada rol están literales y completas dentro de «Límites»;
 #  (f) los roles que abren PR tienen «## Pull requests» con el aviso común;
-#  (g) los desarrolladores tienen en «## Pull requests» la regla común del changelog.
+#  (g) los desarrolladores tienen en «## Pull requests» la regla común del changelog;
+#  (h) cada agente tiene entrada en plugins/cys/agents.json con un role permitido, y viceversa.
 # Los comentarios HTML (<!-- … -->) se quitan antes de (d), (e) y (f): una regla
 # comentada no cuenta. README.md no es un agente y se ignora.
 # Uso: scripts/tests/test-agentes.sh [carpeta]
 set -u
-dir="${1:-$(cd "$(dirname "$0")/../.." && pwd)/agents}"
+raiz="$(cd "$(dirname "$0")/../.." && pwd)"
+dir="${1:-$raiz/agents}"
 fallos=0
 falla() { echo "FALLA: $*"; fallos=$((fallos + 1)); }
 
@@ -138,6 +140,31 @@ for f in "$dir"/*.md; do
         || falla "$base: la regla del changelog en «Pull requests» difiere de la común" ;;
   esac
 done
+
+# (h) cada agente tiene su entrada en plugins/cys/agents.json y viceversa, con un role permitido
+registro="$raiz/plugins/cys/agents.json"
+if entradas="$(node -e '
+  const registro = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+  for (const nombre of Object.keys(registro)) console.log(`${nombre}\t${registro[nombre].role}`);
+' "$registro")"; then
+  nombres="$(printf '%s\n' "$entradas" | cut -f 1)"
+  for f in "$dir"/*.md; do
+    [ -e "$f" ] || continue
+    base="$(basename "$f" .md)"
+    [ "$base" = "README" ] && continue
+    printf '%s\n' "$nombres" | grep -qxF -- "$base" || falla "agents.json: falta la entrada de $base"
+  done
+  while IFS=$'\t' read -r nombre role; do
+    [ -n "$nombre" ] || continue
+    [ -e "$dir/$nombre.md" ] || falla "agents.json: $nombre no tiene agents/$nombre.md"
+    case "$role" in
+      developer|devops|reviewer|architect|po|tech-lead) ;;
+      *) falla "agents.json: role inválido '$role' en $nombre" ;;
+    esac
+  done <<< "$entradas"
+else
+  falla "agents.json: no se pudo leer $registro con node"
+fi
 
 [ "$n" -gt 0 ] || falla "no hay agentes en $dir"
 if [ "$fallos" -gt 0 ]; then echo "$fallos fallo(s) en $n agentes"; exit 1; fi
