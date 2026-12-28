@@ -83,7 +83,14 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    refs/heads/<integration-branch>`. If it exits non-zero, create it from `<base-branch>`:
    `git -C <repo-path> branch --no-track <integration-branch> <base-branch>`. If
    it exits 0, the branch already exists — step 3's sanity check already
-   covers its naming. Either way, then `git -C <repo-path> switch <integration-branch>`:
+   covers its naming. Either way, before switching, check that the plan is on
+   that branch, because every agent reads it from the checkout:
+   `git -C <repo-path> cat-file -e "<integration-branch>:<plan path relative to the repo>"`
+   (skip this if the plan is outside the repo). If it is missing, don't switch: say
+   which branch has the plan and ask whether to use that branch as
+   `<integration-branch>`, to start a new one from it, or to stop. If you had just
+   created the branch, delete it with `git -C <repo-path> branch -d` first. Then
+   `git -C <repo-path> switch <integration-branch>`:
    the `.gitignore` commit of step 9 must land on the integration branch, never on
    `<base-branch>`, the agent assigner of step 6 reads the context file and the files of the
    checked-out branch, and the run assumes the repo is on it. Before launching (step 10),

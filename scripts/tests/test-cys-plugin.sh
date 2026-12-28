@@ -49,6 +49,9 @@ done
 reanudar="$(paso plugins/cys/commands/run-plan.md "Assign the team agents")"
 grep -q 'agents.*state\.json\|state\.json.*agents' <<<"$reanudar" \
   || fallo "run-plan.md no reutiliza los agents de state.json al reanudar"
+# Cambiar de rama puede hacer desaparecer el plan: se comprueba antes, no cuando los agentes ya corren.
+rama_paso="$(paso plugins/cys/commands/run-plan.md "Create the integration branch")"
+grep -qF 'cat-file -e' <<<"$rama_paso" || fallo "run-plan.md no comprueba que el plan exista en la rama de integración antes de cambiar"
 grep -q 'remaining' <<<"$reanudar" || fallo "run-plan.md no filtra byTask a las tareas que quedan al reanudar"
 
 for s in design plan check guide; do
