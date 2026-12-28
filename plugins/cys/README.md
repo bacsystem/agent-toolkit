@@ -18,6 +18,7 @@ Java/Spring Boot projects, nothing in the design is tied to a specific language.
 - [Installing the cys plugin](#installing-the-cys-plugin)
 - [One-time permissions setup (merges)](#one-time-permissions-setup-merges)
 - [Using cys](#using-cys)
+- [Team agents](#team-agents)
 - [Building from source](#building-from-source)
 - [How it works](#how-it-works)
 - [Safety checks & known limitations](#safety-checks--known-limitations)
@@ -461,6 +462,66 @@ above: an `ask` (or `allow`) rule for `git merge` in the target project's
 `.claude/settings.json`, added by you. Rules take precedence over the mode — with the
 rule in place you get a plain yes/no dialog (or silent allow) instead of a classifier
 judgment call.
+
+## Team agents
+
+cys runs each task with a specialist from agent-toolkit's
+[agent team](../../agents/README.md) when one fits and is installed, and with its
+generic implementer otherwise. Each team agent runs with the `model` of its own
+file; the final review and the merges keep the session's model.
+
+| Stage | Agent | What it does there |
+|---|---|---|
+| `cys:design` | `po`, `architect` | acceptance criteria (always); architecture notes, when the idea touches data model, API contract or concurrency |
+| `cys:plan` | `tech-lead` | checks the task split: overlapping files, missing dependencies, oversized tasks |
+| `cys:run`, implement and fix | `java-dev`, `go-dev`, `nextjs-dev`, `devops` | one task each, in its own worktree; whoever implemented a task also fixes it |
+| `cys:run`, review | `qa` | reviews every task |
+
+What an agent writes is data for the spec, the plan or the brief: it never widens
+the scope or overrides a decision of yours. If an agent is missing, its stage runs
+without it.
+
+### How a task gets its agent
+
+The commands run `bin/assign-agents.js` after parsing the plan. For each task, the
+first rule that matches wins:
+
+1. **Context file.** The "file ownership by role" section of the project's context
+   file: the task goes to the role that owns most of its `Files`. The registry's
+   aliases translate role names (`backend-dev-2` → `java-dev`); an installed agent
+   that is not in the registry can be named directly.
+2. **Stack.** The registry's `signals`, matched against the task's `Files` and the
+   repo tree. The tree alone never sends a docs-only task to a developer.
+3. **Generic.** Nothing matched, or the chosen agent is not installed.
+
+On a tie, a developer wins over `devops`, then alphabetical order decides.
+
+The command prints a task → agent table with the reason for each row and waits: confirm
+it, or change rows in plain language ("task 5 → devops"). Nothing launches before
+that. If the harness cannot open an agent during the run, the task is retried once
+with the generic implementer and `.cys/progress.md` records it.
+
+The confirmed assignment is stored as `agents` in `.cys/state.json`. Resuming a run
+reuses it for the remaining tasks and recomputes only the rows whose agent is no
+longer installed.
+
+Claude Code loads agents when a session starts: after installing or editing one, open
+a new session before launching a run.
+
+### Adding an agent
+
+The registry is [`agents.json`](agents.json), one entry per file in `agents/`:
+
+```json
+"go-dev": { "role": "developer", "signals": ["go.mod"], "aliases": ["go-dev*"] }
+```
+
+- `role`: `developer`, `devops`, `reviewer`, `architect`, `po` or `tech-lead`.
+- `signals`: globs that identify its stack.
+- `aliases`: role names a context file may use for it.
+
+Add the agent's file to `agents/` and its entry here; the engine does not change.
+`scripts/tests/test-agentes.sh` fails if the two do not match.
 
 ## Building from source
 
