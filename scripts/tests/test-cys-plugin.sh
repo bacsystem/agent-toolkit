@@ -60,7 +60,7 @@ grep -q '^```mermaid' README.md || fallo "README.md no trae el diagrama de cys i
 [ -f plugins/cys/hooks/hooks.json ] || fallo "falta plugins/cys/hooks/hooks.json"
 [ -f plugins/cys/hooks/session-start.js ] || fallo "falta plugins/cys/hooks/session-start.js"
 tmp_hook="$(mktemp -d "${TMPDIR:-/tmp}/cys-hook.XXXXXX")"
-salida="$(cd "$tmp_hook" && node "$OLDPWD/plugins/cys/hooks/session-start.js")"
+salida="$(cd "$tmp_hook" && HOME="$tmp_hook" node "$OLDPWD/plugins/cys/hooks/session-start.js")"
 rm -rf "$tmp_hook"
 printf '%s' "$salida" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["hookSpecificOutput"]["hookEventName"]=="SessionStart"; assert "cys:guide" in d["hookSpecificOutput"]["additionalContext"]' \
   || fallo "el hook de arranque no imprime el JSON de SessionStart esperado"
