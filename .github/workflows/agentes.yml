@@ -7,12 +7,14 @@ on:
   pull_request:
     paths:
       - agents/**
+      - plugins/cys/agents.json
       - scripts/tests/test-agentes.sh
       - .github/workflows/agentes.yml
   push:
     branches: [main]
     paths:
       - agents/**
+      - plugins/cys/agents.json
       - scripts/tests/test-agentes.sh
       - .github/workflows/agentes.yml
 
