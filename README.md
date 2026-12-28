@@ -96,6 +96,54 @@ y merge en orden. Se usa desde Claude Code con `/cys:flow <ruta-del-repo> "<idea
 
 `cys:guide` es el índice: dice qué skill toca según lo que ya exista.
 
+```mermaid
+flowchart LR
+    IDEA(["Idea"])
+
+    subgraph S1["1 · cys:design"]
+        direction TB
+        D1["Diálogo, una pregunta a la vez"] --> D2[/"Especificación<br/>docs/cys/specs/"/]
+    end
+
+    G1{{"Puerta humana<br/>¿apruebas la especificación?"}}
+
+    subgraph S2["2 · cys:plan"]
+        direction TB
+        P1["Tareas numeradas<br/>Archivos · Consume · Produce"] --> P2[/"Plan<br/>docs/cys/plans/"/]
+    end
+
+    subgraph S3["3 · cys:run  (/cys:run-plan)"]
+        direction TB
+        R1["Grafo de dependencias<br/>a partir del plan"] --> R2["Las tareas independientes<br/>corren en paralelo"] --> R3[/"Rama de integración<br/>+ reportes en .cys/"/]
+    end
+
+    subgraph S4["4 · cys:check"]
+        direction TB
+        C1["Revisión adversarial<br/>PASS/FAIL · APPROVED/NEEDS_FIXES"]
+    end
+
+    subgraph S5["5 · git-flow  (agent-toolkit)"]
+        direction TB
+        F1["CHANGELOG · versión<br/>commit · PR"]
+    end
+
+    G2{{"Puerta humana<br/>¿mergeas el PR?"}}
+    DONE(["Cambio integrado"])
+
+    IDEA --> S1 --> G1
+    G1 -- "no: se revisa" --> S1
+    G1 -- "sí" --> S2 --> S3 --> S4 --> S5 --> G2 --> DONE
+
+    classDef gate fill:#8a6d1a,color:#fff,stroke:#8a6d1a
+    classDef done fill:#1a6b2a,color:#fff,stroke:#1a6b2a
+    classDef art fill:#eef3fb,stroke:#5b7bb4,color:#1b2a44
+    class G1,G2 gate
+    class DONE done
+    class D2,P2,R3 art
+```
+
+Fuente: [`plugins/cys/diagrams/flujo.mmd`](./plugins/cys/diagrams/flujo.mmd); en SVG, [`flujo.svg`](./plugins/cys/diagrams/flujo.svg). Lo que pasa dentro de la ejecución, tarea por tarea: [`motor.svg`](./plugins/cys/diagrams/motor.svg).
+
 ## Estructura
 
 ```

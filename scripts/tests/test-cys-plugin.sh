@@ -44,4 +44,16 @@ grep -qE '^plugins/cys/workflows/\*\.js[[:space:]]+text[[:space:]]+eol=lf' .gita
   || fallo "git no aplica eol=lf a plugins/cys/workflows/parallel-plan-executor.js"
 ! grep -q $'\r' plugins/cys/workflows/parallel-plan-executor.js || fallo "el Workflow generado tiene CRLF"
 
+# Diagramas: cada fuente Mermaid tiene su SVG generado (mmdc) y los README los enlazan.
+for d in flow flujo engine motor; do
+  [ -f "plugins/cys/diagrams/$d.mmd" ] || fallo "falta plugins/cys/diagrams/$d.mmd"
+  [ -s "plugins/cys/diagrams/$d.svg" ] || fallo "falta plugins/cys/diagrams/$d.svg (genera con: mmdc -i $d.mmd -o $d.svg -b white)"
+  grep -q '<svg' "plugins/cys/diagrams/$d.svg" || fallo "plugins/cys/diagrams/$d.svg no es un SVG"
+done
+grep -q 'diagrams/flow.svg' plugins/cys/README.md || fallo "plugins/cys/README.md no enlaza diagrams/flow.svg"
+grep -q 'diagrams/engine.svg' plugins/cys/README.md || fallo "plugins/cys/README.md no enlaza diagrams/engine.svg"
+grep -q 'plugins/cys/diagrams/flujo.svg' README.md || fallo "README.md no enlaza plugins/cys/diagrams/flujo.svg"
+grep -q 'plugins/cys/diagrams/motor.svg' README.md || fallo "README.md no enlaza plugins/cys/diagrams/motor.svg"
+grep -q '^```mermaid' README.md || fallo "README.md no trae el diagrama de cys inline"
+
 echo "OK: plugin cys"

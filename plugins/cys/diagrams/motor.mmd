@@ -1,0 +1,41 @@
+%% cys:run, el Workflow parallel-plan-executor: qué pasa con cada tarea. Fuente de plugins/cys/diagrams/motor.svg
+flowchart TD
+    PLAN[/"Plan aprobado"/] --> PARSE["bin/parse-plan.js<br/>tareas + grafo de dependencias<br/>(Produce → Consume, archivos en común)"]
+    PARSE --> WF["Arranca el Workflow<br/>una cadena por tarea"]
+
+    subgraph TASK["Por tarea — empieza en cuanto SUS dependencias terminan"]
+        direction TB
+        WAIT{"¿Dependencias<br/>terminadas?"}
+        WAIT -- "alguna falló" --> SKIP["SKIP<br/>(en cascada a todo<br/>lo que dependa de ella)"]
+        WAIT -- "sí" --> IMPL["IMPLEMENTAR<br/>worktree propio, rama task-N<br/>lee solo su brief, TDD"]
+        IMPL --> REV["REVISAR<br/>spec PASS/FAIL<br/>calidad APPROVED/NEEDS_FIXES"]
+        REV -- "bien" --> MERGE
+        REV -- "mal" --> FIX["CORREGIR<br/>una sola ronda, misma rama"] --> REV2["RE-REVISAR"]
+        REV2 -- "bien" --> MERGE
+        REV2 -- "mal" --> FAIL["FALLÓ"]
+        IMPL -- "BLOCKED /<br/>NEEDS_CONTEXT" --> FAIL
+        MERGE["MERGE a la rama de integración<br/>de a uno, en orden del grafo"]
+        MERGE -- "conflicto" --> FAIL
+        MERGE -- "mergeada" --> DONE["HECHA"]
+        FAIL --> SKIP
+    end
+
+    WF --> TASK
+    DONE --> ALL
+    SKIP --> ALL
+
+    ALL{"¿Todas las tareas<br/>terminaron?"}
+    ALL -- "≥ 1 mergeada" --> FINAL["REVISIÓN FINAL<br/>rama completa contra plan completo"]
+    ALL -- "ninguna mergeada" --> SUMMARY["Solo resumen<br/>falló / saltada, por tarea"]
+    FINAL --> REPORT["Reporte + .cys/handoff.md<br/>hecha / falló / saltada, por tarea"]
+    REPORT -- "openPr: true" --> PR["Push + PR<br/>(nunca lo mergea)"]
+    REPORT -- "si no" --> HAND["Pasa a git-flow"]
+
+    classDef bad fill:#8b1a1a,color:#fff,stroke:#8b1a1a
+    classDef warn fill:#8a6d1a,color:#fff,stroke:#8a6d1a
+    classDef good fill:#1a6b2a,color:#fff,stroke:#1a6b2a
+    classDef info fill:#1a4a8b,color:#fff,stroke:#1a4a8b
+    class FAIL bad
+    class SKIP warn
+    class DONE good
+    class FINAL info

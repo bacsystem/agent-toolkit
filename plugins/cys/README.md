@@ -57,62 +57,52 @@ plan already exists.
 Design spec: `../../docs/cys/specs/2026-07-04-parallel-plan-executor-design.md`.
 
 ```mermaid
-flowchart TD
-    subgraph DESIGN["1 · cys:design"]
-        D1["User's idea"]
-        D2["Dialogue: context,\none question at a time,\n2-3 approaches"]
-        D3["docs/cys/specs/*.md"]
-        D1 --> D2 --> D3
+flowchart LR
+    IDEA(["Idea"])
+
+    subgraph S1["1 · cys:design"]
+        direction TB
+        D1["Dialogue, one question at a time"] --> D2[/"Spec<br/>docs/cys/specs/"/]
     end
 
-    GATE1{"Human gate:\ndoes the user\napprove the spec?"}
-    D3 --> GATE1
-    GATE1 -- "no, revise" --> D2
-    GATE1 -- "yes" --> PLAN
+    G1{{"Human gate<br/>spec approved?"}}
 
-    subgraph PLAN["2 · cys:plan"]
-        P1["Numbered tasks\nFiles + Consumes/Produces"]
-        P2["docs/cys/plans/*.md"]
-        P3["bin/parse-plan.js\ngraph dry-run"]
-        P1 --> P2 --> P3
+    subgraph S2["2 · cys:plan"]
+        direction TB
+        P1["Numbered tasks<br/>Files · Consumes · Produces"] --> P2[/"Plan<br/>docs/cys/plans/"/]
     end
 
-    PLAN --> RUN
-
-    subgraph RUN["3 · cys:run (Claude Code only)"]
-        R1["DAG inferred from the plan"]
-        R2["worktree + implement + adversarial\nreview + serialized merge,\nper task, in parallel where\nthe DAG allows it"]
-        R3["merged task-&lt;id&gt; branches\n+ .cys/ (briefs, reports, diffs)"]
-        R1 --> R2 --> R3
+    subgraph S3["3 · cys:run  (/cys:run-plan)"]
+        direction TB
+        R1["Dependency graph<br/>from the plan"] --> R2["Independent tasks<br/>run in parallel"] --> R3[/"Integration branch<br/>+ .cys/ reports"/]
     end
 
-    RUN --> CHECK
-
-    subgraph CHECK["4 · cys:check (optional)"]
-        C1["Extra review on a\nbranch that's ready"]
-        C2["Verdicts + findings\nto .cys/pending.md"]
-        C1 --> C2
+    subgraph S4["4 · cys:check"]
+        direction TB
+        C1["Adversarial review<br/>PASS/FAIL · APPROVED/NEEDS_FIXES"]
     end
 
-    CHECK --> SHIP
-    RUN -.-> SHIP
-
-    subgraph SHIP["5 · git-flow (agent-toolkit)"]
-        S1["Classifies the change,\ncomputes SemVer"]
-        S2["CHANGELOG + branch +\ncommit + PR"]
-        S1 --> S2
+    subgraph S5["5 · git-flow  (agent-toolkit)"]
+        direction TB
+        F1["CHANGELOG · version<br/>commit · PR"]
     end
 
-    GATE2{"Human gate:\ndoes the user\nmerge the PR?"}
-    S2 --> GATE2
-    GATE2 -- "yes" --> DONE["Change integrated"]
+    G2{{"Human gate<br/>PR merged?"}}
+    DONE(["Change integrated"])
 
-    style GATE1 fill:#8a6d1a,color:#fff
-    style GATE2 fill:#8a6d1a,color:#fff
-    style DONE fill:#1a6b2a,color:#fff
+    IDEA --> S1 --> G1
+    G1 -- "no: revise" --> S1
+    G1 -- "yes" --> S2 --> S3 --> S4 --> S5 --> G2 --> DONE
+
+    classDef gate fill:#8a6d1a,color:#fff,stroke:#8a6d1a
+    classDef done fill:#1a6b2a,color:#fff,stroke:#1a6b2a
+    classDef art fill:#eef3fb,stroke:#5b7bb4,color:#1b2a44
+    class G1,G2 gate
+    class DONE done
+    class D2,P2,R3 art
 ```
 
-Source: `../../docs/cys/diagram/flujo-cys-ecosystem.mmd` (historical: its stage 5 still names the old shipping skill, now `git-flow`).
+Source: [`diagrams/flow.mmd`](diagrams/flow.mmd) · rendered: [`diagrams/flow.svg`](diagrams/flow.svg) (for viewers that do not draw Mermaid).
 
 ## See it in action (60 seconds)
 
@@ -542,6 +532,53 @@ real run, also do the [one-time permissions setup](#one-time-permissions-setup-m
 so task merges don't get blocked mid-run.
 
 ## How it works
+
+What `cys:run` does with each task of the plan:
+
+```mermaid
+flowchart TD
+    PLAN[/"Approved plan"/] --> PARSE["bin/parse-plan.js<br/>tasks + dependency graph<br/>(Produces → Consumes, shared files)"]
+    PARSE --> WF["Workflow starts<br/>one pipeline per task"]
+
+    subgraph TASK["Per task — starts as soon as ITS dependencies are done"]
+        direction TB
+        WAIT{"Dependencies<br/>done?"}
+        WAIT -- "one failed" --> SKIP["SKIP<br/>(cascades to everything<br/>that depends on it)"]
+        WAIT -- "yes" --> IMPL["IMPLEMENT<br/>own git worktree, branch task-N<br/>reads only its brief, TDD"]
+        IMPL --> REV["REVIEW<br/>spec PASS/FAIL<br/>quality APPROVED/NEEDS_FIXES"]
+        REV -- "ok" --> MERGE
+        REV -- "not ok" --> FIX["FIX<br/>one round, same branch"] --> REV2["RE-REVIEW"]
+        REV2 -- "ok" --> MERGE
+        REV2 -- "not ok" --> FAIL["FAILED"]
+        IMPL -- "BLOCKED /<br/>NEEDS_CONTEXT" --> FAIL
+        MERGE["MERGE into the integration branch<br/>one at a time, graph order"]
+        MERGE -- "conflict" --> FAIL
+        MERGE -- "merged" --> DONE["DONE"]
+        FAIL --> SKIP
+    end
+
+    WF --> TASK
+    DONE --> ALL
+    SKIP --> ALL
+
+    ALL{"All tasks settled?"}
+    ALL -- "≥ 1 merged" --> FINAL["FINAL REVIEW<br/>whole branch vs whole plan"]
+    ALL -- "none merged" --> SUMMARY["Summary only<br/>failed / skipped per task"]
+    FINAL --> REPORT["Report + .cys/handoff.md<br/>done / failed / skipped per task"]
+    REPORT -- "openPr: true" --> PR["Push + PR<br/>(never merges it)"]
+    REPORT -- "otherwise" --> HAND["Hand-off to git-flow"]
+
+    classDef bad fill:#8b1a1a,color:#fff,stroke:#8b1a1a
+    classDef warn fill:#8a6d1a,color:#fff,stroke:#8a6d1a
+    classDef good fill:#1a6b2a,color:#fff,stroke:#1a6b2a
+    classDef info fill:#1a4a8b,color:#fff,stroke:#1a4a8b
+    class FAIL bad
+    class SKIP warn
+    class DONE good
+    class FINAL info
+```
+
+Source: [`diagrams/engine.mmd`](diagrams/engine.mmd) · rendered: [`diagrams/engine.svg`](diagrams/engine.svg). Spanish versions: `diagrams/flujo.*` and `diagrams/motor.*`.
 
 1. `bin/parse-plan.js` reads a plan file and computes its task list + dependency graph
    (pure Node, fully unit tested — see `tests/`).
