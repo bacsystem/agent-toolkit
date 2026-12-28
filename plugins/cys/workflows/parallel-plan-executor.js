@@ -220,7 +220,7 @@ function computeParallelWidth(graph) {
 // un ciclo en ese grafo deja a runDag esperando su propia promesa memoizada para
 // siempre — deadlock sin error ni log. Esta validación corre antes de lanzar cualquier
 // agente para que el fallo sea inmediato y explicable.
-function validateWorkflowArgs({ tasks, graph, integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency }) {
+function validateWorkflowArgs({ tasks, graph, integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency, agents }) {
   if (finishOnly !== undefined && typeof finishOnly !== 'boolean') {
     throw new Error('args.finishOnly must be a boolean when present');
   }
@@ -270,9 +270,11 @@ function validateWorkflowArgs({ tasks, graph, integrationBranch, executorPath, o
     // rápido acá que deadlockear después de haber lanzado agentes.
     throw new Error('args.maxConcurrency must be Infinity or a positive integer when present');
   }
+  if (agents !== undefined) assertAgentsShape(agents);
 
   assertUniqueTaskIds(tasks);
   const taskIds = new Set(tasks.map((t) => t.id));
+  if (agents !== undefined) assertAgentsReferenceTasks(agents, taskIds);
 
   for (const key of Object.keys(graph)) {
     const id = Number(key);
@@ -293,6 +295,44 @@ function validateWorkflowArgs({ tasks, graph, integrationBranch, executorPath, o
   }
 
   assertAcyclic(graph); // falla ruidosamente antes de que runDag pueda deadlockear
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isStringOrNull(value) {
+  return value === null || typeof value === 'string';
+}
+
+function assertAgentsShape(agents) {
+  if (!isPlainObject(agents)) {
+    throw new Error('args.agents must be an object ({ byTask, reviewer }) when present');
+  }
+  const { byTask, reviewer } = agents;
+  if (!isPlainObject(byTask)) {
+    throw new Error('args.agents.byTask must be an object ({ [task id]: agent name or null })');
+  }
+  for (const [id, agentName] of Object.entries(byTask)) {
+    if (!isStringOrNull(agentName)) {
+      throw new Error(`args.agents.byTask[${id}] must be a string or null`);
+    }
+  }
+  if (reviewer !== undefined && !isStringOrNull(reviewer)) {
+    throw new Error('args.agents.reviewer must be a string or null');
+  }
+}
+
+// El template no comprueba los nombres ni los ids: con un id equivocado, la tarea que
+// debía llevar ese agente correría con el genérico sin avisar. Se compara la clave
+// textual porque así se busca después: '01' no encuentra la tarea 1.
+function assertAgentsReferenceTasks({ byTask }, taskIds) {
+  const validKeys = new Set([...taskIds].map(String));
+  for (const id of Object.keys(byTask)) {
+    if (!validKeys.has(id)) {
+      throw new Error(`args.agents.byTask references task ${id}, which is not present in tasks`);
+    }
+  }
 }
 
 

@@ -4,6 +4,7 @@ import { validateWorkflowArgs } from '../src/validate-args.js';
 
 // Args mínimos válidos; cada test sobreescribe lo que quiere romper.
 const BRANCH = { integrationBranch: 'develop', executorPath: 'D:/tools/parallel-plan-executor' };
+const validArgs = () => ({ tasks: [{ id: 1 }, { id: 2 }], graph: { 1: [], 2: [1] }, ...BRANCH });
 
 test('acepta args válidos con un DAG consistente', () => {
   const tasks = [{ id: 1, title: 'A' }, { id: 2, title: 'B' }];
@@ -117,4 +118,32 @@ test('rechaza un grafo cíclico', () => {
   const tasks = [{ id: 1, title: 'A' }, { id: 2, title: 'B' }];
   assert.throws(() => validateWorkflowArgs({ tasks, graph: { 1: [2], 2: [1] }, ...BRANCH }),
     /Cycle detected/);
+});
+
+test('acepta agents ausente, y agents con byTask string-o-null por id del plan y reviewer string-o-null', () => {
+  assert.doesNotThrow(() => validateWorkflowArgs(validArgs()));
+  assert.doesNotThrow(() => validateWorkflowArgs({ ...validArgs(), agents: { byTask: { 1: 'java-dev', 2: null }, reviewer: 'qa' } }));
+  assert.doesNotThrow(() => validateWorkflowArgs({ ...validArgs(), agents: { byTask: {}, reviewer: null } }));
+  assert.doesNotThrow(() => validateWorkflowArgs({ ...validArgs(), agents: { byTask: {} } }));
+});
+
+test('rechaza agents.byTask con un id que no está en el plan, nombrándolo', () => {
+  const withByTask = (byTask) => ({ ...validArgs(), agents: { byTask, reviewer: null } });
+  assert.throws(() => validateWorkflowArgs(withByTask({ 9: 'java-dev' })), /agents\.byTask references task 9, which is not present in tasks/);
+  // '01' no es la clave con la que se busca la tarea 1: aceptarla la correría genérica.
+  assert.throws(() => validateWorkflowArgs(withByTask({ '01': 'java-dev' })), /agents\.byTask references task 01, which is not present in tasks/);
+});
+
+test('rechaza agents o agents.byTask que no sean objetos', () => {
+  for (const agents of ['qa', null, ['qa']]) {
+    assert.throws(() => validateWorkflowArgs({ ...validArgs(), agents }), /args\.agents must be an object/);
+  }
+  for (const byTask of [undefined, null, 'java-dev', []]) {
+    assert.throws(() => validateWorkflowArgs({ ...validArgs(), agents: { byTask, reviewer: null } }), /args\.agents\.byTask must be an object/);
+  }
+});
+
+test('rechaza valores de agents.byTask y agents.reviewer que no sean string ni null', () => {
+  assert.throws(() => validateWorkflowArgs({ ...validArgs(), agents: { byTask: { 1: 7 }, reviewer: null } }), /agents\.byTask\[1\] must be a string or null/);
+  assert.throws(() => validateWorkflowArgs({ ...validArgs(), agents: { byTask: {}, reviewer: 3 } }), /agents\.reviewer must be a string or null/);
 });
