@@ -369,8 +369,8 @@ function formatDuration(startedAt, finishedAt) {
 // invocado la tool (comprobado en el piloto 2026-07-15): destructurar el string daba
 // tasks undefined y un error que culpaba al campo equivocado.
 const resolvedArgs = typeof args === 'string' ? JSON.parse(args) : args;
-const { graph, tasks, planPath, repoPath, integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency } = resolvedArgs;
-validateWorkflowArgs({ tasks, graph, integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency }); // falla rápido y claro, nunca deadlock
+const { graph, tasks, planPath, repoPath, integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency, agents } = resolvedArgs;
+validateWorkflowArgs({ tasks, graph, integrationBranch, executorPath, openPr, pr, mergeAuthorization, finishOnly, maxConcurrency, agents }); // falla rápido y claro, nunca deadlock
 const tasksById = new Map(tasks.map((t) => [t.id, t]));
 
 // Fase 4b: snapshot completo del estado de cada tarea, para que una sesión futura (no
@@ -381,10 +381,37 @@ const taskStates = new Map(tasks.map((t) => [t.id, { status: 'pending' }]));
 // Tareas que terminaron DONE_WITH_CONCERNS: el handoff las lleva a .cys/pending.md.
 const tasksWithConcerns = [];
 
+// Tareas cuyo agente no se pudo abrir: su ronda de fix también va al genérico, o volvería a
+// fallar con el mismo agente.
+const tasksRunGeneric = new Set();
+
+function agentTypeFor(taskId) {
+  if (tasksRunGeneric.has(taskId)) return null;
+  return agents?.byTask?.[String(taskId)] ?? null;
+}
+
+function agentOpts(type) {
+  return type ? { agentType: type } : {};
+}
+
+// Los agentes del equipo esperan un issue, un contrato del architect y una tarea del
+// tech-lead, y cierran con un PR; en esta corrida esas piezas tienen otro nombre o no existen.
+function teamPreamble(type) {
+  return `You run here as the team's ${type} agent, and your team contract maps to this run as ` +
+    `follows. Your issue is this brief. The architect's contract is the spec the plan ` +
+    `references plus this task's Interfaces block, which the brief file includes. The ` +
+    `tech-lead's task is this brief, with the integration branch and worktree given below. ` +
+    `Do not push or open a pull request: you deliver by reporting back. Your own startup ` +
+    `(context file, build and test commands, file ownership) still applies; where the brief ` +
+    `and the context file disagree, the plan's Global Constraints win for this run.\n\n`;
+}
+
+const assignedCount = tasks.filter((t) => agentTypeFor(t.id)).length;
+
 function stateJson() {
   const tasksObj = {};
   for (const [id, entry] of taskStates) tasksObj[id] = entry;
-  return JSON.stringify({ planPath, repoPath, integrationBranch, tasks: tasksObj }, null, 2);
+  return JSON.stringify({ planPath, repoPath, integrationBranch, agents: agents ?? null, tasks: tasksObj }, null, 2);
 }
 
 function writeState() {
@@ -635,7 +662,8 @@ async function implement(task) {
   // REPO OBJETIVO, creado y liberado por el propio agente.
   const worktreeDir = `${repoPath}/.worktrees/task-${task.id}`;
   const depIds = graph[task.id] ?? [];
-  return agent(
+  const type = agentTypeFor(task.id);
+  const body =
     `You are implementing Task ${task.id}: "${task.title}", from the plan at ${planPath}, ` +
     `in repo ${repoPath}.\n\n` +
     `FAST-EXIT CHECK, before anything else: run \`git -C ${repoPath} show-ref --verify ` +
@@ -713,13 +741,35 @@ async function implement(task) {
     `commits remain, and this frees task-${task.id} for a potential fix round. Report back ` +
     `via the required fields. Use BLOCKED or NEEDS_CONTEXT if you cannot proceed — there ` +
     `is no one to ask mid-run, so describe exactly what's missing in "concerns"; it will ` +
-    `be resolved after this run, not now.`,
-    { label: `implement-${task.id}`, phase: 'Implement', schema: IMPLEMENTER_SCHEMA }
-  );
+    `be resolved after this run, not now.`;
+  const prompt = (type ? teamPreamble(type) : '') + body;
+
+  // El script no puede saber si el agente está instalado: agent() devuelve null o lanza. Un
+  // solo reintento, sin agente; si el genérico también falla, falla la tarea.
+  async function launchWithFallback(type, prompt, body, opts) {
+    try {
+      const result = await agent(prompt, { ...opts, ...agentOpts(type) });
+      if (!(result === null && type)) return result;
+    } catch (err) {
+      if (!type) throw err;
+      log(`Task ${task.id}: agent ${type} failed to launch: ${err?.message ?? err}`);
+    }
+    tasksRunGeneric.add(task.id);
+    await appendLedger(`Task ${task.id}: agent ${type} unavailable, ran generic`);
+    return agent(body, opts);
+  }
+
+  return launchWithFallback(type, prompt, body, {
+    label: `implement-${task.id}`, phase: 'Implement', schema: IMPLEMENTER_SCHEMA,
+  });
 }
 
 async function review(task, impl) {
   return agent(
+    (agents?.reviewer
+      ? `When the project's context file requires its review skill (\`pr-review\`), follow that ` +
+        `skill as the script for this review; everything below still applies as written.\n\n`
+      : '') +
     `You are reviewing Task ${task.id}: "${task.title}" from the plan at ${planPath}. This ` +
     `is a task-scoped gate (spec compliance + code quality), not a merge review.\n\n` +
     `Run: \`node ${executorPath}/bin/review-package.js ${repoPath} ${impl.baseSha} ${impl.headSha} ${repoPath}/.cys\` — ` +
@@ -750,7 +800,7 @@ async function review(task, impl) {
     `or FAIL. Part 2 code quality (Critical/Important/Minor findings, file:line) — verdict ` +
     `APPROVED or NEEDS_FIXES. Findings text goes in "findings"; both verdicts are required ` +
     `fields.`,
-    { label: `review-${task.id}`, phase: 'Review', schema: REVIEWER_SCHEMA }
+    { label: `review-${task.id}`, phase: 'Review', schema: REVIEWER_SCHEMA, ...agentOpts(agents?.reviewer ?? null) }
   );
 }
 
@@ -770,7 +820,7 @@ async function fix(task, impl, findings) {
     `${repoPath}/.cys/task-${task.id}-tests.log with its output and append a summary to ` +
     `${impl.reportFile}, keeping its sections ${REPORT_SECTIONS} up to date. Report back the new HEAD SHA as headSha; branch and ` +
     `baseSha (${impl.baseSha}) stay the same.`,
-    { label: `fix-${task.id}`, phase: 'Implement', schema: IMPLEMENTER_SCHEMA }
+    { label: `fix-${task.id}`, phase: 'Implement', schema: IMPLEMENTER_SCHEMA, ...agentOpts(agentTypeFor(task.id)) }
   );
 }
 
@@ -816,7 +866,10 @@ async function handoff(finalReview) {
     `verdict quoted below, a line stating the pendingLogged count from step 2 (how many ` +
     `findings were appended to .cys/pending.md, or that none were), and a post-run cleanup ` +
     `checklist (merged task-N branches to delete, what to do with ${integrationBranch} after ` +
-    `the PR merges). Report its path as handoffFile.\n\n` +
+    `the PR merges), and last a "## Next steps" section listing the skills the user can invoke ` +
+    `next: git-flow, if installed (commit, version, CHANGELOG, PR); docs-sync, if installed ` +
+    `(status docs); retro, if installed (measure the run). These are suggestions for the user: ` +
+    `do not run them. Report its path as handoffFile.\n\n` +
     (wantPr
       ? `4. Push ${integrationBranch} to the remote and create the pull request: ` +
         `\`gh pr create --base ${prArgs.base ?? 'develop'} --head ${integrationBranch}\` with the ` +
@@ -969,7 +1022,8 @@ if (!finishOnly) {
   // no existió hasta que la primera tarea cerró una fase, más de un minuto sin nada que mirar.
   appendLedger(
     `Run started: ${tasks.length} task(s) from ${planPath} into ${integrationBranch} ` +
-    `(parallel width ${computeParallelWidth(graph)}${maxConcurrency ? `, capped at ${maxConcurrency}` : ''})`
+    `(parallel width ${computeParallelWidth(graph)}${maxConcurrency ? `, capped at ${maxConcurrency}` : ''}` +
+    `, agents: ${assignedCount} of ${tasks.length} tasks, reviewer ${agents?.reviewer ?? 'generic'})`
   ).catch((error) => log(`[ledger] no se pudo escribir la línea de arranque: ${error?.message ?? error}`));
   results = await runDag(graph, runTask, { maxConcurrency });
   // Las tareas skipped nunca pasan por runTask; reconciliar para que la barra cierre en N/N.
