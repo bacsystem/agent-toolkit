@@ -95,7 +95,8 @@ test('spec con plan del mismo tema (aunque la fecha difiera): solo la línea del
     repo({
       'docs/cys/specs/2026-12-01-login-design.md': '# s',
       'docs/cys/plans/2026-12-02-login.md': '# p',
-    })
+    }),
+    { today: new Date('2026-12-10T00:00:00Z') }
   );
   assert.doesNotMatch(text, /Spec without plan/);
   assert.match(text, /Latest plan: `docs\/cys\/plans\/2026-12-02-login\.md` → \/cys:run-plan/);
@@ -169,5 +170,27 @@ test('pending.md como symlink o mayor de 64 KB no se lee', () => {
   assert.doesNotMatch(briefing(dir), /Open items/);
   const big = repo({ '.cys/pending.md': '# P\n\n## Bugs\n- [ ] a\n' + '#'.repeat(70 * 1024) });
   assert.doesNotMatch(briefing(big), /Open items/);
+});
+
+test('un plan de hace más de 30 días es histórico: no se ofrece ejecutarlo', () => {
+  const dir = repo({ 'docs/cys/plans/2026-07-19-run-summary.md': '# p', 'CLAUDE.md': '# x' });
+  assert.doesNotMatch(briefing(dir, { today: new Date('2026-12-27T00:00:00Z') }), /Latest plan/);
+  assert.match(briefing(dir, { today: new Date('2026-08-01T00:00:00Z') }), /Latest plan: `docs\/cys\/plans\/2026-07-19-run-summary\.md`/);
+});
+
+test('un README u otro archivo sin fecha en docs/cys/specs no cuenta como spec', () => {
+  const dir = repo({ 'docs/cys/specs/README.md': '# r', 'docs/cys/specs/2026-12-01-a-design.md': '# s' });
+  const text = briefing(dir);
+  assert.match(text, /Spec without plan: `docs\/cys\/specs\/2026-12-01-a-design\.md`/);
+  assert.doesNotMatch(text, /README\.md/);
+  assert.doesNotMatch(briefing(repo({ 'docs/cys/specs/README.md': '# r' })), /Spec without plan/);
+});
+
+test('invocado a través de una ruta con symlink también imprime el resumen', () => {
+  const dir = repo({ '.cys/pending.md': PENDING });
+  const linkDir = path.join(dir, 'hooks-link');
+  symlinkSync(path.dirname(script), linkDir);
+  const stdout = execFileSync(process.execPath, [path.join(linkDir, 'session-start.js')], { cwd: dir, encoding: 'utf8' });
+  assert.match(JSON.parse(stdout).hookSpecificOutput.additionalContext, /2 bugs, 0 gaps, 1 tasks/);
 });
 

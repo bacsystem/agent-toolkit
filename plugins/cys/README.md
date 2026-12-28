@@ -213,9 +213,9 @@ building, changing or planning anything (and that a one-line fix does not
 need cys), the five stages, and the state of the folder the session opened
 in — an interrupted run (`.cys/state.json`), open items in `.cys/pending.md`,
 a spec without a plan or a plan not yet run under `docs/cys/`, and whether a
-project context file exists. It reads those files and writes nothing. To
-turn it off, disable the plugin's SessionStart hook in Claude Code's hook
-settings.
+project context file exists. It reads those files and writes nothing.
+Claude Code has no switch for a single plugin hook: to silence it, disable
+the cys plugin (`/plugin`), or set `disableAllHooks` in your settings.
 
 ## One-time permissions setup (merges)
 

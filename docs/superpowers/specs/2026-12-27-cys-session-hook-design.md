@@ -109,8 +109,9 @@ una especificación sin plan o un plan sin ejecutar.
 
 ## Qué cambia para quien usa `cys`
 
-Nada que tenga que hacer. Tras `/plugin update cys`, cada sesión arranca con el resumen. Si le
-molesta, puede desactivar el hook desde la configuración de hooks de Claude Code.
+Nada que tenga que hacer. Tras `/plugin update cys`, cada sesión arranca con el resumen. Claude
+Code no permite apagar un solo hook de un plugin: si molesta, se desactiva el plugin `cys` o se
+usa `disableAllHooks` en la configuración.
 
 ## Lo que queda al constructor
 

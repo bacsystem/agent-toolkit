@@ -6,7 +6,7 @@
 //
 // Design: docs/superpowers/specs/2026-12-27-cys-session-hook-design.md (agent-toolkit repo).
 
-import { closeSync, existsSync, fstatSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, lstatSync, openSync, readdirSync, readSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,6 +23,11 @@ const CONTEXT_FILES = ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'];
 // Everything that comes from the project ends up in the assistant's context, so only plain
 // names and paths get through: no control characters, backticks, quotes or line breaks.
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.md$/;
+// Specs and plans are dated files; anything else in those folders (a README, an index) is
+// not a spec or a plan and must not be reported as one.
+const DATED_NAME = /^\d{4}-\d{2}-\d{2}-[A-Za-z0-9][A-Za-z0-9._-]{0,110}\.md$/;
+// A plan older than this is history, not something to run: the line would nag every session.
+const RECENT_PLAN_DAYS = 30;
 
 // Regular files only (no symlinks, pipes or devices), read through a bounded buffer so a file
 // that grows between stat and read cannot pull more than MAX_READ bytes into the briefing.
@@ -46,7 +51,7 @@ function readSmall(file) {
 function listMd(dir) {
   try {
     return readdirSync(dir)
-      .filter((f) => SAFE_NAME.test(f))
+      .filter((f) => DATED_NAME.test(f))
       .sort();
   } catch {
     return [];
@@ -100,7 +105,12 @@ function openItems(cwd) {
   return `- Open items in .cys/pending.md: ${counts.bugs} bugs, ${counts.gaps} gaps, ${counts.tasks} tasks. cys:guide lists them.`;
 }
 
-function specsAndPlans(cwd) {
+function daysSince(datedName, today) {
+  const stamp = Date.parse(datedName.slice(0, 10) + 'T00:00:00Z');
+  return Number.isNaN(stamp) ? Infinity : (today.getTime() - stamp) / 86_400_000;
+}
+
+function specsAndPlans(cwd, today) {
   const specs = listMd(path.join(cwd, 'docs', 'cys', 'specs'));
   const plans = listMd(path.join(cwd, 'docs', 'cys', 'plans'));
   const lines = [];
@@ -109,7 +119,7 @@ function specsAndPlans(cwd) {
     lines.push(`- Spec without plan: \`docs/cys/specs/${latestSpec}\` → stage 2 (cys:plan).`);
   }
   const latestPlan = plans[plans.length - 1];
-  if (latestPlan) {
+  if (latestPlan && daysSince(latestPlan, today) <= RECENT_PLAN_DAYS) {
     lines.push(`- Latest plan: \`docs/cys/plans/${latestPlan}\` → /cys:run-plan if it is approved and not yet run.`);
   }
   return lines;
@@ -120,10 +130,10 @@ function contextFile(cwd) {
   return '- No project context file (CLAUDE.md, AGENTS.md or GEMINI.md). If the `project-context` skill is installed, offer it before any cys stage.';
 }
 
-export function briefing(cwd) {
+export function briefing(cwd, { today = new Date() } = {}) {
   const state = [];
   try {
-    for (const line of [interruptedRun(cwd), openItems(cwd), ...specsAndPlans(cwd), contextFile(cwd)]) {
+    for (const line of [interruptedRun(cwd), openItems(cwd), ...specsAndPlans(cwd, today), contextFile(cwd)]) {
       if (line) state.push(line);
     }
   } catch {
@@ -162,7 +172,18 @@ export function main(cwd = process.cwd()) {
   process.stdout.write(out + '\n');
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Run main() only when executed as a script, not when imported by the tests. Both sides are
+// resolved through realpath: the hook may be invoked through a symlinked path (or /tmp on
+// macOS) and a plain string comparison would silently print nothing.
+function invokedDirectly() {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
   main();
   process.exit(0);
 }
