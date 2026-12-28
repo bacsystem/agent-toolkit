@@ -573,11 +573,11 @@ function defaultReply({ label }) {
 }
 
 // reply(opts, prompt) devuelve undefined para usar la respuesta por defecto.
-async function runWithAgents({ agents, taskIds = [1], reply = () => undefined }) {
+async function runWithAgents({ agents, taskIds = [1], dependencies = {}, reply = () => undefined }) {
   const launches = [];
   const args = {
     tasks: taskIds.map((id) => ({ id, title: `Task ${id}` })),
-    graph: Object.fromEntries(taskIds.map((id) => [id, []])),
+    graph: Object.fromEntries(taskIds.map((id) => [id, dependencies[id] ?? []])),
     planPath: '/plan.md', repoPath: '/repo', integrationBranch: 'feat/x', executorPath: '/cys', agents,
   };
   const fakeAgent = async (prompt, opts) => {
@@ -738,6 +738,25 @@ test('a ledger agent that fails does not stop the generic retry, and later lines
   assert.equal(results[1].status, 'done');
   assert.ok(launched('ledger').some(({ prompt }) => prompt.includes('<line>Task 1: complete')));
 });
+
+for (const label of ['ledger', 'state']) {
+  test(`a ${label} agent that throws mid-run never fails a task or skips its dependents`, async () => {
+    let calls = 0;
+    const { results, launched } = await runWithAgents({
+      agents: { byTask: { 1: 'some-dev' }, reviewer: 'some-reviewer' },
+      taskIds: [1, 2, 3],
+      dependencies: { 3: [1] },
+      reply: (opts) => {
+        // The first state write runs before any task, and failing there stops the run on purpose.
+        if (opts.label === label && (label === 'ledger' || ++calls > 1)) throw new Error('bookkeeping down');
+        return opts.agentType ? null : undefined;
+      },
+    });
+    assert.deepEqual([1, 2, 3].map((id) => results[id].status), ['done', 'done', 'done']);
+    assert.equal(launched('merge-3').length, 1);
+    assert.ok(launched(label).length > 1, 'later writes are still attempted');
+  });
+}
 
 test('a generic implementer that fails is not retried, whether it returns null or throws', async () => {
   const failures = [() => null, () => { throw new Error('API error'); }];

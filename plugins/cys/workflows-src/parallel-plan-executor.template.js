@@ -66,10 +66,8 @@ async function launchWithFallback({ taskId, type, buildPrompt, opts, onFallback 
     log(`Task ${taskId}: agent ${type} failed to launch: ${err?.message ?? err}`);
   }
   onFallback();
-  // Sin await: el reintento no puede depender del agente del ledger ni esperar en la cola
-  // del repo detrás de un merge pausado por un permiso.
-  appendLedger(`Task ${taskId}: agent ${type} unavailable, ran generic`)
-    .catch((error) => log(`[ledger] no se pudo registrar el reintento genérico: ${error?.message ?? error}`));
+  // Sin await: el reintento no espera en la cola del repo detrás de un merge pausado por un permiso.
+  appendLedger(`Task ${taskId}: agent ${type} unavailable, ran generic`);
   return agent(buildPrompt(null), opts);
 }
 
@@ -137,7 +135,12 @@ function requestWriteState() {
       const batched = stateWriteRequests;
       stateWriteRequests = 0;
       if (batched > 1) log(`[state] agrupó ${batched} pedidos de escritura en 1 solo agente`);
-      await writeState();
+      try {
+        await writeState();
+      } catch (error) {
+        // Es un registro: si falla, la tarea (quizá ya mergeada) sigue siendo la que es.
+        log(`[state] no se pudo escribir .cys/state.json: ${error?.message ?? error}`);
+      }
     }
     stateWriteChain = null;
   })();
@@ -248,17 +251,19 @@ function appendLedger(line) {
   ledgerPending.push(line);
   if (ledgerChain) return ledgerChain;
   ledgerChain = (async () => {
-    try {
-      while (ledgerPending.length > 0) {
-        const batch = ledgerPending;
-        ledgerPending = [];
-        if (batch.length > 1) log(`[ledger] agrupó ${batch.length} líneas en 1 solo agente`);
+    while (ledgerPending.length > 0) {
+      const batch = ledgerPending;
+      ledgerPending = [];
+      if (batch.length > 1) log(`[ledger] agrupó ${batch.length} líneas en 1 solo agente`);
+      try {
         await appendLedgerBatch(batch);
+      } catch (error) {
+        // Varias tareas esperan esta misma cadena: rechazarla las daría por fallidas a todas,
+        // incluso a las ya mergeadas.
+        log(`[ledger] no se pudieron escribir ${batch.length} línea(s): ${error?.message ?? error}`);
       }
-    } finally {
-      // También si el agente falla: una cadena rechazada haría fallar toda línea posterior.
-      ledgerChain = null;
     }
+    ledgerChain = null;
   })();
   return ledgerChain;
 }
@@ -692,7 +697,7 @@ if (!finishOnly) {
     `Run started: ${tasks.length} task(s) from ${planPath} into ${integrationBranch} ` +
     `(parallel width ${computeParallelWidth(graph)}${maxConcurrency ? `, capped at ${maxConcurrency}` : ''}` +
     `, agents: ${assignedCount} of ${tasks.length} tasks, reviewer ${agents?.reviewer ?? 'generic'})`
-  ).catch((error) => log(`[ledger] no se pudo escribir la línea de arranque: ${error?.message ?? error}`));
+  );
   results = await runDag(graph, runTask, { maxConcurrency });
   // Las tareas skipped nunca pasan por runTask; reconciliar para que la barra cierre en N/N.
   settledCount = results.size;
