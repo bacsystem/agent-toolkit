@@ -216,7 +216,7 @@ in — an interrupted run (`.cys/state.json`), open items in `.cys/pending.md`,
 a spec without a plan or a plan not yet run under `docs/cys/`, whether a
 project context file exists, and how many [team agents](#team-agents) are
 installed (`agents: 5/8 installed`, naming the missing ones). For that count
-it looks for their files in `~/.claude/agents/` and in the project's
+it reads the `name` of the files in `~/.claude/agents/` and in the project's
 `.claude/agents/`. It writes nothing.
 Claude Code has no switch for a single plugin hook: to silence it, disable
 the cys plugin (`/plugin`), or set `disableAllHooks` in your settings.
@@ -487,7 +487,7 @@ without it.
 ### How a task gets its agent
 
 The commands run `bin/assign-agents.js` after parsing the plan. It finds the installed
-agents by file name in `~/.claude/agents/` and the repo's `.claude/agents/`. For each
+agents in `~/.claude/agents/` and the repo's `.claude/agents/`, by the `name` each file declares. For each
 task, the first rule that matches wins:
 
 1. **Context file.** The "file ownership by role" section of the project's context
@@ -520,11 +520,13 @@ a new session before launching a run.
 The registry is [`agents.json`](agents.json), one entry per file in `agents/`:
 
 ```json
-"go-dev": { "role": "developer", "signals": ["go.mod"], "aliases": ["go-dev*"] }
+"go-dev": { "role": "developer", "signals": ["go.mod", "**/*.go"], "aliases": ["go-dev*"] }
 ```
 
 - `role`: `developer`, `devops`, `reviewer`, `architect`, `po` or `tech-lead`.
 - `signals`: globs that identify its stack.
+- `companionSignals` (optional): globs that count only when the repo or the task already
+  matches one of its `signals`, such as `**/*.tsx` for `nextjs-dev`.
 - `aliases`: role names a context file may use for it.
 
 Add the agent's file to `agents/` and its entry here; the engine does not change.

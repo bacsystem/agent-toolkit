@@ -13,7 +13,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Añadido
 - `/cys:flow` y `/cys:run-plan`: cada tarea se asigna a un agente del equipo. Primero manda la sección "Propiedad de archivos por rol" del archivo de contexto, después el stack que se detecta y, si nada aplica o el agente no está instalado, el implementador genérico de siempre. Antes de lanzar se muestra la tabla tarea → agente, con el motivo de cada fila, y el usuario la confirma o la corrige. Un rol que no escribe código (`qa`, `architect`, `po`, `tech-lead`) nunca implementa, y si el repo tiene varios stacks y los archivos de la tarea no señalan ninguno, la tarea va al genérico.
-- `bin/assign-agents.js` busca por su cuenta los agentes instalados y solo acepta nombres de archivo simples: los nombres que trae un repo no llegan a la línea de comandos.
+- `bin/assign-agents.js` busca por su cuenta los agentes instalados, por el `name` que declara cada archivo, y solo acepta nombres simples: los nombres que trae un repo no llegan a la línea de comandos.
 - Si un agente del equipo no se puede abrir para implementar, revisar o corregir, ese paso se reintenta una vez con el genérico y queda anotado en `.cys/progress.md`.
 - Registro `plugins/cys/agents.json`: rol, señales de stack y alias de cada agente. Sumar un agente es agregar una entrada, sin tocar el motor; `test-agentes.sh` comprueba que coincida con `agents/`.
 - `cys`: `qa` revisa cada tarea, si está instalado.
@@ -23,7 +23,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Cambiado
 - `cys`: cuando la tarea o su corrección la recibe un agente del equipo, sus instrucciones empiezan traduciendo el contrato del equipo a `cys` (qué hace de issue, de contrato del architect y de tarea del tech-lead) y le prohíben subir la rama o abrir un PR. El resto de las instrucciones no cambia.
-- `cys`: si falla el agente que escribe `.cys/progress.md`, las líneas siguientes se siguen escribiendo.
+- `cys`: si falla el agente que escribe `.cys/progress.md` o `.cys/state.json`, la ejecución sigue. Antes, una tarea ya mergeada podía quedar como fallida y saltarse las que dependían de ella.
 - `cys`: cada agente del equipo corre con el modelo de su propio archivo. La revisión final y los merges siguen con el modelo de la sesión.
 
 ## [0.7.5] - 2026-12-27
