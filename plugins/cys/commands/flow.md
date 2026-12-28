@@ -38,6 +38,16 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      branch exists (`git -C <repo-path> show-ref --verify --quiet
      refs/heads/develop`); otherwise ask the user which branch to use
      (usually `main`). Keep that name: steps 4, 8 and 9 use it.
+   - If the repo has no context file (`CLAUDE.md`, `AGENTS.md` or
+     `GEMINI.md`), say so once and suggest running the `project-context`
+     skill first, so the agents know the stack, the test commands and the
+     rules; the user may continue without it.
+   - Ask now whether they will want a PR at the end (`openPr`, step 8). If
+     yes, check `git -C <repo-path> remote` prints at least one remote and
+     `gh auth status` succeeds. If either fails, say so now and have them
+     fix it or run without `openPr`: the run's last step cannot push to a
+     remote that is not there, and finding that out after the run wastes
+     it.
 
 3. **Check for leftover state from an interrupted run**: check whether
    `<repo-path>/.cys/state.json` exists. If it does not, continue
@@ -92,7 +102,8 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 
 8. **Ask what's still missing**, one question at a time:
    - Whether to push and open a PR at the end (`openPr`), and if so
-     `pr.base` (default `<base-branch>`) and optional fields
+     `pr.base` (default `<base-branch>`; always pass it explicitly, the
+     engine otherwise assumes `develop`) and optional fields
      (`assignees`, `labels`, `milestone`, `closes`).
    - **Their explicit merge authorization**, naming the branches (e.g.
      "I authorize merging task-1 through task-N into feature/x"). Never

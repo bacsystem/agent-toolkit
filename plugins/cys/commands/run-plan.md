@@ -56,6 +56,12 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      **not** `develop`/`main`/`master` directly. If the user asked for one of those
      directly, warn them (mainline should never take agent merges directly) and confirm
      they really want that before proceeding.
+   - If the repo has no context file (`CLAUDE.md`, `AGENTS.md` or `GEMINI.md`), say so once
+     and suggest the `project-context` skill; the user may continue without it.
+   - Ask now whether they will want a PR at the end (`openPr`, step 5). If yes, check
+     `git -C <repo-path> remote` prints at least one remote and `gh auth status` succeeds;
+     if either fails, say so now and have them fix it or run without `openPr`, instead of
+     finding out when the handoff tries to push.
 
 4. **Parse the plan**: if step 2 confirmed resuming a previous run, run
    `node REPO/bin/plan-remainder.js <plan-path> <repo-path>/.cys/state.json`
@@ -74,7 +80,8 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 5. **Ask what's still missing** (skip this step if `allDone` was `true`),
    in plain language, one question at a time:
    - Whether to push and open a PR at the end (`openPr`), and if so, the PR base branch
-     (`pr.base`) and any optional fields (`assignees`, `labels`, `milestone`, `closes`).
+     (`pr.base`, default `<base-branch>` from step 3: always pass it explicitly, the engine
+     otherwise assumes `develop`) and any optional fields (`assignees`, `labels`, `milestone`, `closes`).
    - **Their explicit merge authorization**, naming the branches (e.g. "I authorize
      merging task-1 through task-N"). Do not fabricate or assume this text on the user's
      behalf, and do not treat a bare "yes"/"go ahead" as sufficient — ask them to name
@@ -121,7 +128,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 
 9. **Launch**: invoke the `Workflow` tool with:
    - `scriptPath`: `<REPO>/workflows/parallel-plan-executor.js`
-   - `args`: if `allDone` was `true`, `{ tasks: [], graph: {}, planPath, repoPath, integrationBranch, executorPath: <REPO>, finishOnly: true, openPr, pr }` (no `mergeAuthorization`/`maxConcurrency` — nothing runs in this mode). Otherwise,
+   - `args`: if `allDone` was `true`, `{ tasks: [], graph: {}, planPath, repoPath, integrationBranch, executorPath: <REPO>, finishOnly: true, openPr, pr }` (no `mergeAuthorization`/`maxConcurrency` — nothing runs in this mode; `openPr` comes from the step 3 question and `pr.base` is `<base-branch>` unless the user named another). Otherwise,
      `{ tasks, graph, planPath, repoPath, integrationBranch, executorPath: <REPO>, openPr, pr, mergeAuthorization, maxConcurrency }`
      (executorPath is REPO — the workflow invokes REPO/bin scripts by exact path;
      omit `openPr`/`pr`/`mergeAuthorization`/`maxConcurrency` if not provided)

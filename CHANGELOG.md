@@ -5,6 +5,21 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.5] - 2026-12-27
+
+Mejoras salidas de la primera prueba real de `cys` (issues #61 a #64).
+
+### Agregado
+- `cys`: cada tarea lee las secciones `Concerns`, `Notes for dependent tasks`, `Not covered` y `Deviations from the brief` de los reportes de las tareas de las que depende, antes de escribir código; los reportes terminan siempre con esas cuatro secciones. El handoff lleva a `.cys/pending.md` lo que cada tarea dejó abierto, no solo lo de la revisión final, y guarda esa revisión completa en `.cys/final-review.md`.
+- `cys`: el implementador corre la verificación completa del proyecto antes de reportar, guarda la salida en `.cys/task-N-tests.log` para que el revisor la compruebe, y en tareas de dinero, concurrencia, autorización o persistencia rompe el código a propósito y anota qué test se puso rojo.
+- `cys`: el ledger escribe una línea al arrancar la ejecución, marca las tareas que terminaron con reservas y muestra también el tiempo de inicio a merge.
+- `/cys:flow` y `/cys:run-plan`: si se quiere PR, comprueban al inicio que haya remoto y `gh` con sesión; si no hay archivo de contexto, sugieren `project-context`.
+
+### Cambiado
+- `cys:plan`: los pasos dan el test completo y, para el código, la firma, el archivo y los valores que fija la especificación; un cuerpo solo donde queda abierto. Se añade la comprobación de proporción entre plan y especificación. El implementador puede endurecer un test del brief que no discrimina o corregir un literal que incumple los estándares, y lo declara.
+- `cys:design`: las versiones que dicta el usuario se verifican antes de escribirlas en la especificación; un servicio nuevo lleva puerto configurable.
+- `review-package.js`: los archivos generados (wrappers de build, lockfiles, minificados, `linguist-generated`) quedan fuera del diff y se listan aparte.
+
 ## [0.7.4] - 2026-12-27
 
 ### Corregido

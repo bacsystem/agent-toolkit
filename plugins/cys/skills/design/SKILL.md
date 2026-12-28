@@ -55,6 +55,16 @@ This applies to every project, no matter how simple it looks.
   check it empirically for this project (e.g. `docker info`, whether the
   relevant binary/service actually responds) before letting it drive a
   decision like "tests can only use mocks."
+- Versions the user dictates are checked, not transcribed. When the idea
+  or the user names an exact library, framework or runtime version, look
+  it up (the registry, the release page, the project's own lockfile)
+  before writing it into the spec, and say whether it exists and is
+  compatible with the rest of the stack. A spec that pins a version
+  nobody verified makes the first task debug the spec.
+- A service the design adds (a database, a broker, a cache) gets a
+  configurable port with a documented default, and the spec names the
+  check that the port is free before the service starts. The first real
+  run met a development container already holding the default port.
 
 ## Red flags — you are skipping the process
 

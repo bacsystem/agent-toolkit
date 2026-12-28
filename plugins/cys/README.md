@@ -623,7 +623,9 @@ write a fresh repro from scratch:
 
 - `.cys/pending.md`, if the run's final review or a `cys:check` call
   already logged a finding about this.
-- `.cys/task-<id>-report.md`, for the specific task that misbehaved.
+- `.cys/task-<id>-report.md` and `.cys/task-<id>-tests.log`, for the specific task
+  that misbehaved.
+- `.cys/final-review.md`, the whole-branch review the run ended with.
 - `review-*.diff`, if a review flagged something.
 - The exact stderr/stdout of a failing command (e.g. `node bin/parse-plan.js`).
 
