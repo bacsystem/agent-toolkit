@@ -76,9 +76,11 @@ The plugin's `hooks/session-start.js` runs when a Claude Code session starts
 short briefing: the rule to invoke `cys:guide` before building, changing or
 planning anything, the five stages, and the state found in the folder — an
 interrupted run in `.cys/state.json`, open items in `.cys/pending.md`, a spec
-without a plan or a plan not yet run under `docs/cys/`, and whether the
-project has a context file. It reads a few files and writes nothing; this
-guide stays the full index.
+without a plan or a plan not yet run under `docs/cys/`, whether the
+project has a context file, and how many team agents are installed
+(`agents: N/8 installed`), from `~/.claude/agents/` and the project's
+`.claude/agents/`. It reads a few files and writes nothing; this guide
+stays the full index.
 
 ## Rules
 

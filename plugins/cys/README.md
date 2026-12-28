@@ -213,8 +213,11 @@ briefing from `hooks/session-start.js`: the rule to invoke `cys:guide` before
 building, changing or planning anything (and that a one-line fix does not
 need cys), the five stages, and the state of the folder the session opened
 in — an interrupted run (`.cys/state.json`), open items in `.cys/pending.md`,
-a spec without a plan or a plan not yet run under `docs/cys/`, and whether a
-project context file exists. It reads those files and writes nothing.
+a spec without a plan or a plan not yet run under `docs/cys/`, whether a
+project context file exists, and how many [team agents](#team-agents) are
+installed (`agents: 5/8 installed`, naming the missing ones). For that count
+it looks for their files in `~/.claude/agents/` and in the project's
+`.claude/agents/`. It writes nothing.
 Claude Code has no switch for a single plugin hook: to silence it, disable
 the cys plugin (`/plugin`), or set `disableAllHooks` in your settings.
 
@@ -483,23 +486,27 @@ without it.
 
 ### How a task gets its agent
 
-The commands run `bin/assign-agents.js` after parsing the plan. For each task, the
-first rule that matches wins:
+The commands run `bin/assign-agents.js` after parsing the plan. It finds the installed
+agents by file name in `~/.claude/agents/` and the repo's `.claude/agents/`. For each
+task, the first rule that matches wins:
 
 1. **Context file.** The "file ownership by role" section of the project's context
    file: the task goes to the role that owns most of its `Files`. The registry's
    aliases translate role names (`backend-dev-2` → `java-dev`); an installed agent
-   that is not in the registry can be named directly.
+   that is not in the registry can be named directly. A role that does not write code
+   (`qa`, `architect`, `po`, `tech-lead`) never implements: its task goes on to rule 2.
 2. **Stack.** The registry's `signals`, matched against the task's `Files` and the
-   repo tree. The tree alone never sends a docs-only task to a developer.
+   repo tree. The tree alone never sends a docs-only task to a developer, and when it
+   fits several developers the task runs generic.
 3. **Generic.** Nothing matched, or the chosen agent is not installed.
 
-On a tie, a developer wins over `devops`, then alphabetical order decides.
+On a tie, a developer wins over `devops`, then the stack present in the repo tree, then
+alphabetical order; the reason says which one decided.
 
 The command prints a task → agent table with the reason for each row and waits: confirm
 it, or change rows in plain language ("task 5 → devops"). Nothing launches before
-that. If the harness cannot open an agent during the run, the task is retried once
-with the generic implementer and `.cys/progress.md` records it.
+that. If the harness cannot open an agent during the run, whether to implement, review or
+fix, that step is retried once with the generic one and `.cys/progress.md` records it.
 
 The confirmed assignment is stored as `agents` in `.cys/state.json`. Resuming a run
 reuses it for the remaining tasks and recomputes only the rows whose agent is no
