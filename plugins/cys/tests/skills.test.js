@@ -262,3 +262,23 @@ test('guide dice honestamente cuándo cys:run es overhead y conviene un fix a ma
     'cys:guide debe decir cuándo el flujo completo no vale la pena, no solo cuándo usarlo'
   );
 });
+
+test('hooks.json registra el hook de arranque y apunta a un script que existe', () => {
+  const hooks = JSON.parse(readFileSync(path.join(root, 'hooks', 'hooks.json'), 'utf8'));
+  const start = hooks.hooks.SessionStart;
+  assert.ok(Array.isArray(start) && start.length === 1);
+  assert.equal(start[0].matcher, 'startup|clear|compact');
+  const cmd = start[0].hooks[0].command;
+  assert.match(cmd, /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/session-start\.js"$/);
+  assert.ok(existsSync(path.join(root, 'hooks', 'session-start.js')), 'el comando apunta a un archivo que no existe');
+});
+
+test('las etapas del hook de arranque coinciden con la tabla de cys:guide', async () => {
+  const { STAGES } = await import('../hooks/session-start.js');
+  const guide = readFileSync(path.join(skillsDir, 'guide', 'SKILL.md'), 'utf8');
+  for (const stage of STAGES) {
+    assert.ok(guide.includes('`' + stage.skill + '`'), `cys:guide no nombra ${stage.skill}, que el hook anuncia`);
+  }
+  assert.ok(guide.includes('session-start'), 'cys:guide debe mencionar el hook de arranque');
+});
+

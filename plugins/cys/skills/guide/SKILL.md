@@ -52,6 +52,17 @@ produces a plan there, execute its tasks yourself in dependency order:
 one at a time, or by hand-dispatching the platform's own subagents per
 task, without cys:run's orchestration.
 
+## Session start
+
+The plugin's `hooks/session-start.js` runs when a Claude Code session starts
+(and after `/clear` or a compaction) in any folder. It hands the assistant a
+short briefing: the rule to invoke `cys:guide` before building, changing or
+planning anything, the five stages, and the state found in the folder — an
+interrupted run in `.cys/state.json`, open items in `.cys/pending.md`, a spec
+without a plan or a plan not yet run under `docs/cys/`, and whether the
+project has a context file. It reads a few files and writes nothing; this
+guide stays the full index.
+
 ## Rules
 
 - `/cys:flow <repo> <idea>` runs the whole flow end to end; `/cys:run-plan`
