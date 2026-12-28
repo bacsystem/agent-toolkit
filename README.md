@@ -169,9 +169,10 @@ Para probar `cys` en un proyecto, desde cero, como usuario:
    /cys:flow /ruta/absoluta/al/repo "qué quieres construir, en una o dos frases"
    ```
 
-   `cys` te hará preguntas de una en una, escribirá la especificación y esperará tu aprobación; luego
-   el plan; luego te pedirá la rama de integración, si quiere abrir PR, y tu autorización para los
-   merges nombrando las ramas. Después lanza la ejecución en paralelo.
+   `cys` te hará preguntas de una en una: primero el nombre de la rama de integración (la crea y se
+   cambia a ella, así la especificación y el plan quedan en el PR), luego escribe la especificación y
+   espera tu aprobación, luego el plan. Antes de lanzar te pregunta si quieres abrir PR y te pide tu
+   autorización para los merges nombrando las ramas. Después lanza la ejecución en paralelo.
 5. **Mientras corre.** Pregunta "¿cómo va el workflow?" o abre `/workflows`. Cada tarea trabaja en su
    propio worktree bajo `.worktrees/`; los reportes quedan en `.cys/`. Si se corta, vuelve a entrar con
    `/cys:run-plan` y el mismo plan: retoma lo que faltaba.

@@ -293,8 +293,8 @@ tell it what you want in a sentence, with these pieces of information:
 - the path to your plan (`planPath`),
 - the path to your target project (`repoPath`),
 - the name of the integration branch (`integrationBranch`) — an ephemeral feature branch
-  cut from `develop`, **never** `develop`/`main` directly (see the recommended topology
-  below),
+  cut from `develop` (or from the base branch you name, when the repo has no `develop`),
+  **never** `develop`/`main` directly (see the recommended topology below),
 - whether you want it to push and open the PR at the end (`openPr`) and against which
   branch (`pr.base`),
 - **your explicit authorization for the merges**, naming the branches — this matters,
@@ -433,8 +433,8 @@ integration branch and **creates** the pull request via `gh` against `pr.base` (
 
 ### Recommended branching topology
 
-Point `integrationBranch` at an **ephemeral feature branch cut from `develop`** — never
-at `develop`/`main` directly:
+Point `integrationBranch` at an **ephemeral feature branch cut from `develop`** (or from
+`main`, in a repo without `develop`: the commands ask) — never at `develop`/`main` directly:
 
 ```
 main (release)                   ← never touched by agents

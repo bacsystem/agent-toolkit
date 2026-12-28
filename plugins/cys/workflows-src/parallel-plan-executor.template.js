@@ -203,12 +203,10 @@ function appendLedger(line) {
 }
 
 // Serializa TODA operación que toca el working tree de repoPath: los merges (checkout de
-// la rama de integración) y los fixes (que abren un worktree de task-<id>, pero antes del
-// cambio de 0.7.4 hacían checkout en el repo). Un
-// repo git solo puede tener una rama checked out a la vez, así que dos colas
-// independientes sobre el mismo árbol seguían pisándose entre sí — la carrera fix-vs-fix
-// estaba cerrada, pero fix-vs-merge no. El paralelismo real vive en los implement(), que
-// corren cada uno en su worktree aislado.
+// la rama de integración) y las escrituras de .cys/. Un repo git solo puede tener una rama
+// checked out a la vez, así que dos colas independientes sobre el mismo árbol se pisaban.
+// Desde 0.7.4 los fixes trabajan en un worktree de task-<id>, como los implement(), y ya no
+// pasan por esta cola: una ronda de fix no bloquea los merges de las demás tareas.
 let mainRepoQueueTail = Promise.resolve();
 function enqueueMainRepo(fn) {
   const next = mainRepoQueueTail.then(fn, fn);
@@ -358,9 +356,9 @@ async function fix(task, impl, findings) {
     `NEVER check out or switch branches in ${repoPath} itself — other tasks run there in ` +
     `parallel and the repo must stay on ${integrationBranch}. Work in a worktree of that ` +
     `existing branch: \`git -C ${repoPath} worktree add ${repoPath}/.worktrees/task-${task.id} ` +
-    `task-${task.id}\` (no -b: the branch exists). If git says the branch is already checked ` +
-    `out in another worktree, run \`git -C ${repoPath} worktree list\`, locate it, and work ` +
-    `inside that one instead. When done, release it with \`git -C ${repoPath} worktree remove ` +
+    `task-${task.id}\` (no -b: the branch exists). If git refuses because that path already ` +
+    `exists or the branch is already checked out in another worktree (the implementer's), run ` +
+    `\`git -C ${repoPath} worktree list\`, locate it, and work inside that one instead. When done, release it with \`git -C ${repoPath} worktree remove ` +
     `--force ${repoPath}/.worktrees/task-${task.id}\` — the branch and its commits remain.\n\n` +
     `Run \`date +%H:%M:%S\` first (startedAt) and again before reporting (finishedAt).\n\n` +
     `Re-run the tests covering your change and append the results to ` +
@@ -455,7 +453,7 @@ async function executeTask(taskId) {
     await markInProgress(taskId, 'Implement');
     impl = ensureAgentResult(
       taskId,
-      await enqueueMainRepo(() => fix(task, impl, verdict.findings)),
+      await fix(task, impl, verdict.findings),
       'fix'
     );
     await assertNotBlocked(taskId, impl);

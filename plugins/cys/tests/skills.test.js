@@ -65,7 +65,7 @@ test('cada skill existente tiene SKILL.md con frontmatter name/description váli
   }
 });
 
-test('los comandos crean la integrationBranch desde develop si no existe antes de lanzar (Fase 4a fix 1)', () => {
+test('los comandos crean la integrationBranch desde la rama base si no existe antes de lanzar (Fase 4a fix 1)', () => {
   const flow = readFileSync(path.join(root, 'commands', 'flow.md'), 'utf8');
   const runPlan = readFileSync(path.join(root, 'commands', 'run-plan.md'), 'utf8');
   for (const [name, content] of [['flow.md', flow], ['run-plan.md', runPlan]]) {
@@ -294,5 +294,15 @@ test('los comandos exigen al menos un commit y deciden la rama base en vez de as
     flow.indexOf('switch <integration-branch>') !== -1 && flow.indexOf('switch <integration-branch>') < flow.indexOf('invoke the `cys:design` skill'),
     'flow.md: la rama de integración se crea y se activa ANTES de diseñar, para que spec y plan no caigan en main'
   );
+  const runPlan = readFileSync(path.join(root, 'commands', 'run-plan.md'), 'utf8');
+  assert.ok(
+    runPlan.indexOf('switch <integration-branch>') !== -1 && runPlan.indexOf('switch <integration-branch>') < runPlan.indexOf('Ensure `.cys/` and `.worktrees/` are gitignored'),
+    'run-plan.md: sin switch, el commit de .gitignore cae en la rama base y la integración nace sin él'
+  );
+});
+
+test('built workflow no serializa el fix con los merges: trabaja en su propio worktree', () => {
+  const built = readFileSync(path.join(root, 'workflows', 'parallel-plan-executor.js'), 'utf8');
+  assert.ok(!built.includes('enqueueMainRepo(() => fix('), 'una ronda de fix bloqueaba todos los merges sin tocar el árbol principal');
 });
 

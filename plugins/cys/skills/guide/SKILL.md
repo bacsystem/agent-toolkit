@@ -76,8 +76,10 @@ guide stays the full index.
 - Never skip forward: code without an approved spec and plan is how cys
   work does not happen.
 - Branch topology: `main` ← `develop` ← `feature/<plan>` (integration
-  branch) ← `task-N` (one per plan task). Agents never touch `main` or
-  `develop` directly.
+  branch) ← `task-N` (one per plan task). The integration branch is cut
+  from `develop` when the repo has it, otherwise from the base branch the
+  user names (usually `main`). Agents never touch `main` or `develop`
+  directly.
 
 ## Pendientes (`.cys/pending.md`)
 

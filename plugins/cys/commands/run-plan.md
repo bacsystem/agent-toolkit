@@ -97,7 +97,10 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    refs/heads/<integration-branch>`. If it exits non-zero, create it from `<base-branch>`:
    `git -C <repo-path> branch --no-track <integration-branch> <base-branch>`. If
    it exits 0, the branch already exists — step 3's sanity check already
-   covers its naming, nothing more to do here.
+   covers its naming. Either way, then `git -C <repo-path> switch <integration-branch>`:
+   the `.gitignore` commit of step 8 must land on the integration branch, never on
+   `<base-branch>`, and the run assumes the repo is on it. Before launching (step 9),
+   re-check with `git -C <repo-path> branch --show-current` and switch back if needed.
    `--no-track` matters: if the target repo has no local `develop` (only
    `origin/develop`), git resolves the name against the remote-tracking
    branch and, without `--no-track`, sets the new branch's upstream to

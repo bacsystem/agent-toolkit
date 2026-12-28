@@ -37,7 +37,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      starts from and the eventual PR targets. It is `develop` when that
      branch exists (`git -C <repo-path> show-ref --verify --quiet
      refs/heads/develop`); otherwise ask the user which branch to use
-     (usually `main`). Keep that name: steps 4, 7 and 9 use it.
+     (usually `main`). Keep that name: steps 4, 8 and 9 use it.
 
 3. **Check for leftover state from an interrupted run**: check whether
    `<repo-path>/.cys/state.json` exists. If it does not, continue
