@@ -7,6 +7,7 @@
 #  (e) las reglas de seguridad de cada rol están literales y completas dentro de «Límites»;
 #  (f) los roles que abren PR tienen «## Pull requests» con el aviso común;
 #  (g) los desarrolladores tienen en «## Pull requests» la regla común del changelog;
+#  (i) los roles que crean worktrees tienen la regla común de dónde van y cómo se quitan;
 #  (h) cada agente tiene entrada en plugins/cys/agents.json con un role permitido, y viceversa.
 # Los comentarios HTML (<!-- … -->) se quitan antes de (d), (e) y (f): una regla
 # comentada no cuenta. README.md no es un agente y se ignora.
@@ -79,6 +80,9 @@ aviso_pr='- Al abrir el PR avisa a la vez al tech-lead con el enlace (lanza la r
 desarrollo=" go-dev java-dev nextjs-dev "
 regla_changelog='- **La nota del changelog es la que leen los consumidores.** Todo cambio visible que el cuerpo del PR declara va también en la entrada o el fragmento de changelog. Un valor por defecto que cambia, una prop o un campo renombrado o quitado, o algo que obliga a quien consume a volver a copiar o a migrar va en la sección de cambios incompatibles que fije el proyecto, nunca en la de correcciones («Fixed», «Corregido»).'
 
+usa_worktrees=" go-dev java-dev nextjs-dev qa security-reviewer tech-lead "
+regla_worktrees='- **Worktrees dentro del repo:** van en `.worktrees/<tarea>`, en la raíz del repo principal (la primera ruta de `git worktree list`), nunca en una carpeta vecina ni temporal, salvo que el archivo de contexto del proyecto fije otra. Antes del primero, `git check-ignore -q .worktrees/` en esa raíz debe terminar en 0; si no, agrega `.worktrees/` al `info/exclude` de la carpeta que da `git rev-parse --git-common-dir`, que no ensucia ningún PR. Quita el tuyo con `git worktree remove` cuando ya no haga falta (el de un desarrollador, tras el merge de su PR). Si git se niega, hay algo sin guardar: míralo antes de usar `--force`. Si el lint o las pruebas del proyecto entran en `.worktrees/`, avísalo para que se excluya.'
+
 ref=""; ref_txt=""; n=0
 for f in "$dir"/*.md; do
   [ -e "$f" ] || continue
@@ -143,6 +147,13 @@ for f in "$dir"/*.md; do
     *" $base "*)
       printf '%s\n' "$limpio" | seccion "## Pull requests" | grep -qxF -- "$regla_changelog" \
         || falla "$base: la regla del changelog en «Pull requests» difiere de la común" ;;
+  esac
+
+  # (i) los roles que crean worktrees: regla común, línea completa.
+  case "$usa_worktrees" in
+    *" $base "*)
+      printf '%s\n' "$limpio" | grep -qxF -- "$regla_worktrees" \
+        || falla "$base: la regla de los worktrees difiere de la común" ;;
   esac
 done
 

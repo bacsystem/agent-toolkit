@@ -5,6 +5,12 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.8] - 2026-12-28
+
+### Cambiado
+- Agentes `tech-lead`, `qa`, `security-reviewer`, `java-dev`, `go-dev` y `nextjs-dev`: los worktrees se crean en `.worktrees/` dentro del repo, la misma carpeta que usa `cys`, y se quitan al terminar. Antes cada agente elegía la carpeta, casi siempre fuera del repo. Si git no ignora `.worktrees/`, el agente la excluye solo en tu copia, sin tocar el `.gitignore`. Un proyecto puede fijar otra carpeta en su archivo de contexto.
+- `security-reviewer` audita en su propio worktree y borra los archivos temporales que crea.
+
 ## [0.7.7] - 2026-12-28
 
 ### Añadido
