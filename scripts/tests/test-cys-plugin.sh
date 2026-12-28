@@ -24,6 +24,27 @@ for f in plugins/cys/bin/parse-plan.js plugins/cys/workflows/parallel-plan-execu
          plugins/cys/commands/flow.md plugins/cys/commands/run-plan.md plugins/cys/package.json; do
   [ -f "$f" ] || fallo "falta $f"
 done
+# Los dos comandos asignan los agentes del equipo después de leer el plan y antes de lanzar.
+# Se mira solo el texto del paso: una palabra suelta en otra parte del comando no vale.
+paso() { awk -v titulo="$2" '/^[0-9]+\. / { dentro = index($0, "**" titulo) > 0 } /^## / { dentro = 0 } dentro' "$1"; }
+for f in plugins/cys/commands/flow.md plugins/cys/commands/run-plan.md; do
+  orden="$(grep -oE '^[0-9]+\. \*\*(Parse the plan|Assign the team agents|Ask what)' "$f" | sed -E 's/^[0-9]+\. \*\*//' | paste -sd '|' -)"
+  [ "$orden" = "Parse the plan|Assign the team agents|Ask what" ] \
+    || fallo "$f no asigna los agentes entre leer el plan y preguntar lo que falta"
+  numeros="$(grep -oE '^[0-9]+\. ' "$f" | tr -d '. ' | paste -sd ' ' -)"
+  [ "$numeros" = "$(seq 1 "$(wc -w <<<"$numeros")" | paste -sd ' ' -)" ] || fallo "$f no numera los pasos seguidos: $numeros"
+  asignacion="$(paso "$f" "Assign the team agents")"
+  for texto in bin/assign-agents.js --installed args.agents confirm generic "not installed" project-context; do
+    grep -qF -- "$texto" <<<"$asignacion" || fallo "$f no menciona '$texto' en el paso que asigna los agentes"
+  done
+  lanzamiento="$(paso "$f" "Launch")"
+  grep -qE 'maxConcurrency, agents }' <<<"$lanzamiento" || fallo "$f no pasa agents al lanzar el Workflow"
+done
+reanudar="$(paso plugins/cys/commands/run-plan.md "Assign the team agents")"
+grep -q 'agents.*state\.json\|state\.json.*agents' <<<"$reanudar" \
+  || fallo "run-plan.md no reutiliza los agents de state.json al reanudar"
+grep -q 'remaining' <<<"$reanudar" || fallo "run-plan.md no filtra byTask a las tareas que quedan al reanudar"
+
 for s in design plan check guide; do
   [ -f "plugins/cys/skills/$s/SKILL.md" ] || fallo "falta la skill cys:$s"
 done

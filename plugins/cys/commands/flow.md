@@ -37,12 +37,12 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      starts from and the eventual PR targets. It is `develop` when that
      branch exists (`git -C <repo-path> show-ref --verify --quiet
      refs/heads/develop`); otherwise ask the user which branch to use
-     (usually `main`). Keep that name: steps 4, 8 and 9 use it.
+     (usually `main`). Keep that name: steps 4, 9 and 10 use it.
    - If the repo has no context file (`CLAUDE.md`, `AGENTS.md` or
      `GEMINI.md`), say so once and suggest running the `project-context`
      skill first, so the agents know the stack, the test commands and the
      rules; the user may continue without it.
-   - Ask now whether they will want a PR at the end (`openPr`, step 8). If
+   - Ask now whether they will want a PR at the end (`openPr`, step 9). If
      yes, check `git -C <repo-path> remote` prints at least one remote and
      `gh auth status` succeeds. If either fails, say so now and have them
      fix it or run without `openPr`: the run's last step cannot push to a
@@ -100,7 +100,29 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    never match an older `state.json`'s `planPath`; resuming belongs to
    `/cys:run-plan`, not here.)
 
-8. **Ask what's still missing**, one question at a time:
+8. **Assign the team agents** that will implement and review each task:
+   - **List the installed agents**: the names, without `.md`, of the files in
+     `~/.claude/agents/` and `<repo-path>/.claude/agents/`, without
+     duplicates. A folder that does not exist counts as empty.
+   - **Run the assigner**: `node REPO/bin/assign-agents.js <plan-path>
+     <repo-path> --installed "<comma-separated names>"`. Keep the quotes:
+     with no agent installed, the value is an empty string. Show the
+     printed table to the user as is, and name the `reviewer` from the
+     JSON on the last line, which the table does not include.
+   - **Ask the user to confirm the table or change rows** ("task 5 →
+     devops", "task 2 → generic"). Apply each change to the JSON
+     (`generic` is `null` there) and show the table again. If they ask
+     for an agent that is not installed, say so instead of assigning it.
+   - **If a row says `not installed`**, repeat the printed install hint
+     and say that a new session is needed after installing; this run
+     continues with `generic` for that row.
+   - **If every row is `generic` and the repo has no context file**
+     (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`), suggest running
+     `project-context` first, once; the user may continue without it.
+   - Pass the final object (`{ byTask, reviewer }`) as `args.agents` in
+     step 12.
+
+9. **Ask what's still missing**, one question at a time:
    - Whether to push and open a PR at the end (`openPr`), and if so
      `pr.base` (default `<base-branch>`; always pass it explicitly, the
      engine otherwise assumes `develop`) and optional fields
@@ -116,14 +138,14 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      default). Don't ask for narrower plans; a low `parallelWidth` never
      benefits from capping.
 
-9. **Summarize and confirm**: plan path, repo, task count, parallelism
+10. **Summarize and confirm**: plan path, repo, task count, parallelism
    the graph shows, base branch, integration branch, PR settings,
    `maxConcurrency` if set, authorization text. Re-check the working tree
    is still clean and that `<repo-path>` is still on
    `<integration-branch>` (`git -C <repo-path> branch --show-current`);
    if not, switch back to it before launching.
 
-10. **Ensure `.cys/` and `.worktrees/` are gitignored**: check whether
+11. **Ensure `.cys/` and `.worktrees/` are gitignored**: check whether
     `<repo-path>/.gitignore` already covers `.cys/` and `.worktrees/` (a
     line matching each name, with or without the slash, or a broader
     pattern). Append whichever is missing (create the file if it doesn't
@@ -134,18 +156,18 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
     by a real user who found 21 untracked `.cys/*` files sitting in a
     project that had never had this checked.
 
-11. **Launch** the `Workflow` tool with:
+12. **Launch** the `Workflow` tool with:
    - `scriptPath`: `REPO/workflows/parallel-plan-executor.js`
    - `args`: `{ tasks, graph, planPath, repoPath, integrationBranch,
-     executorPath: REPO, openPr, pr, mergeAuthorization, maxConcurrency }`
+     executorPath: REPO, openPr, pr, mergeAuthorization, maxConcurrency, agents }`
      (omit the optional ones not provided).
 
-12. **After launching**: tell the user it runs in the background, that
+13. **After launching**: tell the user it runs in the background, that
    they can ask "how's the workflow going?" or open `/workflows`, and
    that merges may pause for their permission dialog — a click there is
    expected, not a failure.
 
-13. **Offer the manual retry guide**: ask one question, in plain
+14. **Offer the manual retry guide**: ask one question, in plain
     language — whether they want the copy-paste text for a Claude Code
     Desktop Local Routine that resumes this run unattended if it gets cut
     short. On "no", stop here. On "yes", print this block, filling in
@@ -160,6 +182,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
     If it exists, resume the interrupted cys run: invoke
     /cys:run-plan <plan-path> <repo-path> <integration-branch>.
     When asked whether to open a PR, answer <this run's openPr/pr.base>.
+    If asked to confirm the team agents, accept the rows as shown.
     When asked for merge authorization, say you don't have one this time
     — let any merge pause for the user's own permission click.
 
