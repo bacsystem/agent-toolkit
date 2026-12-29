@@ -199,3 +199,7 @@ test('computeParallelWidth ignores a dependency that is not in the graph', () =>
 test('computeParallelWidth counts indirect dependencies: two pairs joined by one task give 2', () => {
   assert.equal(computeParallelWidth({ 1: [], 2: [], 3: [1, 2], 4: [3], 5: [3] }), 2);
 });
+
+test('computeParallelWidth moves earlier matches along a whole augmenting path', () => {
+  assert.equal(computeParallelWidth({ 1: [], 2: [], 3: [], 4: [2], 5: [], 6: [1, 3, 4], 7: [2, 4], 8: [4] }), 5);
+});
