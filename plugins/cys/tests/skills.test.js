@@ -654,6 +654,22 @@ test('cys:light says what to do with files of the user, and commits every fix be
   assert.match(text, /commits after the reviewed one that `light-review\.md` does not name/);
 });
 
+test('cys:light does not ask for a second look that light-review.md already has', () => {
+  const text = lightSkill();
+  assert.match(text, /If `light-review\.md` says that the second look is done, do not ask for another/);
+  assert.match(text, /save its answer in `light-review\.md` before fixing, and write there that the second look is done/);
+});
+
+test('the descriptions of the plugin name both modes', () => {
+  const root = path.join(skillsDir, '..', '..', '..');
+  const plugin = JSON.parse(readFileSync(path.join(skillsDir, '..', '.claude-plugin', 'plugin.json'), 'utf8'));
+  const marketplace = JSON.parse(readFileSync(path.join(root, '.claude-plugin', 'marketplace.json'), 'utf8'));
+  for (const { description } of [plugin, marketplace, ...marketplace.plugins]) {
+    assert.match(description, /light/);
+    assert.match(description, /parallel/);
+  }
+});
+
 for (const name of ['flow.md', 'run-plan.md']) {
   test(`${name}: starting over an old light run does not hide its commits from the review`, () => {
     const text = command(name);

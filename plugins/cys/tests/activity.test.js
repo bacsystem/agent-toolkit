@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, st
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lastActivity } from '../src/preflight.js';
+import { changedFiles, lastActivity } from '../src/preflight.js';
 import { addSubmodule } from './fixtures/submodule.js';
 
 const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'run-state.js');
@@ -262,6 +262,40 @@ for (const [what, file] of [['a modified', 'src/deep/a.js'], ['a new', ' new fil
     }
   });
 }
+
+for (const [what, file] of [['an edit', 'lib/a.js'], ['a new file', 'lib/new.js']]) {
+  test(`light: ${what} inside a submodule counts, and names the file`, () => {
+    const { dir, touch } = makeRun();
+    addSubmodule(dir, 'lib');
+    const activity = () => lastActivity(dir, [1, 2], { now: NOW, lightBranch: 'gone' });
+    const old = new Date(NOW.getTime() - 600 * MINUTE);
+    for (const name of ['.gitmodules', 'lib/a.js']) utimesSync(path.join(dir, name), old, old);
+    assert.equal(activity().path, '.cys/state.json');
+    touch(file, 5, 'changed');
+    assert.deepEqual([activity().active, activity().path], [true, file]);
+  });
+}
+
+test('light: git never runs inside a changed folder that is not a repository of its own', () => {
+  const { dir } = makeRun();
+  addSubmodule(dir, 'lib');
+  rmSync(path.join(dir, 'lib'), { recursive: true });
+  const marker = plantRepo(dir, 'lib');
+  // In the index the submodule now has another commit, so git reports the folder as changed.
+  const head = execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  execFileSync('git', ['-C', dir, 'update-index', '--cacheinfo', `160000,${head},lib`]);
+  assert.ok(changedFiles(dir).includes('lib'));
+  assert.equal(lastActivity(dir, [1], { now: NOW, lightBranch: 'gone' }).path, '.cys/state.json');
+  assert.equal(existsSync(marker), false, 'the command of the planted config was executed');
+});
+
+test('light: a repository that the repo does not track is not looked into', () => {
+  const { dir, touch } = makeRun();
+  execFileSync('git', ['init', '-q', path.join(dir, 'nested')]);
+  touch('nested/a.js', 5);
+  assert.ok(changedFiles(dir).includes('nested/'));
+  assert.equal(lastActivity(dir, [1], { now: NOW, lightBranch: 'gone' }).path, '.cys/state.json');
+});
 
 test('light: the date of the last commit of the branch counts', () => {
   const { active, path: where, ageSeconds } = makeModeRun('light', 30).activity();

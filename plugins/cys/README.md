@@ -2,10 +2,10 @@
 
 > Part of [agent-toolkit](https://github.com/bacsystem/agent-toolkit), under `plugins/cys/`.
 
-Runs a `cys:plan` implementation plan in one of two modes: **light**, in the current
-session and on one branch, for small plans; or **parallel**, with a Claude Code `Workflow`
-that runs independent tasks at the same time, via a dependency DAG inferred from each
-task's `Consumes`/`Produces` block. See
+Ejecuta un plan de `cys:plan` en uno de dos modos: **ligero**, en la sesión actual y en una sola
+rama, para planes pequeños; o **paralelo**, con un `Workflow` de Claude Code que corre a la vez las
+tareas independientes, según el grafo de dependencias que saca de los bloques `Consumes`/`Produces`
+de cada tarea. Ver
 [Modo ligero y modo paralelo](#modo-ligero-y-modo-paralelo).
 
 The **generated code** is technology-agnostic — validated against both Node and
@@ -29,11 +29,11 @@ Java/Spring Boot projects, nothing in the design is tied to a specific language.
 
 **cys** is two things, sharing one repo:
 
-1. **A portable plugin** — six skills covering the whole flow
-   **design → plan → run → check → ship**, created by Christian Bacilio and named
-   after his twin daughters, **Cielo y Sophia**. `cys:design`, `cys:plan`, `cys:check` and `cys:guide` are plain
-   Markdown with no Claude-Code-specific coupling, so they work as-is on Claude Code,
-   Cursor, and Gemini CLI — see
+1. **Un plugin portable**: seis skills que cubren todo el flujo
+   **design → plan → run → check → ship**, creado por Christian Bacilio y llamado así por
+   sus hijas gemelas, **Cielo y Sophia**. `cys:design`, `cys:plan`, `cys:check` y `cys:guide`
+   son Markdown sin nada propio de Claude Code, así que funcionan tal cual en Claude Code,
+   Cursor y Gemini CLI. Ver
    [Installing the cys plugin](#installing-the-cys-plugin).
 2. **`cys:run`, the parallel execution engine** (this repo's `Workflow` script) —
    the actual differentiator, and **Claude Code only**. It's a `Workflow` script,
@@ -47,15 +47,14 @@ Java/Spring Boot projects, nothing in the design is tied to a specific language.
 | `cys:design` | idea → spec |
 | `cys:plan` | spec → implementation plan |
 | `cys:run` | this repo's `Workflow` — launched via `/cys:run-plan` or `/cys:flow`. **Claude Code only.** |
-| `cys:light` | runs a small plan in the current session — started by the same two commands |
+| `cys:light` | ejecuta un plan pequeño en la sesión actual; lo inician los mismos dos comandos |
 | `cys:check` | adversarial review / verification |
 | `git-flow` (agent-toolkit) | commit / SemVer bump / PR — not part of cys; installed alongside it |
 | `cys:guide` | index — which skill to use when |
 
-`/cys:flow` (Claude Code only) is the all-in-one entry point: give it a target
-repo and an idea, and it walks the whole flow (design → plan → run) with
-your approval gates at each stage. Use `/cys:run-plan` instead when an approved
-plan already exists.
+`/cys:flow` (solo en Claude Code) es la entrada para todo: le das un repo y una idea, y recorre el
+flujo completo (design → plan → run) pidiendo tu aprobación en cada etapa. Si ya tienes un plan
+aprobado, usa `/cys:run-plan`.
 
 Design spec: `../../docs/cys/specs/2026-07-04-parallel-plan-executor-design.md`.
 
@@ -478,12 +477,12 @@ de reintento automático, porque otra sesión podría editar los mismos archivos
 
 ### Run state and resuming
 
-A run keeps two files in the target repo's `.cys/`. This section describes parallel mode; see
-[Modo ligero y modo paralelo](#modo-ligero-y-modo-paralelo) for what changes in light mode.
+Una corrida guarda dos archivos en la carpeta `.cys/` del repo. Esta sección describe el modo
+paralelo; lo que cambia en el ligero está en [Modo ligero y modo paralelo](#modo-ligero-y-modo-paralelo).
 
-- **`state.json`**: the plan, the integration branch and its commit when the run started
-  (`baseSha`), the `mode`, the assigned agents, and each task as `pending`, `done` or `failed`.
-  In light mode it also has `checkpointSha`: the last commit of the last finished task.
+- **`state.json`**: el plan, la rama de integración y su commit al empezar la corrida (`baseSha`),
+  el modo (`mode`), los agentes asignados y cada tarea como `pending`, `done` o `failed`. En modo
+  ligero lleva además `checkpointSha`: el último commit de la última tarea terminada.
 - **`progress.md`**, the ledger: one line when the run starts, and one or more per task
   that finished or failed, with who implemented and reviewed it, times and commits.
 
@@ -564,7 +563,7 @@ hace poco con tareas fallidas; si sabes que ya acabó, sigue adelante.
 |---|---|
 | Los archivos que están directamente en `.cys/` | `pending.md` y `run-start.json` |
 | Los archivos que git sigue, o seguiría, en las carpetas `.worktrees/task-<id>` de la corrida | Los archivos que git ignora y los borrados |
-| En modo ligero, los archivos modificados o nuevos del repo y el último commit de la rama | Los archivos sin cambios |
+| En modo ligero, los archivos modificados o nuevos del repo, también dentro de un submódulo, y el último commit de la rama | Los archivos sin cambios |
 
 La rutina de reintento automático no hace nada durante esas 2 horas: se detiene en esa pregunta, y
 solo reanuda la corrida cuando lleva 2 horas sin actividad. Los límites de esta comprobación están en

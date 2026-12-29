@@ -3,12 +3,12 @@
   "owner": {
     "name": "bacsystem"
   },
-  "description": "Plugins published by agent-toolkit: cys, the design → plan → run → check flow with parallel plan execution.",
+  "description": "Plugins published by agent-toolkit: cys, the design → plan → run → check flow, which runs a plan in light mode or in parallel.",
   "plugins": [
     {
       "name": "cys",
       "source": "./plugins/cys",
-      "description": "Development methodology skills with parallel plan execution: design, plan, run, check. Shipping is done by agent-toolkit's git-flow skill."
+      "description": "Development methodology skills: design, plan, run, check. Small plans run in light mode, in one session; bigger ones run their tasks in parallel. Shipping is done by agent-toolkit's git-flow skill."
     }
   ]
 }

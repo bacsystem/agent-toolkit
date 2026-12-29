@@ -73,7 +73,9 @@ the user the reason, and which commits and uncommitted files are left.
    review was done before a cut: go to step 5 with what is still open. If the
    branch has commits after the reviewed one that `light-review.md` does not
    name, nobody has seen them: the second look of step 5 is then needed, and
-   covers them.
+   covers them. If `light-review.md` says that the second look is done, do not
+   ask for another: fix what is still open, run the tests, tell the user about
+   any commit that nobody has seen, and close.
 3. **Package:** `node REPO/bin/review-package.js <repo> <baseSha> <tip> <repo>/.cys`,
    with `baseSha` from `state.json` and the full hash of the branch tip.
 4. **Reviewer.** Open exactly one agent: `qa` if it is installed, otherwise a
@@ -92,11 +94,11 @@ the user the reason, and which commits and uncommitted files are left.
    - If any finding was Critical or Important, ask the same agent to check
      only the fix commits, once. If it can no longer be reached, open a new
      one with `light-review.md` and a package of those commits. Again, save
-     its answer in `light-review.md` before fixing. Fix and commit what it
-     finds and run the tests, without a third look.
-   - If there were only Minor ones, the tests are enough.
-
-   Write in `light-review.md` that the second look is done, or not needed.
+     its answer in `light-review.md` before fixing, and write there that the
+     second look is done. Fix and commit what it finds and run the tests,
+     without a third look.
+   - If there were only Minor ones, the tests are enough: write in
+     `light-review.md` that the second look is not needed.
 
 ## Close
 

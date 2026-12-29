@@ -83,9 +83,9 @@ instala aparte, con `./scripts/instalar-hooks.sh`.
 Un flujo completo para construir algo a partir de una idea. Un plan pequeño corre en la misma sesión,
 con un solo revisor al final (modo ligero, el de por defecto). En un plan grande, las tareas
 independientes corren a la vez, cada una en su worktree, con revisión y merge en orden (modo
-paralelo). `cys` recomienda uno, con su gasto estimado, y tú decides. Se usa desde Claude Code con `/cys:flow <ruta-del-repo> "<idea>"`, o
-`/cys:run-plan` si ya hay un plan aprobado. El detalle está en
-[`plugins/cys/README.md`](./plugins/cys/README.md) (en inglés).
+paralelo). `cys` recomienda uno, con su gasto estimado, y tú decides. Se usa desde Claude Code con
+`/cys:flow <ruta-del-repo> "<idea>"`, o `/cys:run-plan` si ya hay un plan aprobado. El detalle está en
+[`plugins/cys/README.md`](./plugins/cys/README.md) (parte en inglés).
 
 | Etapa | Skill | Qué produce |
 |---|---|---|
@@ -157,12 +157,12 @@ Para probar `cys` en un proyecto, desde cero, como usuario:
    abra el PR). El plugin `cys` desde el marketplace (arriba) y las skills de este repo con
    `scripts/instalar.sh --all`: `cys` usa `git-flow` para cerrar y `project-context` para preparar el
    proyecto.
-2. **Prepara el repo.** Un repo git con al menos un commit y el árbol limpio. Si quieres que abra el
-   PR al final, el repo necesita un remoto en GitHub y `gh auth status` en verde; `cys` lo comprueba
-   antes de lanzar. Si tiene rama `develop`, `cys` la usa de base; si no, te preguntará cuál
-   (normalmente `main`). Si el repo no tiene
-   `CLAUDE.md`, abre una sesión en él y pide `project-context`: así los agentes conocen el stack,
-   los comandos de prueba y las reglas.
+2. **Prepara el repo.** Un repo git con al menos un commit y el árbol limpio. Para abrir el PR al
+   final, el repo necesita un remoto en GitHub y `gh auth status` en verde. En paralelo, `cys` lo
+   comprueba antes de lanzar; en modo ligero no, porque el PR se abre después, con `git-flow`. Si tiene
+   rama `develop`, `cys` la usa de base; si no, te preguntará cuál (normalmente `main`). Si el repo
+   no tiene `CLAUDE.md`, abre una sesión en él y pide `project-context`: así los agentes conocen el
+   stack, los comandos de prueba y las reglas.
 3. **Permisos para los merges.** Los agentes hacen `git merge` dentro de tu repo. En modo normal
    Claude Code te preguntará la primera vez: elige "permitir siempre". En modo automático, agrega la
    regla a `.claude/settings.json` del repo antes de empezar (el README de `cys` trae el ejemplo).
@@ -184,8 +184,9 @@ Para probar `cys` en un proyecto, desde cero, como usuario:
    `.cys/final-review.md`; la salida de las pruebas de cada tarea, en `.cys/task-N-tests.log`. Para
    cerrar con CHANGELOG y versión, usa `git-flow` en la rama del PR.
 
-**Qué agente hace cada tarea.** Antes de lanzar, `cys` muestra una tabla tarea → agente con el motivo
-de cada fila, y tú la confirmas o la corriges («la tarea 5, a `devops`»). Elige en este orden:
+**Qué agente hace cada tarea (solo en paralelo).** En modo ligero las implementa la propia sesión. En
+paralelo, antes de lanzar, `cys` muestra una tabla tarea → agente con el motivo de cada fila, y tú
+la confirmas o la corriges («la tarea 5, a `devops`»). Elige en este orden:
 
 1. La sección "Propiedad de archivos por rol" del archivo de contexto: la tarea va al rol dueño de la
    mayoría de sus archivos.
