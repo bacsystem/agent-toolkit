@@ -5,6 +5,25 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.9] - 2026-12-28
+
+`cys` anota el avance de una ejecución sin abrir agentes solo para eso (issue #69). Diseño en
+`docs/cys/specs/2026-12-28-cys-cheaper-bookkeeping-design.md` y plan en
+`docs/cys/plans/2026-12-28-cys-cheaper-bookkeeping.md`.
+
+### Añadido
+- `bin/run-state.js`: el script que escribe `.cys/state.json` y `.cys/progress.md`. Lo corren la sesión que lanza la ejecución, el agente que mergea cada tarea y el del handoff.
+- `cys`: al reanudar, se comprueba en git qué tareas pendientes ya están mergeadas. Si la ejecución se cortó entre el merge y su registro, la tarea se marca como hecha y no se repite. Si git no puede responder, se detiene con el error. Un estado escrito por la 0.7.8 o anterior se reanuda sin esta comprobación.
+
+### Cambiado
+- `cys`: si ninguna tarea falla, ya no se abre ningún agente dedicado al estado o al ledger. Para 10 tareas sin rondas de corrección son 32 agentes en vez de 72; el 32 es un cálculo, no una medición. Una tarea que falla abre uno solo, `record-<id>`.
+- `cys`: `.cys/state.json` se conserva si alguna tarea falló o se saltó, y se borra solo cuando todas están hechas. `/cys:run-plan` ofrece reintentar lo que falta; para descartarlo, borra el archivo.
+- `cys`: `.cys/state.json` ya no dice en qué fase va cada tarea, solo si está pendiente, hecha o fallida. Las fases se ven en `/workflows`.
+- `/cys:flow` y `/cys:run-plan`: la rutina de reintento automático no hace nada si hay una tarea fallida; ese reintento lo decide una persona. **Si ya creaste una rutina, reemplaza su texto por el nuevo**: con el anterior, y ahora que el estado se conserva, reintentaría la misma tarea fallida cada 15 minutos.
+
+### Corregido
+- `cys`: si una ejecución reanudada se cortaba otra vez, las tareas hechas en la primera aparecían como pendientes. Ahora se conservan.
+
 ## [0.7.8] - 2026-12-28
 
 ### Cambiado
