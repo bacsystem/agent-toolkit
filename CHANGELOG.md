@@ -15,8 +15,9 @@ retoma una ejecución que sigue viva (issue #74). Diseño en
 ### Corregido
 - `cys`: las ramas `task-<id>` que dejó un plan anterior podían mezclarse con una ejecución nueva. Ahora `/cys:flow` y `/cys:run-plan` se detienen antes de lanzar y las muestran en dos grupos: las mergeadas se borran juntas con una sola confirmación, y las que tienen trabajo sin mergear se borran o se renombran una por una. Nada se borra sin confirmar. `bin/run-state.js start` también se niega a empezar una ejecución nueva mientras quede alguna.
 - `cys`: el motor da una tarea por ya mergeada solo si su merge es posterior al inicio de esta ejecución (`baseSha`). Antes bastaba con que la rama ya estuviera mergeada, así que una rama vieja podía dar por hecha una tarea sin implementarla. El agente tampoco borra ya ramas vacías: las reutiliza.
-- `/cys:flow` y `/cys:run-plan`: la rutina de reintento podía lanzar una segunda ejecución mientras la primera seguía trabajando. Ahora no hace nada si hubo actividad en las últimas 2 horas. Si lanzas a mano, los comandos avisan de esa actividad y preguntan antes de seguir.
+- `/cys:flow` y `/cys:run-plan`: la rutina de reintento podía lanzar una segunda ejecución mientras la primera seguía trabajando. Ahora no hace nada si hubo actividad en las últimas 2 horas. Si lanzas a mano, los comandos avisan de esa actividad y preguntan antes de seguir. Lo vuelven a comprobar antes de tocar ramas y antes de borrar el estado anterior.
 - `/cys:run-plan`: cuando solo faltaba la revisión final, la rutina podía lanzarla dos veces. Ahora el estado se actualiza antes de empezarla, y cuenta como actividad reciente.
+- `cys`: el aviso de arranque ya no propone borrar `.cys/state.json` a mano: esa ejecución puede seguir viva, y `/cys:run-plan` lo comprueba antes.
 
 ### Cambiado
 - `/cys:flow` y `/cys:run-plan`: al empezar de cero o descartar una ejecución anterior, `.cys/state.json` se borra justo antes de escribir el nuevo. Si te detienes antes, no se pierde.

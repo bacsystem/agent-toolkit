@@ -133,15 +133,17 @@ calls `branches`. Without clashes there is no question. Otherwise:
    overwritten.
 3. Just before acting, call `branches` again and act only on the branches that
    are still at the commit the user saw.
-4. A clean worktree is removed without `--force`; one whose folder is gone is
-   pruned. One with uncommitted changes is never removed until the user has
+4. A clean worktree is removed without `--force`, also when its folder is gone:
+   `git worktree prune` would act on worktrees that nobody confirmed. One with uncommitted changes is never removed until the user has
    said what to do with them.
 5. Call `branches` once more. If a clash remains, or the user declined, do not
    launch and do not write the state.
 
 **Activity.** `/cys:run-plan` step 2 and `/cys:flow` step 3 call `activity`
 when `state.json` exists, before anything can change it. If it is active, say
-when and in which file, and ask before resuming or discarding.
+when and in which file, and ask before resuming or discarding. When the old
+state will be discarded, they check again before touching a branch and before
+deleting the file, because a routine can resume that run in the meantime.
 
 **Start fresh.** Deleting the old `state.json` moves to just before `start`, so
 that stopping at the branches question does not lose it. `/cys:flow` already

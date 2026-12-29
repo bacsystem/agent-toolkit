@@ -35,8 +35,10 @@ function hasUncommittedChanges(worktreePath) {
 }
 
 function inspectWorktree(worktreePath) {
-  const missing = !existsSync(worktreePath);
-  return { path: worktreePath, dirty: !missing && hasUncommittedChanges(worktreePath), missing };
+  if (!existsSync(worktreePath)) return { path: worktreePath, dirty: false, missing: true };
+  // Without its .git file, git would answer for the main repo: the content cannot be checked.
+  const isLinked = existsSync(path.join(worktreePath, '.git'));
+  return { path: worktreePath, dirty: !isLinked || hasUncommittedChanges(worktreePath), missing: false };
 }
 
 /** The local branches that stop a run from creating `task-<id>`, and whether their work is kept elsewhere. */

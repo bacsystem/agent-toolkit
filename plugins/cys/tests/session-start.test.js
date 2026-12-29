@@ -66,6 +66,7 @@ test('state.json: cuenta tareas hechas, fallidas y pendientes y manda a /cys:run
   });
   const text = briefing(dir, { home: noAgentsHome });
   assert.match(text, /Unfinished cys run: plan `2026-12-01-x\.md`, 2 tasks done, 1 failed, 2 pending/);
+  assert.doesNotMatch(text, /clear \.cys\/state\.json/, 'that run may still be alive');
   assert.doesNotMatch(text, /\/p\/docs/, 'solo el nombre del archivo, no la ruta completa');
   assert.match(text, /\/cys:run-plan/);
   assert.doesNotMatch(text, /No cys state/);

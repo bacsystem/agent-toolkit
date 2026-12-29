@@ -491,7 +491,7 @@ groups:
 
 | Group | What it means | What you are asked |
 |---|---|---|
-| Merged | Another local or remote-tracking branch, not itself a `task-<number>` one, has all its commits, and its worktree has no uncommitted changes: deleting it loses no commits | One confirmation to delete them all |
+| Merged | Another local or remote-tracking branch, not itself a `task-<number>` one, has all its commits, and its worktree has no uncommitted changes: deleting it loses no commits, but the files that git ignores in that worktree are deleted too | One confirmation to delete them all |
 | Unmerged | Everything else. A squash-merged branch can land here too, because git cannot recognize it | For each one, delete it or rename it to `old-<slug>-task-<id>` |
 
 Nothing is deleted or renamed without your confirmation, and a worktree with uncommitted changes
@@ -789,7 +789,10 @@ Source: [`diagrams/engine.mmd`](diagrams/engine.mmd) · rendered: [`diagrams/eng
 - The routine resumes a cut run between 2 hours and about 2 hours 15 minutes after its last
   activity, not right away.
 - A run launched by hand without `start` has no `baseSha`: an old unmerged `task-<id>` branch can
-  still bring its commits in, and a merged task that is sent again is done again.
+  still bring its commits in. There, and in a state written by cys 0.7.8 or earlier, a merged
+  task that is sent again is done again.
+- A `task-<id>` branch in the middle of a rebase is shown without its worktree. Git refuses to
+  delete it, so nothing is lost: finish or abort the rebase first.
 
 ## Reporting bugs & contributing
 

@@ -64,7 +64,8 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      pointed at that `planPath` to resume it before starting a new idea.
    - **Discard it and continue**: proceed with this new idea. Do not delete
      the file yet: tell them it will be deleted when this run writes its own
-     state (step 12).
+     state (step 12). Ask them to disable the auto-retry routine of that run
+     if it has one: it could resume the run during the design.
 
 4. **Create the integration branch and switch to it, before designing**:
    ask the user for `integration-branch` (suggest `feature/<slug of the
@@ -110,11 +111,17 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    `node REPO/bin/run-state.js branches <plan-path> <repo-path>`. If it fails, show its
    error and stop. If `clashes` is empty, go on without mentioning it. Otherwise nothing
    launches until they are settled:
+   - **If an old `state.json` is waiting to be discarded**, first run
+     `node REPO/bin/run-state.js activity <repo-path>` again: a routine may have resumed that
+     run meanwhile, and these branches would be in use. If it fails, or `latestAt` is later than
+     in the first check, stop and ask.
    - **Show two groups** by `group`. For each branch, its worktree if it has one, whether
      that worktree has uncommitted changes, and, for unmerged ones, its commits
      (`git -C <repo-path> log --oneline -10 <integration-branch>..<branch>`) and that it may
      come from a squash merge, which git cannot recognize.
-   - **Merged**: deleting them loses nothing. Offer to delete them, one confirmation for all.
+   - **Merged**: deleting them loses no commits. Offer to delete them, one confirmation for all.
+     If one has a worktree, say that the files that git ignores there, such as a `.env`, are
+     deleted too.
    - **Unmerged**: the user chooses to delete or rename, one by one. The new name is
      `old-<slug>-task-<id>`; if it is taken, pick another, never overwrite.
    - **Uncommitted changes**: ask first whether to commit or discard them, and never remove
@@ -123,7 +130,8 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    - **Just before acting**, run `branches` again and act only on the branches that still have
      the same `headSha`, `group` and `worktree`. If one changed, show it again and ask again.
      Free the worktree first: `git -C <repo-path> worktree remove <path>` without
-     `--force`, or `git -C <repo-path> worktree prune` if `missing` is `true`. Then
+     `--force`, also when `missing` is `true`. If git refuses, show its error and leave that
+     branch to the user. Then
      `git -C <repo-path> branch -D <branch>`, because `-d` refuses a branch merged
      elsewhere, or `git -C <repo-path> branch -m <branch> <new-name>`.
    - **Run `branches` once more.** If a clash remains or the user declined, do not launch and
@@ -200,8 +208,11 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
       step 7's JSON.
     - `maxConcurrency`: the cap chosen in step 9, or `null` without one.
 
-    If the user chose in step 3 to discard a leftover `state.json`, delete
-    that leftover file now: `start` refuses to overwrite one. Then run
+    If the user chose in step 3 to discard a leftover `state.json`,
+    first run `node REPO/bin/run-state.js activity <repo-path>` once more. If it
+    fails, or `latestAt` is later than in the first check, stop and ask: that run
+    may be alive again. Otherwise, delete that leftover file now: `start`
+    refuses to overwrite one. Then run
     `node REPO/bin/run-state.js start <repo-path>/.cys/run-start.json`.
     If `start` fails, show its error and do not launch.
 

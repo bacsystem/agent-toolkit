@@ -467,7 +467,10 @@ test('the block of old task branches confirms by group, rechecks, and never forc
   assert.match(block, /If one changed, show it again and ask again/);
   assert.match(block, /commit or discard them/);
   assert.match(block, /worktree remove <path>` without `--force`/);
-  assert.match(block, /worktree prune/);
+  assert.doesNotMatch(block, /worktree prune/, 'it would also drop the missing worktrees that nobody confirmed');
+  assert.match(block, /files that git ignores/);
+  assert.doesNotMatch(block, /loses nothing/);
+  assert.match(block, /If git refuses, show its error and leave that branch to the user/);
   assert.match(block, /branch -D/);
   assert.doesNotMatch(block, /git (?!-C <repo-path> )(worktree|branch|log)/, 'without -C, git acts on the repo of the session');
   assert.match(block, /If a clash remains or the user declined, do not launch and do not write the state\.$/);
@@ -522,5 +525,26 @@ for (const name of ['flow.md', 'run-plan.md']) {
   test(`${name} says to disable the routine when nobody can answer a merge permission`, () => {
     const afterRoutine = command(name).split('Folder: <repo-path>')[1];
     assert.match(afterRoutine, /more than 2 hours for a merge permission looks cut[^.]*disable the Routine/);
+  });
+}
+
+for (const name of ['flow.md', 'run-plan.md']) {
+  test(`${name} checks the activity again before it touches a branch and before it deletes the old state`, () => {
+    const text = command(name);
+    const activity = 'node REPO/bin/run-state.js activity <repo-path>';
+    const block = branchesBlock(name);
+    const recheck = block.indexOf(activity);
+    assert.ok(recheck >= 0 && recheck < block.indexOf('**Show two groups**'));
+    assert.match(block, /`latestAt` is later than in the first check[^.]*stop and ask/);
+
+    const afterBlock = text.slice(text.indexOf(block) + block.length);
+    const lastCheck = afterBlock.indexOf(activity);
+    assert.ok(lastCheck >= 0 && lastCheck < afterBlock.indexOf('delete that leftover file now'));
+  });
+
+  test(`${name} tells the user to disable the routine of a run they discard`, () => {
+    const text = command(name);
+    const advice = text.indexOf('disable the auto-retry routine of that run');
+    assert.ok(advice >= 0 && advice < text.indexOf('**Task branches of an earlier plan**'));
   });
 }

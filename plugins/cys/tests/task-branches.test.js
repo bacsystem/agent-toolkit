@@ -146,6 +146,15 @@ test('untracked files count even when the git config of the user hides them', ()
   assert.equal(only(dir).group, 'unmerged');
 });
 
+test('a folder that lost its .git file is not taken as clean: git would answer for the main repo', () => {
+  const { dir, git, addWorktree } = makeRepo();
+  git('branch', 'task-1');
+  const folder = addWorktree('task-1');
+  rmSync(path.join(folder, '.git'));
+  assert.deepEqual(only(dir).worktree, { path: folder, dirty: true, missing: false });
+  assert.equal(only(dir).group, 'unmerged');
+});
+
 test('a worktree whose folder is gone is reported as missing', () => {
   const { dir, git, addWorktree } = makeRepo();
   git('branch', 'task-1');
