@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, symlinkSync, unlinkSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -205,4 +205,157 @@ test('el JSON incluye parallelWidth del grafo remanente, para que los comandos d
 
 test('falla ruidosamente sin args', () => {
   assert.throws(() => execFileSync('node', [cli], { encoding: 'utf8', stdio: 'pipe' }));
+});
+
+function makeRun() {
+  const { dir, planPath } = makeFixtures();
+  const git = (...args) => execFileSync('git', [
+    '-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args,
+  ], { encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'feat/x');
+  git('commit', '-q', '--allow-empty', '-m', 'base');
+  mkdirSync(path.join(dir, '.cys'));
+  const statePath = path.join(dir, '.cys', 'state.json');
+  const save = (extra = {}) => writeFileSync(statePath, JSON.stringify({
+    planPath, repoPath: dir, integrationBranch: 'feat/x', baseSha: git('rev-parse', 'HEAD'),
+    tasks: { 1: { status: 'pending' }, 2: { status: 'pending' }, 3: { status: 'pending' } }, ...extra,
+  }));
+  const work = (id) => {
+    git('switch', '-q', '-c', `task-${id}`);
+    git('commit', '-q', '--allow-empty', '-m', `work ${id}`);
+    git('switch', '-q', 'feat/x');
+  };
+  const merge = (id) => git('merge', '-q', '--no-ff', '-m', `Merge branch 'task-${id}'`, `task-${id}`);
+  const remainder = () => spawnSync('node', [cli, planPath, statePath], { encoding: 'utf8' });
+  const idsLeft = () => JSON.parse(remainder().stdout).tasks.map((t) => t.id);
+  return { dir, planPath, statePath, git, save, work, merge, remainder, idsLeft, readState: () => JSON.parse(readFileSync(statePath, 'utf8')) };
+}
+
+for (const status of ['pending', 'failed']) {
+  test(`a ${status} task that git shows as merged is recovered, recorded and not repeated`, () => {
+    const run = makeRun();
+    run.save({ tasks: { 1: { status }, 2: { status: 'pending' }, 3: { status: 'pending' } } });
+    run.work(1);
+    run.merge(1);
+    assert.deepEqual(run.idsLeft(), [2, 3]);
+    assert.deepEqual(run.readState().tasks[1], { status: 'done', branch: 'task-1', headSha: run.git('rev-parse', 'task-1') });
+    assert.deepEqual(run.idsLeft(), [2, 3], 'a second resume gives the same answer');
+    assert.equal(
+      readFileSync(path.join(run.dir, '.cys', 'progress.md'), 'utf8'),
+      'Task 1: recovered on resume, merged but not recorded\n'
+    );
+  });
+}
+
+test('an old task-1 merged before baseSha, by another plan, is still pending', () => {
+  const run = makeRun();
+  run.work(1);
+  run.merge(1);
+  run.save();
+  assert.deepEqual(run.idsLeft(), [1, 2, 3]);
+});
+
+test('an unmerged branch, an empty branch and a missing branch stay pending', () => {
+  const run = makeRun();
+  run.save();
+  run.work(1);
+  run.git('branch', 'task-2');
+  assert.deepEqual(run.idsLeft(), [1, 2, 3]);
+});
+
+test('an empty branch created from an advanced integration tip is not taken as merged', () => {
+  const run = makeRun();
+  run.save();
+  run.work(1);
+  run.merge(1);
+  run.git('branch', 'task-2');
+  assert.deepEqual(run.idsLeft(), [2, 3]);
+});
+
+test('when every task was merged but not recorded, allDone is true', () => {
+  const run = makeRun();
+  run.save();
+  for (const id of [1, 2, 3]) {
+    run.work(id);
+    run.merge(id);
+  }
+  assert.equal(JSON.parse(run.remainder().stdout).allDone, true);
+});
+
+test('a git error or a baseSha outside the integration branch stops with an error', () => {
+  const run = makeRun();
+  run.git('switch', '-q', '--orphan', 'elsewhere');
+  run.git('commit', '-q', '--allow-empty', '-m', 'unrelated');
+  const unrelated = run.git('rev-parse', 'HEAD');
+  run.git('switch', '-q', 'feat/x');
+  const cases = [
+    [{ baseSha: unrelated }, /not merged into feat\/x/],
+    [{ baseSha: '--all' }, /baseSha must be a full commit hash, got "--all"/],
+    [{ integrationBranch: 'gone' }, /gone/],
+    [{ repoPath: '/does/not/exist' }, /\/does\/not\/exist/],
+  ];
+  for (const [extra, message] of cases) {
+    run.save(extra);
+    const before = run.readState();
+    const { status, stdout, stderr } = run.remainder();
+    assert.equal(status, 1, JSON.stringify(extra));
+    assert.equal(stdout, '');
+    assert.match(stderr, message);
+    assert.doesNotMatch(stderr, /\n\s+at /, 'one message, not a stack trace');
+    assert.deepEqual(run.readState(), before);
+  }
+  assert.equal(existsSync(path.join(run.dir, '.cys', 'progress.md')), false);
+});
+
+test('a state without baseSha, from 0.7.8 or earlier, resumes from the file alone', () => {
+  const run = makeRun();
+  run.save({ baseSha: undefined });
+  run.work(1);
+  run.merge(1);
+  assert.deepEqual(run.idsLeft(), [1, 2, 3]);
+});
+
+test('a task that is already done keeps its record', () => {
+  const run = makeRun();
+  const done = { status: 'done', branch: 'task-1', headSha: 'abc1234', concerns: 'slow query' };
+  run.save({ tasks: { 1: done, 2: { status: 'pending' }, 3: { status: 'pending' } } });
+  for (const id of [1, 2]) {
+    run.work(id);
+    run.merge(id);
+  }
+  assert.deepEqual(run.idsLeft(), [3]);
+  assert.deepEqual(run.readState().tasks[1], done);
+});
+
+test('a branch with commits added after its merge stays pending', () => {
+  const run = makeRun();
+  run.save();
+  run.work(1);
+  run.merge(1);
+  run.git('switch', '-q', 'task-1');
+  run.git('commit', '-q', '--allow-empty', '-m', 'not merged yet');
+  run.git('switch', '-q', 'feat/x');
+  assert.deepEqual(run.idsLeft(), [1, 2, 3]);
+});
+
+test('the recovered state is written to the path given, and refreshes updatedAt', () => {
+  const run = makeRun();
+  run.save({ updatedAt: 'stale' });
+  run.work(1);
+  run.merge(1);
+  const otherPath = path.join(run.dir, 'other-state.json');
+  renameSync(run.statePath, otherPath);
+  execFileSync('node', [cli, run.planPath, otherPath], { encoding: 'utf8' });
+  const state = JSON.parse(readFileSync(otherPath, 'utf8'));
+  assert.equal(state.tasks[1].status, 'done');
+  assert.match(state.updatedAt, /^\d{2}:\d{2}:\d{2}$/);
+  assert.equal(existsSync(run.statePath), false);
+});
+
+test('a merged branch nested under the name of a task is not that task', () => {
+  const run = makeRun();
+  run.save();
+  run.work('1/wip');
+  run.merge('1/wip');
+  assert.deepEqual(run.idsLeft(), [1, 2, 3]);
 });

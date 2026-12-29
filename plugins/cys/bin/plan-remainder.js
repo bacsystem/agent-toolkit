@@ -3,6 +3,8 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parsePlanWithDiagnostics } from '../src/plan-parser.js';
 import { buildGraphWithDiagnostics, computeParallelWidth } from '../src/graph-builder.js';
+import { findMergedTasks } from '../src/recover-merged.js';
+import { appendLedgerLines, localTime, writeStateFile } from '../src/run-state.js';
 
 const [, , planPath, stateJsonPath] = process.argv;
 if (!planPath || !stateJsonPath) {
@@ -14,7 +16,7 @@ const planText = readFileSync(planPath, 'utf8');
 const { tasks, warnings: parseWarnings } = parsePlanWithDiagnostics(planText);
 const { graph, warnings: graphWarnings } = buildGraphWithDiagnostics(tasks);
 
-const state = JSON.parse(readFileSync(stateJsonPath, 'utf8'));
+let state = JSON.parse(readFileSync(stateJsonPath, 'utf8'));
 // Comparación por ruta resuelta, no por string literal: un comando que compara "a ojo"
 // (LLM) puede juzgar dos formas de la misma ruta como equivalentes (relativa vs
 // absoluta, "./" adelante, separadores de Windows) y volver a invocar con un token
@@ -33,6 +35,28 @@ try {
 }
 if (!statePlanMatches) {
   console.error(`state.json is for a different plan ("${state.planPath}"), not "${planPath}"`);
+  process.exit(1);
+}
+
+function recordMergedTasks(savedState) {
+  const merged = findMergedTasks(savedState);
+  if (merged.length === 0) return savedState;
+  const entries = merged.map(({ id, headSha }) => [id, { status: 'done', branch: `task-${id}`, headSha }]);
+  const recovered = {
+    ...savedState,
+    updatedAt: localTime(),
+    tasks: { ...savedState.tasks, ...Object.fromEntries(entries) },
+  };
+  // Ledger first: a cut between the two writes can repeat a line, but never lose one.
+  appendLedgerLines(savedState.repoPath, merged.map(({ id }) => `Task ${id}: recovered on resume, merged but not recorded`));
+  writeStateFile(stateJsonPath, recovered);
+  return recovered;
+}
+
+try {
+  state = recordMergedTasks(state);
+} catch (error) {
+  console.error(`cannot recover merged tasks: ${error.message}`);
   process.exit(1);
 }
 

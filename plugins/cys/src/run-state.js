@@ -17,17 +17,17 @@ function assertField(isValid, name, expectation, value) {
   if (!isValid) throw new Error(`${name} must be ${expectation}, got ${JSON.stringify(value)}`);
 }
 
-function localTime() {
+export function localTime() {
   const now = new Date();
   return [now.getHours(), now.getMinutes(), now.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
 }
 
-function git(repoPath, ...args) {
+export function git(repoPath, ...args) {
   return execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
 // The full ref name: a branch called like an option, or like a tag, cannot be read as one.
-const branchRef = (branch) => `refs/heads/${branch}`;
+export const branchRef = (branch) => `refs/heads/${branch}`;
 
 function resolveBranch(repoPath, branch) {
   try {
@@ -37,7 +37,7 @@ function resolveBranch(repoPath, branch) {
   }
 }
 
-function assertMerged(repoPath, headSha, branch) {
+export function assertMerged(repoPath, headSha, branch) {
   try {
     git(repoPath, 'merge-base', '--is-ancestor', headSha, branchRef(branch));
   } catch (error) {
