@@ -215,7 +215,7 @@ need cys), the five stages, and the state of the folder the session opened
 in — an interrupted run (`.cys/state.json`), open items in `.cys/pending.md`,
 a spec without a plan or a plan not yet run under `docs/cys/`, whether a
 project context file exists, and how many [team agents](#team-agents) are
-installed (`agents: 5/8 installed`, naming the missing ones). For that count
+installed (`agents: 5/9 installed`, naming the missing ones). For that count
 it reads the `name` of the files in `~/.claude/agents/` and in the project's
 `.claude/agents/`. It writes nothing.
 Claude Code has no switch for a single plugin hook: to silence it, disable
@@ -494,7 +494,7 @@ task, the first rule that matches wins:
    file: the task goes to the role that owns most of its `Files`. The registry's
    aliases translate role names (`backend-dev-2` → `java-dev`); an installed agent
    that is not in the registry can be named directly. A role that does not write code
-   (`qa`, `architect`, `po`, `tech-lead`) never implements: its task goes on to rule 2.
+   (`qa`, `architect`, `po`, `tech-lead`, `security-reviewer`) never implements: its task goes on to rule 2.
 2. **Stack.** The registry's `signals`, matched against the task's `Files` and the
    repo tree. The tree alone never sends a docs-only task to a developer, and when it
    fits several developers the task runs generic.
@@ -523,7 +523,8 @@ The registry is [`agents.json`](agents.json), one entry per file in `agents/`:
 "go-dev": { "role": "developer", "signals": ["go.mod", "**/*.go"], "aliases": ["go-dev*"] }
 ```
 
-- `role`: `developer`, `devops`, `reviewer`, `architect`, `po` or `tech-lead`.
+- `role`: `developer`, `devops`, `reviewer`, `security`, `architect`, `po` or `tech-lead`.
+  The first installed `reviewer` checks every task; `security` takes no part in a run.
 - `signals`: globs that identify its stack.
 - `companionSignals` (optional): globs that count only when the repo or the task already
   matches one of its `signals`, such as `**/*.tsx` for `nextjs-dev`.

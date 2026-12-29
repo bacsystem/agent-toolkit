@@ -163,7 +163,7 @@ test('an ownership tie with a role that does not implement goes to the one that 
 });
 
 test('an owner that does not implement leaves the task to the stack, and the reason says so', () => {
-  for (const role of ['qa', 'architect', 'po', 'tech-lead']) {
+  for (const role of ['qa', 'architect', 'po', 'tech-lead', 'security-reviewer']) {
     const { agent, reason } = assignOne(['src/test/java/ATest.java'], { ownership: ownershipOf(`${role} → src/test/java`) });
     assert.equal(agent, 'java-dev', role);
     assert.equal(reason, `context file: ${role} owns 1/1 files but does not implement; stack: java-dev signals match 1/1 files`);
@@ -174,6 +174,12 @@ test('an owner that does not implement, on files without a stack, gives generic'
   const { agent, reason } = assignOne(['docs/guide.md'], { ownership: ownershipOf('po → docs') });
   assert.equal(agent, null);
   assert.equal(reason, 'context file: po owns 1/1 files but does not implement; no stack signal');
+});
+
+test('security-reviewer audits the whole system: it never takes the per-task review from qa', () => {
+  const reviewerWith = (installed) => assignAgents({ tasks: [], registry, ownership: new Map(), installed, repoFiles: [] }).reviewer;
+  assert.equal(reviewerWith(['security-reviewer', 'qa']), 'qa');
+  assert.equal(reviewerWith(['security-reviewer']), null);
 });
 
 test('an owner that does not implement and is not installed is still not an implementer', () => {

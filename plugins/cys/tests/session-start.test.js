@@ -206,12 +206,12 @@ test('invocado a través de una ruta con symlink también imprime el resumen', (
 test('cuenta los agentes del registro instalados en el home y en el proyecto, sin repetir', () => {
   const home = repo({ '.claude/agents/java-dev.md': agentFile('java-dev'), '.claude/agents/qa.md': agentFile('qa'), '.claude/agents/not-in-registry.md': agentFile('not-in-registry') });
   const dir = repo({ '.claude/agents/devops.md': agentFile('devops'), '.claude/agents/java-dev.md': agentFile('java-dev') });
-  assert.match(briefing(dir, { home }), /^- agents: 3\/8 installed \(missing: architect, go-dev, nextjs-dev, po, tech-lead\)$/m);
+  assert.match(briefing(dir, { home }), /^- agents: 3\/9 installed \(missing: architect, go-dev, nextjs-dev, po, security-reviewer, tech-lead\)$/m);
 });
 
 test('sin carpetas de agentes: 0 instalados, en su línea tras el estado y sin contar como estado de cys', () => {
   const text = briefing(repo({ 'CLAUDE.md': '# x' }), { home: noAgentsHome });
-  assert.match(text, /- No cys state in this repo\.\n- agents: 0\/8 installed \(missing: [^\n]+\)\n\nFull index and rules/);
+  assert.match(text, /- No cys state in this repo\.\n- agents: 0\/9 installed \(missing: [^\n]+\)\n\nFull index and rules/);
 });
 
 test('con todos los agentes instalados no hay lista de faltantes', () => {
@@ -224,12 +224,12 @@ test('con todos los agentes instalados no hay lista de faltantes', () => {
 test('como comando: busca los agentes en el home del usuario', () => {
   const home = repo({ '.claude/agents/qa.md': agentFile('qa') });
   const stdout = execFileSync(process.execPath, [script], { cwd: repo(), env: { ...process.env, HOME: home }, encoding: 'utf8' });
-  assert.match(JSON.parse(stdout).hookSpecificOutput.additionalContext, /agents: 1\/8 installed/);
+  assert.match(JSON.parse(stdout).hookSpecificOutput.additionalContext, /agents: 1\/9 installed/);
 });
 
 test('cuenta un agente por el nombre que declara, no por el del archivo', () => {
   const home = repo({ '.claude/agents/backend.md': agentFile('java-dev'), '.claude/agents/qa.md': agentFile('other') });
-  assert.match(briefing(repo(), { home }), /^- agents: 1\/8 installed \(missing: [^)]*\bqa\b/m);
+  assert.match(briefing(repo(), { home }), /^- agents: 1\/9 installed \(missing: [^)]*\bqa\b/m);
 });
 
 test('sin el registro de agentes (instalación incompleta) el resumen sale igual, sin esa línea', () => {
