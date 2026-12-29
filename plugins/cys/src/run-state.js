@@ -1,7 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { branchRef, git } from './git.js';
+import { findTaskBranches } from './preflight.js';
 import { formatDuration, hhmmssToSeconds } from './time.js';
 
 const SHA_RE = /^[0-9a-f]{7,64}$/;
@@ -21,13 +22,6 @@ export function localTime() {
   const now = new Date();
   return [now.getHours(), now.getMinutes(), now.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
 }
-
-export function git(repoPath, ...args) {
-  return execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-}
-
-// The full ref name: a branch called like an option, or like a tag, cannot be read as one.
-export const branchRef = (branch) => `refs/heads/${branch}`;
 
 function resolveBranch(repoPath, branch) {
   try {
@@ -116,6 +110,13 @@ function pendingEntryOf({ status, reason, previousFailure } = {}) {
   return failure === undefined ? { status: 'pending' } : { status: 'pending', previousFailure: failure };
 }
 
+// A task whose branch already exists would reuse the commits of another run.
+function assertNoTaskBranches(repoPath, taskIds) {
+  const names = findTaskBranches(repoPath, taskIds).map(({ branch }) => branch);
+  if (names.length === 0) return;
+  throw new Error(`task branches from an earlier run already exist in ${repoPath}: ${names.join(', ')}. Delete or rename them first`);
+}
+
 export function startRun(input, { resume = false, now = localTime() } = {}) {
   assertRunInput(input);
   const { planPath, repoPath, integrationBranch, agents, taskIds } = input;
@@ -124,6 +125,7 @@ export function startRun(input, { resume = false, now = localTime() } = {}) {
     throw new Error(`${statePath} already exists: resume that run with --resume, or delete the file to start over`);
   }
   const branchTip = resolveBranch(repoPath, integrationBranch);
+  if (!resume) assertNoTaskBranches(repoPath, taskIds);
   const previous = resume ? readResumableState(input) : { baseSha: branchTip, tasks: {} };
 
   const isDone = (id) => previous.tasks[id]?.status === 'done';

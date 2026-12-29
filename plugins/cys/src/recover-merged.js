@@ -1,4 +1,5 @@
-import { assertMerged, branchRef, git } from './run-state.js';
+import { branchRef, git } from './git.js';
+import { assertMerged } from './run-state.js';
 
 const FULL_SHA_RE = /^[0-9a-f]{40,64}$/;
 
