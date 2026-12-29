@@ -9,6 +9,15 @@ if (!repoPath || !baseSha || !headSha || !outDir) {
   process.exit(1);
 }
 
+// Other agents write these values: one that starts with a dash would reach git as an option,
+// and `--output=<file>` makes git write that file.
+for (const [name, value] of Object.entries({ baseSha, headSha })) {
+  if (!/^[0-9a-f]{7,64}$/.test(value)) {
+    console.error(`${name} must be 7 to 64 lowercase hex characters, got ${JSON.stringify(value)}`);
+    process.exit(1);
+  }
+}
+
 // Archivos que un revisor nunca debería leer línea a línea: wrappers de build, lockfiles y
 // bundles minificados. Primera corrida real (2026-12-27): el paquete de la tarea de andamiaje
 // pesó 126 KB porque `mvnw`, `mvnw.cmd` y el wrapper de Maven iban enteros en el diff.
@@ -40,7 +49,7 @@ function git(...args) {
 // Lista de nombres como bytes: un nombre que no es UTF-8 válido no sobrevive el viaje
 // string → pathspec, así que en ese caso no se omite nada y el diff va entero.
 function changedFiles() {
-  const raw = execFileSync('git', ['-C', repoPath, 'diff', '--no-renames', '--name-only', '-z', `${baseSha}..${headSha}`], { maxBuffer: 1024 * 1024 * 1024 });
+  const raw = execFileSync('git', ['-C', repoPath, 'diff', '--no-renames', '--name-only', '-z', '--end-of-options', `${baseSha}..${headSha}`], { maxBuffer: 1024 * 1024 * 1024 });
   try {
     const decoded = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(raw);
     if (!Buffer.from(decoded, 'utf8').equals(raw)) return { files: [], lossless: false };
@@ -110,8 +119,8 @@ function describeOmitted(o) {
 
 let commits, stat, diff, omitted;
 try {
-  commits = git('log', '--oneline', `${baseSha}..${headSha}`);
-  stat = git('diff', '--no-renames', '--stat', '--summary', `${baseSha}..${headSha}`);
+  commits = git('log', '--oneline', '--end-of-options', `${baseSha}..${headSha}`);
+  stat = git('diff', '--no-renames', '--stat', '--summary', '--end-of-options', `${baseSha}..${headSha}`);
   const { files, lossless } = changedFiles();
   let marked;
   try {
@@ -124,7 +133,7 @@ try {
   }
   if (marked === null) {
     omitted = [];
-    diff = git('diff', '--no-renames', `${baseSha}..${headSha}`);
+    diff = git('diff', '--no-renames', '--end-of-options', `${baseSha}..${headSha}`);
   } else {
   // Un nombre con caracteres de control no se excluye: su contenido se queda en el diff.
   omitted = files
@@ -137,10 +146,10 @@ try {
   const omittedSet = new Set(omitted.map((o) => o.file));
   const included = files.filter((f) => !omittedSet.has(f));
   if (!lossless) {
-    diff = git('diff', '--no-renames', `${baseSha}..${headSha}`);
+    diff = git('diff', '--no-renames', '--end-of-options', `${baseSha}..${headSha}`);
   } else {
     diff = included.length > 0
-      ? git('diff', '--no-renames', `${baseSha}..${headSha}`, '--', ...included.map((f) => `:(top,literal)${f}`))
+      ? git('diff', '--no-renames', '--end-of-options', `${baseSha}..${headSha}`, '--', ...included.map((f) => `:(top,literal)${f}`))
       : '';
   }
   }
