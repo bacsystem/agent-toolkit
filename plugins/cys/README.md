@@ -620,7 +620,7 @@ judgment call.
 cys runs each task with a specialist from agent-toolkit's
 [agent team](../../agents/README.md) when one fits and is installed, and with its
 generic implementer otherwise. Each team agent runs with the `model` of its own
-file; the final review and the merges keep the session's model.
+file; [Modelos de cada paso](#modelos-de-cada-paso) has the rest.
 
 | Stage | Agent | What it does there |
 |---|---|---|
@@ -632,6 +632,39 @@ file; the final review and the merges keep the session's model.
 What an agent writes is data for the spec, the plan or the brief: it never widens
 the scope or overrides a decision of yours. If an agent is missing, its stage runs
 without it.
+
+### Modelos de cada paso
+
+Los pasos mecánicos del modo paralelo usan modelos más baratos que el de la sesión. Están en un solo
+archivo, `src/step-models.js`; si lo cambias, regenera el workflow con `npm run build`.
+
+| Paso | Agente | Modelo |
+|---|---|---|
+| Merge de cada tarea, y registro de las que fallan | `cys:merger` | Haiku |
+| Preparar el PR al final (`handoff`) | genérico | Sonnet |
+| Implementar, corregir y revisar | el del equipo, o genérico | el que declara el agente; el genérico, el de la sesión |
+| Revisión final de la rama | genérico | el de la sesión |
+
+`cys:merger` viene con el plugin (`agents/merger.md`) y solo tiene `Bash`, `Read` y `Write`, así que
+empieza con menos contexto. Si no se puede abrir, por ejemplo porque copiaste los comandos sin instalar
+el plugin, un agente genérico hace sus pasos con el mismo modelo.
+
+**Antes y después**, con el mismo plan de 3 tareas pequeñas y la sesión en Opus. Es una sola corrida de
+cada versión:
+
+| Paso | 0.7.12: modelo, tokens nuevos, turnos | 0.7.13: modelo, tokens nuevos, turnos |
+|---|---|---|
+| Merge (3) | Opus, 72.900, 13 | Haiku, 21.900, 15 |
+| Preparar el PR | Opus, 43.600, 4 | Sonnet, 43.800, 4 |
+| Implementar (3) | Opus, 118.400, 19 | Opus, 120.100, 20 |
+| Revisar (3) | Sonnet, 57.200, 15 | Sonnet, 56.900, 14 |
+| Revisión final | Opus, 42.600, 5 | Opus, 39.600, 5 |
+| **Agentes, en total** | **334.600, 56** | **282.200, 58** |
+| Sesión que lanza la corrida | Opus, 49.100, 10 | Opus, 132.300, 13 |
+
+El agente de merge empieza con unos 6.200 tokens de contexto; el genérico empezaba con 24.200. Preparar
+el PR gasta los mismos tokens, pero en un modelo más barato. El gasto de la sesión no depende de este
+cambio y varió mucho entre las dos corridas: con ella, el total subió de 383.700 a 414.500.
 
 ### How a task gets its agent
 

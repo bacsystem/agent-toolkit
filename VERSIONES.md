@@ -5,6 +5,7 @@ Resumen de cada versión publicada, de la más nueva a la más antigua. El detal
 
 | Versión | Fecha | Resumen |
 |---|---|---|
+| [`v0.7.13`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.13) | 2026-12-29 | El modo paralelo de `cys` hace los merges en un agente pequeño con Haiku y prepara el PR con Sonnet: los merges gastan un 70 % menos de tokens |
 | [`v0.7.12`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.12) | 2026-12-29 | `cys` tiene un modo ligero para planes pequeños, en la misma sesión y con un solo revisor, y recomienda qué modo usar con su gasto estimado |
 | [`v0.7.11`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.11) | 2026-12-29 | `cys` ignora las tareas de ejemplo dentro de bloques de código, calcula bien el ancho paralelo y el tiempo total y, al reanudar, conserva las notas de las tareas terminadas. **Termina las ejecuciones en curso antes de actualizar** |
 | [`v0.7.10`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.10) | 2026-12-28 | `cys` pregunta qué hacer con las ramas `task-N` de un plan anterior, y la rutina de reintento no retoma una ejecución con actividad en las últimas 2 horas. **Hay que reemplazar el texto de las rutinas ya creadas** |
