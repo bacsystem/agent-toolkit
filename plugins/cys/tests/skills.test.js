@@ -720,6 +720,8 @@ test('cys:design recognizes an idea, a story or an issue before its first questi
   }
   assert.match(text, /only mentions an issue in passing/);
   assert.match(text, /Say in one line what you took it as/);
+  // A trial session read the issue with a command of its own, without the url that tells a PR apart.
+  assert.match(text, /read `references\/entry\.md` before you run `gh`/);
 });
 
 test('entry.md reads the issue with exact commands, and only digits reach the shell', () => {
