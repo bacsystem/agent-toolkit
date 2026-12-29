@@ -586,6 +586,16 @@ for (const name of ['flow.md', 'run-plan.md']) {
   });
 }
 
+for (const name of ['flow.md', 'run-plan.md']) {
+  test(`${name} launches the engine by its name, and never pastes the script`, () => {
+    const text = command(name).replace(/\s+/g, ' ');
+    const launch = text.slice(text.indexOf('**Launch**'));
+    const [byName, byPath] = ['`name`: `cys:parallel-plan-executor`', 'scriptPath'].map((part) => launch.indexOf(part));
+    assert.ok(byName >= 0 && byName < byPath, 'the path is only for commands without the plugin');
+    assert.match(launch, /Never pass the script's text/);
+  });
+}
+
 test('run-plan.md resumes a light run in its own mode, and shows its uncommitted files before going on', () => {
   const text = command('run-plan.md');
   assert.match(text, /keeps the `mode` of its `state\.json`/);

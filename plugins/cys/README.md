@@ -665,7 +665,8 @@ cada versión:
 El agente de merge empieza con unos 6.200 tokens de contexto; el genérico empezaba con 24.200. Preparar
 el PR gasta los mismos tokens, pero en un modelo más barato. Con la sesión,
 el total subió de 383.700 a 414.500, por algo ajeno a este cambio: Claude Code rechazó la ruta del
-`Workflow`, y la sesión volvió a escribir el script entero para lanzarlo.
+`Workflow`, y la sesión volvió a escribir el script entero para lanzarlo. Desde la 0.7.13 los comandos
+lo lanzan por su nombre, que no tiene ese problema.
 
 ### How a task gets its agent
 

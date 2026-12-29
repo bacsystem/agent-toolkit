@@ -241,7 +241,11 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
     path, `<repo-path>` and `<integration-branch>`, and end here: the rest
     of this command is for parallel mode. In parallel mode, call the
     `Workflow` tool with:
-   - `scriptPath`: `REPO/workflows/parallel-plan-executor.js`
+   - `name`: `cys:parallel-plan-executor`. Only if that name does not exist, because these
+     commands were copied by hand without the plugin, use `scriptPath`:
+     `REPO/workflows/parallel-plan-executor.js` instead. Claude Code rejects a path outside the
+     session's folders: ask the user to add that folder with `/add-dir`, and try again. Never pass the script's text
+     as `script`: it costs tens of thousands of tokens.
    - `args`: `{ tasks, graph, planPath, repoPath, integrationBranch,
      executorPath: REPO, openPr, pr, mergeAuthorization, maxConcurrency, agents }`
      (omit the optional ones not provided).

@@ -50,7 +50,11 @@ the first turn, cached or not.
 6. **A merge that did not happen fails its task.** The merger can report
    `NOT_MERGED`, and a `MERGED` that the record script denies counts as the same.
    Before, such a task ended as done and the tasks that need it started.
-7. **Nothing else changes:** the other prompts, the merge permissions, the behavior on
+7. **The commands launch the workflow by name,** `cys:parallel-plan-executor`. In
+   both trials `Workflow` rejected the path of the script, which is outside the
+   session's folders; in the second one the session pasted the whole script. The
+   path stays only for commands copied by hand. Added by the owner after the trial.
+8. **Nothing else changes:** the other prompts, the merge permissions, the behavior on
    a conflict, and the models of the team agents.
 
 ## Error handling

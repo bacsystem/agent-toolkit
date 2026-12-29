@@ -286,7 +286,11 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 12. **Launch**. In light mode, invoke the `cys:light` skill with `<plan-path>`, `<repo-path>` and
     `<integration-branch>`, and end here: the rest of this command is for parallel mode. In
     parallel mode, invoke the `Workflow` tool with:
-    - `scriptPath`: `<REPO>/workflows/parallel-plan-executor.js`
+    - `name`: `cys:parallel-plan-executor`. Only if that name does not exist, because these
+      commands were copied by hand without the plugin, use `scriptPath`:
+      `<REPO>/workflows/parallel-plan-executor.js` instead. Claude Code rejects a path outside the
+      session's folders: ask the user to add that folder with `/add-dir`, and try again. Never pass the script's text
+      as `script`: it costs tens of thousands of tokens.
     - `args`: if `allDone` was `true`, `{ tasks: [], graph: {}, planPath, repoPath, integrationBranch, executorPath: <REPO>, finishOnly: true, openPr, pr }` (no `mergeAuthorization`/`maxConcurrency`/`agents` — nothing runs in this mode; `openPr` is asked now, as in step 8, and `pr.base` is `<base-branch>` unless the user named another). Otherwise,
       `{ tasks, graph, planPath, repoPath, integrationBranch, executorPath: <REPO>, openPr, pr, mergeAuthorization, maxConcurrency, agents }`
       (executorPath is REPO — the workflow invokes REPO/bin scripts by exact path;
