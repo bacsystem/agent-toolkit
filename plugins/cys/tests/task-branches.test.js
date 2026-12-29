@@ -11,8 +11,9 @@ import { addSubmodule } from './fixtures/submodule.js';
 
 const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'run-state.js');
 
-function makeRepo() {
-  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'task-branches-')));
+function makeRepo(name = 'repo') {
+  const dir = path.join(realpathSync(mkdtempSync(path.join(tmpdir(), 'task-branches-'))), name);
+  mkdirSync(dir);
   const git = (...args) => execFileSync('git', [
     '-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args,
   ], { encoding: 'utf8' }).trim();
@@ -171,6 +172,38 @@ test('a branch that differs only in case clashes: on macOS and Windows git takes
   const { dir, git } = makeRepo();
   git('branch', 'Task-1');
   assert.equal(only(dir).branch, 'Task-1');
+});
+
+test('the worktree is found when the path of the repo has a line break', () => {
+  const { dir, git, addWorktree } = makeRepo('two\nlines');
+  git('branch', 'task-1');
+  const folder = addWorktree('task-1');
+  writeFileSync(path.join(folder, 'new.txt'), 'x');
+  const clash = only(dir);
+  assert.deepEqual([clash.group, clash.worktree], ['unmerged', { path: folder, dirty: true, missing: false }]);
+});
+
+test('with a git older than 2.36, which has no `worktree list -z`, the worktree is found too', () => {
+  const { dir, git, addWorktree } = makeRepo();
+  git('branch', 'task-1');
+  const folder = addWorktree('task-1');
+  const bin = mkdtempSync(path.join(tmpdir(), 'old-git-'));
+  const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  const script = `#!/bin/sh\ncase "$*" in *"worktree list"*-z*) echo "error: unknown switch" >&2; exit 129;; esac\nexec "${realGit}" "$@"\n`;
+  writeFileSync(path.join(bin, 'git'), script, { mode: 0o755 });
+  const originalPath = process.env.PATH;
+  process.env.PATH = `${bin}${path.delimiter}${originalPath}`;
+  try {
+    assert.equal(only(dir).worktree.path, folder);
+  } finally {
+    process.env.PATH = originalPath;
+  }
+});
+
+test('a remote copy that differs only in case does not count as another place either', () => {
+  const { dir, git, commitOn } = makeRepo();
+  git('update-ref', 'refs/remotes/origin/Task-1', commitOn('task-1'));
+  assert.equal(only(dir).group, 'unmerged');
 });
 
 test('the copy of the branch in a remote whose name has a slash does not count either', () => {

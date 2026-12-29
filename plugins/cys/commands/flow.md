@@ -129,6 +129,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    - **To delete** a branch with a worktree, say before the confirmation that the files that
      git ignores there, such as a `.env`, are deleted too. If `dirty` is `true`, say that its
      uncommitted changes would be lost too, and offer to rename it instead, which keeps them.
+     If it also has submodules, say that their commits that were not pushed would be lost.
      Then run `git -C <repo-path> worktree remove <path>`, also when `missing` is `true`.
      Only if the user confirms that loss, add `--force`, never twice. Last,
      `git -C <repo-path> branch -D <branch>`, because `-d` refuses a branch merged elsewhere.

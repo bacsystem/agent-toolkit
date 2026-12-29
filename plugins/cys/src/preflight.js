@@ -21,10 +21,25 @@ function refsHolding(repoPath, headSha) {
   return linesOf(refs).filter((ref) => !NOT_A_HOLDER_RE.test(ref));
 }
 
+const GIT_USAGE_ERROR = 129;
+
+// A path can have line breaks, and only `-z` keeps them apart from the end of a line.
+function worktreeRecords(repoPath) {
+  try {
+    return { output: git(repoPath, 'worktree', 'list', '--porcelain', '-z'), separator: '\0' };
+  } catch (error) {
+    // git older than 2.36 does not have `-z` here.
+    if (error.status !== GIT_USAGE_ERROR) throw error;
+    return { output: git(repoPath, 'worktree', 'list', '--porcelain'), separator: '\n' };
+  }
+}
+
 function listWorktrees(repoPath) {
-  return git(repoPath, 'worktree', 'list', '--porcelain').split('\n\n').map((entry) => {
-    const lines = entry.split('\n');
-    const valueOf = (key) => lines.find((line) => line.startsWith(`${key} `))?.slice(key.length + 1);
+  const { output, separator } = worktreeRecords(repoPath);
+  // With `-z` the output ends in a separator, which leaves an empty entry.
+  return output.split(separator.repeat(2)).filter((entry) => entry !== '').map((entry) => {
+    const fields = entry.split(separator);
+    const valueOf = (key) => fields.find((field) => field.startsWith(`${key} `))?.slice(key.length + 1);
     return { ref: valueOf('branch'), path: valueOf('worktree') };
   });
 }

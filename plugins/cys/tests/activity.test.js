@@ -130,6 +130,14 @@ test('a worktree counts when .worktrees is a link to another folder', () => {
   assert.deepEqual([activityOf(dir).active, activityOf(dir).path], [true, '.worktrees/task-1/src/deep/a.js']);
 });
 
+test('a worktree counts when the repo path is written in another letter case', (t) => {
+  const { dir, touch } = makeRun();
+  const otherCase = path.join(path.dirname(dir), path.basename(dir).toUpperCase());
+  if (!existsSync(otherCase)) return t.skip('this disk tells upper from lower case');
+  touch('.worktrees/task-1/src/deep/a.js', 5);
+  assert.equal(activityOf(otherCase).path, '.worktrees/task-1/src/deep/a.js');
+});
+
 test('a registered worktree whose folder is gone is skipped', () => {
   const { dir } = makeRun();
   renameSync(path.join(dir, '.worktrees', 'task-1'), path.join(dir, 'moved-away'));

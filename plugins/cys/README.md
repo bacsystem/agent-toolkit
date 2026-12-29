@@ -370,7 +370,7 @@ plan. If that happens:
 | A merge comes back `CONFLICT` with no real git conflict | Almost always the permission classifier asking for explicit authorization — see Step 4. |
 | The run stops partway through | It's recoverable: run `/cys:run-plan` again with the same plan, repo and branch. See [Run state and resuming](#run-state-and-resuming). |
 | `state.json already exists` | An earlier run did not finish every task. Resume it or discard it: see [Run state and resuming](#run-state-and-resuming). |
-| `task branches from an earlier run already exist in …` | A new run needs the names `task-<id>`, and the branches listed in the message have them. Delete or rename them, or launch with `/cys:run-plan`, which shows what each one holds and asks: see [Old task branches](#old-task-branches). |
+| `task branches from an earlier run already exist in …` | Una corrida nueva necesita los nombres `task-<id>`, y las ramas que lista el mensaje ya los usan. Bórralas o renómbralas, o lanza con `/cys:run-plan`, que muestra qué contiene cada una y pregunta: ver [Ramas de tareas anteriores](#ramas-de-tareas-anteriores). |
 | The agent takes several minutes "doing nothing" when the first task starts | Normal — the first `implement` includes setting up the project's environment; you'll see the progress notice as soon as it's done. |
 
 ### Manual invocation (reference)
@@ -469,7 +469,7 @@ the file remains and you choose:
   service that is down), fix it first: the reason is in `state.json`.
 - **Discard it**: delete `.cys/state.json`. Your branches and commits are not touched, so the
   next run will ask about the `task-<id>` branches that remain (see
-  [Old task branches](#old-task-branches)).
+  [Ramas de tareas anteriores](#ramas-de-tareas-anteriores)).
 
 **A resume checks git first.** If a run is cut after a merge but before its record,
 `bin/plan-remainder.js` finds the merge commit of `task-<id>` made since `baseSha`, marks
@@ -479,44 +479,44 @@ to what was merged, so don't delete or move those branches before resuming. A st
 0.7.8 or earlier has no `baseSha`: it resumes without this check.
 
 The auto-retry routine that the commands offer does nothing when a task is `failed`: that
-retry is your decision. It also does nothing while the run [may still be alive](#a-live-run).
+retry is your decision. It also does nothing while the run [may still be alive](#una-corrida-viva).
 
-#### Old task branches
+#### Ramas de tareas anteriores
 
-Every plan names its branches `task-1`, `task-2`… so the ones an earlier plan left behind would
-get mixed into a new run. Before a **new** run writes its state, `/cys:flow` and `/cys:run-plan`
-look for local branches named `task-<id>`, or nested under it (`task-1/wip`), for the ids of the
-plan. If there are none, they ask nothing. Otherwise the launch stops and shows them in two
-groups:
+Cada plan llama a sus ramas `task-1`, `task-2`…, así que las que dejó un plan anterior se
+mezclarían con una corrida nueva. Antes de que una corrida **nueva** escriba su estado, `/cys:flow` y
+`/cys:run-plan` buscan ramas locales llamadas `task-<id>`, o anidadas en ellas (`task-1/wip`), para
+los ids del plan. Si no hay ninguna, no preguntan nada. Si las hay, no se lanza la corrida y se
+muestran en dos grupos:
 
-| Group | What it means | What you are asked |
+| Grupo | Qué significa | Qué se te pregunta |
 |---|---|---|
-| Merged | Another local or remote-tracking branch, not itself a `task-<number>` one, has all its commits, and its worktree has no uncommitted changes: deleting it loses no commits | One confirmation to delete them all |
-| Unmerged | Everything else. A squash-merged branch can land here too, because git cannot recognize it | For each one, delete it or rename it to `old-<slug>-task-<id>` |
+| Mergeadas | Otra rama, local o de seguimiento remoto, que no sea a su vez una `task-<número>`, tiene todos sus commits, y su worktree no tiene cambios sin guardar: borrarla no pierde commits | Una sola confirmación para borrarlas todas |
+| Sin mergear | Todas las demás. Una rama mergeada con squash también puede caer aquí, porque git no la reconoce | Una por una: borrarla o renombrarla a `old-<slug>-task-<id>` |
 
-Nothing is deleted or renamed without your confirmation. Deleting a branch also removes its
-worktree, with the files that git ignores there, such as a `.env`. If it has uncommitted changes,
-you are told that they would be lost, and renaming is offered instead. Renaming a branch moves its worktree to
-`.worktrees/old-<slug>-task-<id>` with everything in it. If you decline, nothing launches.
+Nada se borra ni se renombra sin tu confirmación. Borrar una rama quita también su worktree, con los
+archivos que git ignora ahí, como un `.env`. Si tiene cambios sin guardar, se te avisa de que se
+perderían y se te ofrece renombrarla. Renombrar una rama mueve su worktree a
+`.worktrees/old-<slug>-task-<id>` con todo su contenido. Si no aceptas, no se lanza nada.
 
-`bin/run-state.js start` checks again by itself: while one of those branches remains, it refuses
-to start a new run and writes nothing. A resumed run is not checked, because the branches are its
-own.
+`bin/run-state.js start` lo vuelve a comprobar por su cuenta: mientras quede una de esas ramas, se
+niega a iniciar una corrida nueva y no escribe nada. Una corrida reanudada no se comprueba, porque
+las ramas son suyas.
 
-#### A live run
+#### Una corrida viva
 
-`state.json` also exists while a run is working, so both commands check for recent activity as
-soon as they find one. If something changed less than **2 hours** ago, they say when and in which
-file, and ask whether to go on or stop. The question also appears when the run ended a short time
-ago with failed tasks; if you know it is over, go on.
+`state.json` también existe mientras una corrida trabaja, así que los dos comandos comprueban si hay
+actividad reciente en cuanto lo encuentran. Si algo cambió hace menos de **2 horas**, dicen cuándo y
+en qué archivo, y preguntan si seguir o parar. La pregunta también aparece cuando la corrida terminó
+hace poco con tareas fallidas; si sabes que ya acabó, sigue adelante.
 
-| Counts as activity | Does not count |
+| Cuenta como actividad | No cuenta |
 |---|---|
-| Files directly in `.cys/` | `pending.md` and `run-start.json` |
-| Files that git tracks, or would track, in the `.worktrees/task-<id>` folders of the run | Files ignored by git, and deletions |
+| Los archivos que están directamente en `.cys/` | `pending.md` y `run-start.json` |
+| Los archivos que git sigue, o seguiría, en las carpetas `.worktrees/task-<id>` de la corrida | Los archivos que git ignora y los borrados |
 
-The auto-retry routine does nothing during those 2 hours: it stops at that question, and resumes
-the run only once it has gone 2 hours without activity. The limits of this check are in
+La rutina de reintento automático no hace nada durante esas 2 horas: se detiene en esa pregunta, y
+solo reanuda la corrida cuando lleva 2 horas sin actividad. Los límites de esta comprobación están en
 [Known limitations](#known-limitations-v1).
 
 ### Handoff phase
@@ -783,22 +783,25 @@ Source: [`diagrams/engine.mmd`](diagrams/engine.mmd) · rendered: [`diagrams/eng
 - `task-<id>` branches of failed or BLOCKED tasks survive the run on purpose: they
   preserve whatever partial state exists for diagnosis, and a retry continues from their
   commits. Clean them up afterwards with `git branch -D task-<id>` once you no longer need them.
-- A run that waits more than 2 hours for a merge permission looks cut. The auto-retry routine
-  resumes without merge authorization, so the runs it starts can wait like that too, and a new
-  one could start about every 2 hours. Disable the routine when nobody will be there to answer.
-- After the computer sleeps, a live run can look cut.
-- Two launches at almost the same time can still overlap: there is no lock.
-- The routine resumes a cut run between 2 hours and about 2 hours 15 minutes after its last
-  activity, not right away.
-- A run launched by hand without `start` has no `baseSha`: an old unmerged `task-<id>` branch can
-  still bring its commits in. There, and in a state written by cys 0.7.8 or earlier, a merged
-  task that is sent again is done again.
-- A `task-<id>` branch in the middle of a rebase is shown without its worktree. Git refuses to
-  delete it, so nothing is lost: finish or abort the rebase first.
-- Git refuses to move a worktree with submodules, and to delete one without `--force`. The
-  commands show the error and leave that branch to you.
-- A change hidden with `git update-index --skip-worktree` or `--assume-unchanged` is not seen as
-  an uncommitted change, and a new untracked file inside a submodule does not count as activity.
+- Una corrida que espera más de 2 horas un permiso de merge parece cortada. La rutina de reintento
+  automático reanuda sin autorización de merge, así que las corridas que inicia también pueden quedar
+  esperando, y podría empezar una nueva cada 2 horas, más o menos. Desactívala cuando no vaya a haber
+  nadie para responder.
+- Después de suspender el equipo, una corrida viva puede parecer cortada.
+- Dos lanzamientos casi simultáneos todavía pueden solaparse: no hay un bloqueo.
+- La rutina reanuda una corrida cortada entre 2 horas y unas 2 horas y 15 minutos después de su
+  última actividad, no al momento.
+- Una corrida lanzada a mano sin `start` no tiene `baseSha`: una rama `task-<id>` anterior sin mergear
+  todavía puede aportar sus commits. En ese caso, y con un estado escrito por cys 0.7.8 o anterior,
+  una tarea ya mergeada que se vuelve a enviar se hace otra vez.
+- Una rama `task-<id>` a mitad de un rebase se muestra sin su worktree. Git se niega a borrarla, así
+  que no se pierde nada: antes, termina o cancela el rebase.
+- Git se niega a mover un worktree con submódulos, y a borrarlo sin `--force`: los comandos muestran
+  el error y te dejan esa rama a ti. Si tiene cambios sin guardar y confirmas que se pierdan,
+  `--force` borra también los commits de sus submódulos que no se hayan subido.
+- Un cambio oculto con `git update-index --skip-worktree` o `--assume-unchanged` no se ve como un
+  cambio sin guardar, y un archivo nuevo sin seguimiento dentro de un submódulo no cuenta como
+  actividad.
 
 ## Reporting bugs & contributing
 

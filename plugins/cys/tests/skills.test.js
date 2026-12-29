@@ -470,6 +470,7 @@ test('the block of old task branches confirms by group, rechecks, and never forc
   assert.match(deletion, /files that git ignores.*worktree remove <path>/);
   assert.match(deletion, /`dirty` is `true`[^.]*lost too/);
   assert.match(deletion, /offer to rename it instead/);
+  assert.match(deletion, /submodules[^.]*commits[^.]*not pushed/);
   assert.match(deletion, /Only if the user confirms that loss, add `--force`/);
   assert.doesNotMatch(deletion, /commit or discard/, 'a commit made just before `branch -D` would be lost');
   const rename = block.slice(block.indexOf('**To rename**'));
