@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -464,4 +464,14 @@ test('light: a bad checkpoint or a rewritten branch stops with an error', () => 
     assert.equal(status, 1);
     assert.match(stderr, /checkpointSha must be a full commit hash/);
   }
+});
+
+test('light: a copied repo reports its own files, not those of the original', () => {
+  const run = makeLightRun();
+  const copy = path.join(mkdtempSync(path.join(tmpdir(), 'copy-')), 'repo');
+  cpSync(run.dir, copy, { recursive: true });
+  writeFileSync(path.join(run.dir, 'original.js'), 'x');
+  writeFileSync(path.join(copy, 'copied.js'), 'x');
+  const { stdout } = spawnSync('node', [cli, run.planPath, path.join(copy, '.cys', 'state.json')], { encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(stdout).interrupted.dirtyFiles, ['copied.js']);
 });

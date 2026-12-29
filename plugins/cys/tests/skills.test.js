@@ -644,3 +644,31 @@ test('the skills that write pending.md give the checkbox that the session briefi
     assert.match(text, /`- \[ \] /, `cys:${name}`);
   }
 });
+
+test('cys:light says what to do with files of the user, and commits every fix before the review and the close', () => {
+  const text = lightSkill();
+  assert.match(text, /files that are not from this task, stop and ask the user to put them away/);
+  assert.match(text, /fix what fails, and commit it/);
+  assert.match(text, /Commit each fix/);
+  assert.match(text, /save its answer in `light-review\.md` before fixing/);
+  assert.match(text, /commits after the reviewed one that `light-review\.md` does not name/);
+});
+
+for (const name of ['flow.md', 'run-plan.md']) {
+  test(`${name}: starting over an old light run does not hide its commits from the review`, () => {
+    const text = command(name);
+    const removal = text.indexOf('delete that leftover file now');
+    const base = text.indexOf('copy its `baseSha`');
+    assert.ok(base >= 0 && base < removal, 'the state must be read before it is deleted');
+    assert.match(text, /unless the only change is a commit that you made in this command/);
+  });
+}
+
+test('the routine leaves light runs alone', () => {
+  assert.match(routineOf('run-plan.md'), /If its "mode" is "light", do nothing and finish immediately\./);
+});
+
+test('the session briefing names light mode', async () => {
+  const { STAGES } = await import('../hooks/session-start.js');
+  assert.match(STAGES[2].out, /cys:light/);
+});

@@ -56,7 +56,9 @@ plan: a compaction may have dropped part of it.
    ```
 
    The script takes the commit from the branch. If it refuses, fix what it
-   says; do not edit `state.json`.
+   says; do not edit `state.json`. If it names files that are not from this
+   task, stop and ask the user to put them away (commit them elsewhere, stash
+   them or make git ignore them): never do it for them.
 
 **If a task cannot be finished**, record it with `"status": "failed"` and a
 `"reason"`, and stop the run: later tasks would sit on half-done code. Tell
@@ -65,9 +67,13 @@ the user the reason, and which commits and uncommitted files are left.
 
 ## Review
 
-1. **Tests.** Run the project's whole test suite and fix what fails.
+1. **Tests.** Run the project's whole test suite, fix what fails, and commit it:
+   the reviewer only sees commits.
 2. **Findings already saved.** If `<repo>/.cys/light-review.md` exists, the
-   review was done before a cut: go to step 5 with what is still open.
+   review was done before a cut: go to step 5 with what is still open. If the
+   branch has commits after the reviewed one that `light-review.md` does not
+   name, nobody has seen them: the second look of step 5 is then needed, and
+   covers them.
 3. **Package:** `node REPO/bin/review-package.js <repo> <baseSha> <tip> <repo>/.cys`,
    with `baseSha` from `state.json` and the full hash of the branch tip.
 4. **Reviewer.** Open exactly one agent: `qa` if it is installed, otherwise a
@@ -80,12 +86,13 @@ the user the reason, and which commits and uncommitted files are left.
 
    If the agent fails or does not answer, try once more. If it fails again,
    tell the user, keep the state, and do not say that the branch was reviewed.
-5. **Fix** the findings, with a test first when one can show the defect. Mark
-   each one in `light-review.md` as fixed, with its commit, or as open, with
+5. **Fix** the findings, with a test first when one can show the defect.
+   Commit each fix. Mark each finding in `light-review.md` as fixed, with its commit, or as open, with
    the reason. Run the tests again.
    - If any finding was Critical or Important, ask the same agent to check
      only the fix commits, once. If it can no longer be reached, open a new
-     one with `light-review.md` and a package of those commits. Fix what it
+     one with `light-review.md` and a package of those commits. Again, save
+     its answer in `light-review.md` before fixing. Fix and commit what it
      finds and run the tests, without a third look.
    - If there were only Minor ones, the tests are enough.
 
@@ -97,7 +104,7 @@ the user the reason, and which commits and uncommitted files are left.
    open, as `- [ ] <finding>` under the section that `cys:check` says, without
    repeating a line that is already there.
 2. `node REPO/bin/run-state.js close <repo>`. Only now: until then, a cut
-   resumes in the review.
+   resumes in the review. It refuses while something is not committed.
 3. Tell the user what was built, the result of the tests, the reviewer's
    verdict, what was fixed and what stays open.
 4. Offer `git-flow` for the version, the CHANGELOG and the PR. The project

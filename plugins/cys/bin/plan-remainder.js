@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { parsePlanWithDiagnostics } from '../src/plan-parser.js';
 import { buildGraphWithDiagnostics, computeParallelWidth } from '../src/graph-builder.js';
 import { interruptedWork, isLight } from '../src/light-run.js';
@@ -94,7 +94,7 @@ const allDone = remainingTasks.length === 0;
 const remainder = { tasks: remainingTasks, graph: remainingGraph, warnings, allDone, parallelWidth: computeParallelWidth(remainingGraph) };
 if (isLight(state)) {
   try {
-    remainder.interrupted = interruptedWork(state, remainingGraph);
+    remainder.interrupted = interruptedWork(dirname(dirname(resolve(stateJsonPath))), state, remainingGraph);
   } catch (error) {
     console.error(`cannot tell where the light run was interrupted: ${error.message}`);
     process.exit(1);

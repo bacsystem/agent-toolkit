@@ -5,6 +5,7 @@ import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addSubmodule } from './fixtures/submodule.js';
 import { appendLedgerLines, recordTask, startRun, writeStateFile } from '../src/run-state.js';
 
 const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'run-state.js');
@@ -433,4 +434,53 @@ test('light: close deletes the state only when every task is done', () => {
   assert.deepEqual(run('close', dir).json, { closed: false, left: [1] });
   record(dir, lightDone(1));
   assert.deepEqual(run('close', dir).json, { closed: true, left: [] });
+});
+
+test('light: close refuses while there are uncommitted changes, and keeps the state', () => {
+  const { dir } = makeLightRepo();
+  start(dir, { mode: 'light', taskIds: [1] });
+  record(dir, lightDone(1));
+  writeFileSync(path.join(dir, 'fix.js'), 'x');
+  const { status, stderr } = run('close', dir);
+  assert.notEqual(status, 0);
+  assert.match(stderr, /uncommitted changes: "fix\.js"/);
+  assert.equal(existsSync(statePath(dir)), true);
+  rmSync(path.join(dir, 'fix.js'));
+  assert.equal(run('close', dir).json.closed, true);
+});
+
+test('light: a run that starts over can keep the base of the old one, so its commits are reviewed', () => {
+  const repo = makeLightRepo();
+  const { dir, git } = repo;
+  const oldBase = git('rev-parse', 'HEAD');
+  commit(repo, 'work of the old run');
+  const tip = git('rev-parse', 'HEAD');
+  assert.equal(start(dir, { mode: 'light', baseSha: oldBase }).status, 0);
+  assert.deepEqual([stateOf(dir).baseSha, stateOf(dir).checkpointSha], [oldBase, tip]);
+});
+
+test('start rejects a base that is not in the branch, that is not a hash, or in parallel mode', () => {
+  const { dir, git } = makeLightRepo();
+  const base = git('rev-parse', 'HEAD');
+  git('commit', '-q', '--amend', '--allow-empty', '-m', 'rewritten');
+  for (const [extra, message] of [
+    [{ mode: 'light', baseSha: base }, /does not contain/],
+    [{ mode: 'light', baseSha: '--all' }, /baseSha must be a full commit hash/],
+    [{ baseSha: git('rev-parse', 'HEAD') }, /baseSha is only for light mode/],
+  ]) {
+    const { status, stderr } = start(dir, extra);
+    assert.notEqual(status, 0);
+    assert.match(stderr, message);
+    assert.equal(existsSync(statePath(dir)), false);
+  }
+});
+
+test('light: a submodule that git status ignores does not block a task', () => {
+  const { dir, git } = makeLightRepo();
+  addSubmodule(dir, 'lib');
+  git('config', 'submodule.lib.ignore', 'all');
+  startLight(dir);
+  writeFileSync(path.join(dir, 'lib', 'a.js'), 'changed');
+  assert.equal(git('status', '--porcelain'), '');
+  assert.equal(record(dir, lightDone(1)).status, 0);
 });

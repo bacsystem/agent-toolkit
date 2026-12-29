@@ -114,9 +114,9 @@ branch was reviewed.
 
 | Command | Change |
 |---|---|
-| `start` | Stores `mode`. In light it skips the task-branch check and deletes an old `light-review.md` on a new run. With `--resume` it keeps both fields and fails if the mode differs |
+| `start` | Stores `mode`. In light it skips the task-branch check and deletes an old `light-review.md` on a new run. With `--resume` it keeps both fields and fails if the mode differs. A new light run over the commits of an old one takes its `baseSha`, so the final review covers them |
 | `record` | In light the script takes the commit from the branch tip, so the session cannot pass a wrong one. A `done` task needs a clean tree and a tip that descends from `checkpointSha`. The script writes the ledger line |
-| `close` | No change. The skill calls it only after the review |
+| `close` | In light it refuses while something is not committed. The skill calls it only after the review |
 | `activity` | In light it also looks at modified and untracked files of the main tree, and at the date of the last commit. Without this, a live run looks dead between two tasks |
 
 In parallel mode every command behaves as today.

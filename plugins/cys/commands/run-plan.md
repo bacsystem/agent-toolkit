@@ -86,7 +86,9 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    an empty graph is worth surfacing before launching, not after.
    - **When resuming a light run**, the JSON has `interrupted`. If `interrupted.dirtyFiles` has
      files, show them and ask whether to go on with them or stop: they may be the half-done task
-     or the user's own work, so never discard or stash them. Then skip steps 5, 7 and 8. If
+     or the user's own work, so never discard or stash them. If some are the
+     user's own, ask them to put those away first: a task is recorded only with everything
+     committed. Then skip steps 5, 7 and 8. If
      `allDone` is `true`, only the review is left: go on in the same way, and `cys:light`
      continues from there.
    - In parallel mode, if `allDone` is `true` (only present when resuming): every task was
@@ -142,7 +144,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    - **If an old `state.json` is waiting to be discarded**, first run
      `node REPO/bin/run-state.js activity <repo-path>` again: a routine may have resumed that
      run meanwhile, and these branches would be in use. If it fails, or `latestAt` is later than
-     in the first check, stop and ask.
+     in the first check (unless the only change is a commit that you made in this command), stop and ask.
    - **Show two groups** by `group`. For each branch, its worktree if it has one, whether
      that worktree has uncommitted changes, and, for unmerged ones, its commits
      (`git -C <repo-path> log --oneline -10 <integration-branch>..<branch>`) and that it may
@@ -257,9 +259,14 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
     - `parallelWidth`: from step 4's JSON.
     - `maxConcurrency`: the cap chosen in step 8, or `null` without one.
 
+    If the old run was light and on this same integration branch, first copy its `baseSha` from
+    `state.json` into `run-start.json`, and tell the user that the final review will also cover the
+    commits it left. If this run is parallel, leave `baseSha` out, because `start` rejects it, and
+    tell the user that nobody reviewed those commits.
+
     If the user chose in step 2 to start fresh or to discard the old run,
     first run `node REPO/bin/run-state.js activity <repo-path>` once more. If it
-    fails, or `latestAt` is later than in the first check, stop and ask: that run
+    fails, or `latestAt` is later than in the first check (unless the only change is a commit that you made in this command), stop and ask: that run
     may be alive again. Otherwise, delete that leftover file now: `start`
     refuses to overwrite one.
 
@@ -308,6 +315,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
     If the file cannot be read, do nothing and finish immediately.
     If any task in it has status "failed", do nothing and finish
     immediately: a person decides that retry.
+    If its "mode" is "light", do nothing and finish immediately.
     If it exists, resume the interrupted cys run: invoke
     /cys:run-plan <plan-path> <repo-path> <integration-branch>.
     If that command reports activity in the last 2 hours, or a script

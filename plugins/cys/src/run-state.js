@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { branchRef, git } from './git.js';
-import { doneLine, finishedTaskSha, isLight, MODES, modeOf } from './light-run.js';
+import { assertAllCommitted, assertGivenBase, doneLine, finishedTaskSha, isLight, MODES, modeOf } from './light-run.js';
 import { findTaskBranches } from './preflight.js';
 import { formatDuration, hhmmssToSeconds } from './time.js';
 
@@ -137,7 +137,8 @@ export function startRun(input, { resume = false, now = localTime() } = {}) {
   }
   const branchTip = resolveBranch(repoPath, integrationBranch);
   if (!resume && !isLight(input)) assertNoTaskBranches(repoPath, taskIds);
-  const previous = resume ? readResumableState(input) : { baseSha: branchTip, checkpointSha: branchTip, tasks: {} };
+  if (!resume && input.baseSha !== undefined) assertGivenBase(input);
+  const previous = resume ? readResumableState(input) : { baseSha: input.baseSha ?? branchTip, checkpointSha: branchTip, tasks: {} };
 
   const isDone = (id) => previous.tasks[id]?.status === 'done';
   const pendingIds = taskIds.filter((id) => !isDone(id));
@@ -243,10 +244,12 @@ export function recordTask(repoPath, record, { mergedAt, now = localTime() } = {
 export function closeRun(repoPath) {
   const statePath = statePathOf(repoPath);
   if (!existsSync(statePath)) return { closed: true, left: [] };
-  const left = Object.entries(readState(repoPath).tasks)
+  const state = readState(repoPath);
+  const left = Object.entries(state.tasks)
     .filter(([, { status }]) => status !== 'done')
     .map(([id]) => Number(id));
   if (left.length > 0) return { closed: false, left };
+  if (isLight(state)) assertAllCommitted(repoPath);
   rmSync(statePath);
   return { closed: true, left };
 }

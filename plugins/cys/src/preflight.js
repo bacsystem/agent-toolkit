@@ -118,11 +118,10 @@ function listWorktreeFiles(repoPath, folder) {
 
 /** Every file of the main tree that is not as in the last commit, new ones included. */
 export function changedFiles(repoPath) {
+  // The user's config decides about submodules, as in `git status`: the repo cannot commit what is inside.
   // `git()` trims its output, and a name can start with a space. Here each name comes after a
   // status letter, which `-z` puts in a field of its own.
-  const fields = git(
-    repoPath, '--no-optional-locks', 'diff', 'HEAD', '--name-status', '--no-renames', '--ignore-submodules=none', '-z'
-  ).split('\0');
+  const fields = git(repoPath, '--no-optional-locks', 'diff', 'HEAD', '--name-status', '--no-renames', '-z').split('\0');
   const tracked = fields.filter((_, index) => index % 2 === 1);
   const untracked = git(repoPath, 'ls-files', '-t', '-z', '--others', '--exclude-standard')
     .split('\0')
