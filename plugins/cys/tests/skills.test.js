@@ -767,3 +767,33 @@ test('/cys:flow reads the entry before it creates the branch, and cleans the tit
 test('cys:guide names the three ways to start', () => {
   assert.match(flat('guide', 'SKILL.md'), /an idea, a user story or a GitHub issue/);
 });
+
+test('cys:check defines the section with the criteria of the issue', () => {
+  const text = flat('check', 'SKILL.md');
+  assert.match(text, /`## Issue criteria`/);
+  assert.match(text, /`met`, `not met` or `not verified`/);
+  assert.match(text, /`met` only when the reviewer checked it/);
+  assert.match(text, /`not met` is at least an Important finding/);
+});
+
+test('cys:light asks for the criteria of the issue and hands them to git-flow', () => {
+  const text = lightSkill();
+  const reviewer = text.slice(text.indexOf('**Reviewer.**'), text.indexOf('**Fix**'));
+  assert.match(reviewer, /`\*\*Issue:\*\*` line[^.]*`Issue criteria`/);
+  assert.match(text, /becomes `met` only with its evidence written in `light-review\.md`/);
+  const close = text.slice(text.indexOf('## Close'));
+  assert.match(close, /git-flow[\s\S]*`Closes #<N>` only if every criterion is `met`[^.]*`Refs #<N>`/);
+});
+
+for (const name of ['flow.md', 'run-plan.md']) {
+  test(`${name} takes the issue from the plan and does not ask for it`, () => {
+    const text = command(name).replace(/\s+/g, ' ');
+    assert.ok(!/`milestone`, `closes`/.test(text), 'closes is not one of the questions');
+    assert.match(text, /`pr\.closes`: the number of the plan's `\*\*Issue:\*\* #<N>` line, without asking/);
+    assert.match(text, /digits only/);
+  });
+}
+
+test('run-plan.md also passes the issue when only the review is left', () => {
+  assert.match(command('run-plan.md').replace(/\s+/g, ' '), /`pr\.base` is `<base-branch>` unless the user named another, and `pr\.closes` comes from the plan as in step 8/);
+});

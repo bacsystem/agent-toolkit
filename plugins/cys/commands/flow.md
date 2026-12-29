@@ -177,7 +177,10 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    - Whether to push and open a PR at the end (`openPr`), and if so
      `pr.base` (default `<base-branch>`; always pass it explicitly, the
      engine otherwise assumes `develop`) and optional fields
-     (`assignees`, `labels`, `milestone`, `closes`). If yes, check that
+     (`assignees`, `labels`, `milestone`). Set `pr.closes`: the number of the
+     plan's `**Issue:** #<N>` line, without asking (digits only; leave it out if
+     the plan has no such line). The PR closes that issue only if the final review
+     finds every criterion met. If they want a PR, check that
      `git -C <repo-path> remote` prints at least one remote and that
      `gh auth status` succeeds. If either fails, say so now and have them
      fix it or run without `openPr`: the run's last step cannot push to a

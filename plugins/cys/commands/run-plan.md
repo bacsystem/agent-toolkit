@@ -208,8 +208,11 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    in plain language, one question at a time:
    - Whether to push and open a PR at the end (`openPr`), and if so, the PR base branch
      (`pr.base`, default `<base-branch>` from step 3: always pass it explicitly, the engine
-     otherwise assumes `develop`) and any optional fields (`assignees`, `labels`, `milestone`, `closes`).
-     If yes, check that `git -C <repo-path> remote` prints at least one remote and that
+     otherwise assumes `develop`) and any optional fields (`assignees`, `labels`, `milestone`).
+     Set `pr.closes`: the number of the plan's `**Issue:** #<N>` line, without asking
+     (digits only; leave it out if the plan has no such line). The PR closes that issue only if
+     the final review finds every criterion met.
+     If they want a PR, check that `git -C <repo-path> remote` prints at least one remote and that
      `gh auth status` succeeds. If either fails, say so now and have them fix it or run without
      `openPr`, instead of finding out when the handoff tries to push.
    - **Their explicit merge authorization**, naming the branches (e.g. "I authorize
@@ -292,7 +295,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
       session's folders: ask the user to add that folder with `/add-dir`, and try again. Keep
       `<repo-path>/.cys/state.json` while a launch will be tried again. Never pass the script's
       text as `script`: it costs tens of thousands of tokens.
-    - `args`: if `allDone` was `true`, `{ tasks: [], graph: {}, planPath, repoPath, integrationBranch, executorPath: <REPO>, finishOnly: true, openPr, pr }` (no `mergeAuthorization`/`maxConcurrency`/`agents` — nothing runs in this mode; `openPr` is asked now, as in step 8, and `pr.base` is `<base-branch>` unless the user named another). Otherwise,
+    - `args`: if `allDone` was `true`, `{ tasks: [], graph: {}, planPath, repoPath, integrationBranch, executorPath: <REPO>, finishOnly: true, openPr, pr }` (no `mergeAuthorization`/`maxConcurrency`/`agents` — nothing runs in this mode; `openPr` is asked now, as in step 8, and `pr.base` is `<base-branch>` unless the user named another, and `pr.closes` comes from the plan as in step 8). Otherwise,
       `{ tasks, graph, planPath, repoPath, integrationBranch, executorPath: <REPO>, openPr, pr, mergeAuthorization, maxConcurrency, agents }`
       (executorPath is REPO — the workflow invokes REPO/bin scripts by exact path;
       omit `openPr`/`pr`/`mergeAuthorization`/`maxConcurrency`/`agents` if not provided)

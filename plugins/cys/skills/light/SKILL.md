@@ -83,7 +83,8 @@ the user the reason, and which commits and uncommitted files are left.
    plan and its spec, the open `concerns` of the tasks, the command of the
    test suite and what it printed. Ask for the whole-branch format of
    `cys:check`, with `file:line` in every finding, and tell it to change no
-   files of the repo. Save its answer in `.cys/light-review.md`, with the
+   files of the repo. If the plan has an `**Issue:**` line, ask also for the
+   `Issue criteria` section. Save its answer in `.cys/light-review.md`, with the
    commit it reviewed, before fixing anything.
 
    If the agent fails or does not answer, try once more. If it fails again,
@@ -97,6 +98,9 @@ the user the reason, and which commits and uncommitted files are left.
      its answer in `light-review.md` before fixing, and write there that the
      second look is done. Fix and commit what it finds and run the tests,
      without a third look.
+   - A criterion of the issue becomes `met` only with its evidence written in
+     `light-review.md`: the second look, or a command that you ran and what it
+     printed.
    - If there were only Minor ones, the tests are enough: write in
      `light-review.md` that the second look is not needed.
 
@@ -110,4 +114,7 @@ the user the reason, and which commits and uncommitted files are left.
 3. Tell the user what was built, the result of the tests, the reviewer's
    verdict, what was fixed and what stays open.
 4. Offer `git-flow` for the version, the CHANGELOG and the PR. The project
-   may also ask for its own review of the PR.
+   may also ask for its own review of the PR. If the plan has an `**Issue:**`
+   line, give `git-flow` the issue and the result of each criterion: the PR says
+   `Closes #<N>` only if every criterion is `met`, otherwise `Refs #<N>` with
+   the open ones.
