@@ -468,9 +468,13 @@ test('the block of old task branches confirms by group, rechecks, and never forc
   assert.match(block, /commit or discard them/);
   assert.match(block, /worktree remove <path>` without `--force`/);
   assert.doesNotMatch(block, /worktree prune/, 'it would also drop the missing worktrees that nobody confirmed');
-  assert.match(block, /files that git ignores/);
+  const deletion = block.slice(block.indexOf('**To delete**'), block.indexOf('**To rename**'));
+  assert.match(deletion, /files that git ignores.*worktree remove <path>/);
+  const rename = block.slice(block.indexOf('**To rename**'));
+  assert.match(rename, /worktree move <path> <repo-path>\/\.worktrees\/<new-name>/);
+  assert.match(rename, /keeps? [^.]*uncommitted changes/);
   assert.doesNotMatch(block, /loses nothing/);
-  assert.match(block, /If git refuses, show its error and leave that branch to the user/);
+  assert.match(block, /If git refuses a command below, show its error and leave that branch to the user/);
   assert.match(block, /branch -D/);
   assert.doesNotMatch(block, /git (?!-C <repo-path> )(worktree|branch|log)/, 'without -C, git acts on the repo of the session');
   assert.match(block, /If a clash remains or the user declined, do not launch and do not write the state\.$/);

@@ -4,8 +4,9 @@ import { branchRef, git } from './git.js';
 
 const LOCAL_TASK_REF_RE = /^refs\/heads\/task-(\d+)(?:\/|$)/;
 // The task branches of any run may be deleted, and a remote's HEAD is only an alias of
-// another ref: none of them proves that the work is kept somewhere else.
-const NOT_A_HOLDER_RE = /^refs\/(?:heads|remotes\/[^/]+)\/task-\d+(?:\/|$)|^refs\/remotes\/[^/]+\/HEAD$/;
+// another ref: none of them proves that the work is kept somewhere else. The name of a remote
+// can have slashes, so any remote ref that ends like a task branch is taken as one.
+const NOT_A_HOLDER_RE = /^refs\/(?:heads|remotes\/.+)\/task-\d+(?:\/|$)|^refs\/remotes\/.+\/HEAD$/;
 
 const INACTIVITY_LIMIT_MS = 2 * 60 * 60 * 1000;
 // The session that prepares a launch writes these two, so they do not show that a run is alive.
@@ -30,9 +31,12 @@ function listWorktrees(repoPath) {
 const isLinkedWorktree = (worktreePath) => existsSync(path.join(worktreePath, '.git'));
 
 function hasUncommittedChanges(worktreePath) {
-  // Without the first option git may write the index. Without the last one the user's config can
-  // hide untracked files, and `git worktree remove` would delete them.
-  return git(worktreePath, '--no-optional-locks', 'status', '--porcelain', '--untracked-files=normal') !== '';
+  // Without the first option git may write the index. Without the last two the user's config can
+  // hide changes in a submodule, and untracked files that `git worktree remove` would delete.
+  const changes = git(
+    worktreePath, '--no-optional-locks', 'status', '--porcelain', '--untracked-files=normal', '--ignore-submodules=none'
+  );
+  return changes !== '';
 }
 
 function inspectWorktree(worktreePath) {
@@ -76,13 +80,14 @@ function taskWorktreeFolders(repoPath, taskIds) {
 }
 
 function listWorktreeFiles(repoPath, folder) {
-  const worktreePath = path.join(repoPath, folder);
   // `-t` puts a tag and a space before each name: `git()` trims its output, and without the
   // tag it would cut the spaces that a first name can start with.
-  return git(worktreePath, '--no-optional-locks', 'ls-files', '-t', '-z', '--cached', '--others', '--exclude-standard')
+  const list = (...options) => git(path.join(repoPath, folder), '--no-optional-locks', 'ls-files', '-t', '-z', ...options)
     .split('\0')
     .filter((entry) => entry !== '')
     .map((entry) => `${folder}/${entry.slice(2)}`);
+  // git can only enter the submodules for tracked files.
+  return [...list('--cached', '--recurse-submodules'), ...list('--others', '--exclude-standard')];
 }
 
 function modifiedAtOf(filePath) {
@@ -108,12 +113,9 @@ function newestOf(repoPath, files) {
 /** When and where a run last changed a file: a run in another session leaves no other trace. */
 export function lastActivity(repoPath, taskIds, { now = new Date() } = {}) {
   const isRecent = ({ modifiedAt }) => now.getTime() - modifiedAt < INACTIVITY_LIMIT_MS;
-  const runFiles = listRunFiles(repoPath);
-  let newest = newestOf(repoPath, runFiles);
-  // The worktrees can hold many files, so they are read only when `.cys/` does not settle it.
-  if (newest === null || !isRecent(newest)) {
-    newest = newestOf(repoPath, [...runFiles, ...taskWorktreeFolders(repoPath, taskIds).flatMap((folder) => listWorktreeFiles(repoPath, folder))]);
-  }
+  // Always the worktrees too: the commands compare `latestAt` with an earlier one to notice a change.
+  const worktreeFiles = taskWorktreeFolders(repoPath, taskIds).flatMap((folder) => listWorktreeFiles(repoPath, folder));
+  const newest = newestOf(repoPath, [...listRunFiles(repoPath), ...worktreeFiles]);
   if (newest === null) return NO_ACTIVITY;
   return {
     active: isRecent(newest),

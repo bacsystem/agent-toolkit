@@ -96,7 +96,9 @@ and changes only when a task is recorded. The state format does not change.
 | Files that git tracks or would track in `.worktrees/task-<id>`, for the tasks of `state.json` | Files ignored by git, folders, and git's own files |
 
 - A time in the future counts as active: when in doubt, nothing is launched.
-- If `.cys/` alone is already recent, the worktrees are not read.
+- The worktrees are always read: the commands compare `latestAt` with an earlier
+  one, so it must be the newest change of all.
+- git runs only inside worktrees that the repo has registered.
 - A file that disappears while it is being read is skipped.
 - An unreadable `state.json` is an error.
 
@@ -133,7 +135,8 @@ calls `branches`. Without clashes there is no question. Otherwise:
    overwritten.
 3. Just before acting, call `branches` again and act only on the branches that
    are still at the commit the user saw.
-4. A clean worktree is removed without `--force`, also when its folder is gone:
+4. Renaming moves the worktree, with its ignored files and uncommitted changes.
+   To delete, a clean worktree is removed without `--force`, also when its folder is gone:
    `git worktree prune` would act on worktrees that nobody confirmed. One with uncommitted changes is never removed until the user has
    said what to do with them.
 5. Call `branches` once more. If a clash remains, or the user declined, do not

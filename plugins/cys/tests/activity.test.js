@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lastActivity } from '../src/preflight.js';
+import { addSubmodule } from './fixtures/submodule.js';
 
 const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'run-state.js');
 const NOW = new Date('2026-12-28T20:00:00.000Z');
@@ -107,11 +108,24 @@ test('a time in the future counts as active', () => {
   assert.equal(activityOf(dir).active, true);
 });
 
-test('with recent files in .cys/, the worktrees are not read', () => {
+test('the newest change is reported even when .cys/ is recent: a second check compares it with the first', () => {
   const { dir, touch } = makeRun();
-  touch('.cys/task-1-report.md', 10);
+  touch('.cys/task-1-report.md', 30);
+  touch('.worktrees/task-1/src/deep/a.js', 20);
+  assert.equal(activityOf(dir).ageSeconds, 20 * 60);
   touch('.worktrees/task-1/src/deep/a.js', 1);
-  assert.equal(activityOf(dir).path, '.cys/task-1-report.md');
+  assert.deepEqual([activityOf(dir).ageSeconds, activityOf(dir).path], [60, '.worktrees/task-1/src/deep/a.js']);
+});
+
+test('an edit inside a submodule of the worktree counts', () => {
+  const { dir, touch } = makeRun();
+  addSubmodule(path.join(dir, '.worktrees', 'task-1'), 'lib');
+  // Only the time: another content in .gitmodules would unregister the submodule.
+  const old = new Date(NOW.getTime() - 600 * MINUTE);
+  for (const name of ['.gitmodules', 'lib/a.js']) utimesSync(path.join(dir, '.worktrees', 'task-1', name), old, old);
+  assert.equal(activityOf(dir).active, false);
+  touch('.worktrees/task-1/lib/a.js', 5);
+  assert.deepEqual([activityOf(dir).active, activityOf(dir).path], [true, '.worktrees/task-1/lib/a.js']);
 });
 
 test('with the same time, the file in .cys/ wins', () => {

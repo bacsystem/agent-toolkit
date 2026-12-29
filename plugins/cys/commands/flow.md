@@ -120,20 +120,21 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      (`git -C <repo-path> log --oneline -10 <integration-branch>..<branch>`) and that it may
      come from a squash merge, which git cannot recognize.
    - **Merged**: deleting them loses no commits. Offer to delete them, one confirmation for all.
-     If one has a worktree, say that the files that git ignores there, such as a `.env`, are
-     deleted too.
    - **Unmerged**: the user chooses to delete or rename, one by one. The new name is
      `old-<slug>-task-<id>`; if it is taken, pick another, never overwrite.
-   - **Uncommitted changes**: ask first whether to commit or discard them, and never remove
-     that worktree before the answer. Do it inside that worktree, so that removing it needs no
-     force.
    - **Just before acting**, run `branches` again and act only on the branches that still have
      the same `headSha`, `group` and `worktree`. If one changed, show it again and ask again.
-     Free the worktree first: `git -C <repo-path> worktree remove <path>` without
-     `--force`, also when `missing` is `true`. If git refuses, show its error and leave that
-     branch to the user. Then
-     `git -C <repo-path> branch -D <branch>`, because `-d` refuses a branch merged
-     elsewhere, or `git -C <repo-path> branch -m <branch> <new-name>`.
+     If git refuses a command below, show its error and leave that branch to the user.
+   - **To delete** a branch with a worktree, say before the confirmation that the files that
+     git ignores there, such as a `.env`, are deleted too. If it has uncommitted changes, ask
+     first whether to commit or discard them, and do it inside that worktree. Then run
+     `git -C <repo-path> worktree remove <path>` without `--force`, also when `missing` is
+     `true`, and `git -C <repo-path> branch -D <branch>`, because `-d` refuses a branch
+     merged elsewhere.
+   - **To rename** a branch with a worktree, move that worktree, which keeps its ignored files
+     and its uncommitted changes: `git -C <repo-path> worktree move <path>
+     <repo-path>/.worktrees/<new-name>`. If `missing` is `true`, use `worktree remove <path>`
+     instead. Then run `git -C <repo-path> branch -m <branch> <new-name>`.
    - **Run `branches` once more.** If a clash remains or the user declined, do not launch and
      do not write the state.
 

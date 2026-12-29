@@ -491,11 +491,13 @@ groups:
 
 | Group | What it means | What you are asked |
 |---|---|---|
-| Merged | Another local or remote-tracking branch, not itself a `task-<number>` one, has all its commits, and its worktree has no uncommitted changes: deleting it loses no commits, but the files that git ignores in that worktree are deleted too | One confirmation to delete them all |
+| Merged | Another local or remote-tracking branch, not itself a `task-<number>` one, has all its commits, and its worktree has no uncommitted changes: deleting it loses no commits | One confirmation to delete them all |
 | Unmerged | Everything else. A squash-merged branch can land here too, because git cannot recognize it | For each one, delete it or rename it to `old-<slug>-task-<id>` |
 
-Nothing is deleted or renamed without your confirmation, and a worktree with uncommitted changes
-is not removed until you say whether to commit or discard them. If you decline, nothing launches.
+Nothing is deleted or renamed without your confirmation. Deleting a branch also removes its
+worktree, with the files that git ignores there, such as a `.env`; if it has uncommitted changes,
+you are asked first whether to commit or discard them. Renaming a branch moves its worktree to
+`.worktrees/old-<slug>-task-<id>` with everything in it. If you decline, nothing launches.
 
 `bin/run-state.js start` checks again by itself: while one of those branches remains, it refuses
 to start a new run and writes nothing. A resumed run is not checked, because the branches are its

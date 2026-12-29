@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findTaskBranches } from '../src/preflight.js';
 import { startRun } from '../src/run-state.js';
+import { addSubmodule } from './fixtures/submodule.js';
 
 const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'run-state.js');
 
@@ -152,6 +153,23 @@ test('a folder that lost its .git file is not taken as clean: git would answer f
   const folder = addWorktree('task-1');
   rmSync(path.join(folder, '.git'));
   assert.deepEqual(only(dir).worktree, { path: folder, dirty: true, missing: false });
+  assert.equal(only(dir).group, 'unmerged');
+});
+
+test('a setting that hides the changes of a submodule does not make the worktree clean', () => {
+  const { dir, git, addWorktree } = makeRepo();
+  git('branch', 'task-1');
+  const folder = addWorktree('task-1');
+  addSubmodule(folder, 'lib');
+  git('config', 'submodule.lib.ignore', 'all');
+  assert.equal(only(dir).worktree.dirty, false);
+  writeFileSync(path.join(folder, 'lib', 'a.js'), 'edited');
+  assert.equal(only(dir).worktree.dirty, true);
+});
+
+test('the copy of the branch in a remote whose name has a slash does not count either', () => {
+  const { dir, git, commitOn } = makeRepo();
+  git('update-ref', 'refs/remotes/team/origin/task-1', commitOn('task-1'));
   assert.equal(only(dir).group, 'unmerged');
 });
 
