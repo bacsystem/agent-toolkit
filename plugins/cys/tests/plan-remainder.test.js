@@ -371,3 +371,18 @@ test('a task merged only inside the branch of another task is not taken as merge
   run.merge(2);
   assert.deepEqual(run.idsLeft(), [1, 3]);
 });
+
+test('a plan that lost its tasks stops before anything is recorded', () => {
+  const run = makeRun();
+  run.save();
+  run.work(1);
+  run.merge(1); // merged but not recorded: a normal resume would write the state and the ledger
+  writeFileSync(run.planPath, '# Some Plan\n');
+  const before = readFileSync(run.statePath, 'utf8');
+  const { status, stdout, stderr } = run.remainder();
+  assert.equal(status, 1);
+  assert.equal(stdout, '');
+  assert.equal(stderr, `no "### Task N:" blocks found in ${run.planPath}\n`);
+  assert.equal(readFileSync(run.statePath, 'utf8'), before);
+  assert.equal(existsSync(path.join(run.dir, '.cys', 'progress.md')), false);
+});
