@@ -359,3 +359,15 @@ test('a merged branch nested under the name of a task is not that task', () => {
   run.merge('1/wip');
   assert.deepEqual(run.idsLeft(), [1, 2, 3]);
 });
+
+test('a task merged only inside the branch of another task is not taken as merged', () => {
+  const run = makeRun();
+  run.save();
+  run.work(1);
+  run.work(2);
+  run.git('switch', '-q', 'task-2');
+  run.merge(1);
+  run.git('switch', '-q', 'feat/x');
+  run.merge(2);
+  assert.deepEqual(run.idsLeft(), [1, 3]);
+});

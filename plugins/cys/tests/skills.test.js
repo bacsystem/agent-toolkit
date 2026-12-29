@@ -432,3 +432,9 @@ test('run-plan.md resumes with --resume, skips start when all is done, and never
   assert.match(text, /Never delete it when resuming/);
   assert.match(text, /`taskIds`[^.]*every task of the plan, not only the remaining ones/);
 });
+
+test('run-plan.md compares the integration branch of the saved run before touching any branch', () => {
+  const text = command('run-plan.md');
+  const check = text.indexOf('If its `integrationBranch` is not `<integration-branch>`');
+  assert.ok(check >= 0 && check < text.indexOf('**Create the integration branch'));
+});

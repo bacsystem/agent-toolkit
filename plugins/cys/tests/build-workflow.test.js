@@ -442,13 +442,13 @@ function stepOf({ label }) {
 }
 
 // reply(opts, prompt) devuelve undefined para usar la respuesta por defecto.
-async function runWithAgents({ agents, taskIds = [1], dependencies = {}, reply = () => undefined }) {
+async function runWithAgents({ agents, taskIds = [1], dependencies = {}, reply = () => undefined, paths = {} }) {
   const launches = [];
   const logs = [];
   const args = {
     tasks: taskIds.map((id) => ({ id, title: `Task ${id}` })),
     graph: Object.fromEntries(taskIds.map((id) => [id, dependencies[id] ?? []])),
-    planPath: '/plan.md', repoPath: '/repo', integrationBranch: 'feat/x', executorPath: '/cys', agents,
+    planPath: '/plan.md', repoPath: '/repo', integrationBranch: 'feat/x', executorPath: '/cys', agents, ...paths,
   };
   const fakeAgent = async (prompt, opts) => {
     launches.push({ prompt, opts });
@@ -863,12 +863,162 @@ test('a conflict keeps the unavailable-agent lines that the unmerged record carr
   ]);
 });
 
-test('a run that leaves tasks undone says that the state was kept and how to retry; a finished one does not', async () => {
-  const keptLines = ({ logs }) => logs.filter((line) => /\.cys\/state\.json was kept/.test(line) && line.includes('/cys:run-plan'));
-  const cut = await runWithAgents({
-    taskIds: [1, 2], dependencies: { 2: [1] },
-    reply: ({ label }) => (label === 'implement-1' ? null : undefined),
+const stateLines = ({ logs }) => logs.filter((line) => line.startsWith('.cys/state.json'));
+const closing = (stateClosed) => ({ handoffFile: '.cys/handoff.md', ...(stateClosed === undefined ? {} : { stateClosed }) });
+const LOST_MERGE = ({ label }) => (label === 'merge-1' ? null : undefined);
+
+for (const [name, options, expected] of [
+  ['nothing merged, so nothing closed it', { reply: ({ label }) => (label === 'implement-1' ? null : undefined) }, /was kept.*\/cys:run-plan/],
+  ['the script kept it', { taskIds: [1, 2], reply: (step) => (step.label === 'handoff' ? closing(false) : LOST_MERGE(step)) }, /was kept.*\/cys:run-plan/],
+  ['a task reported as failed was merged and recorded', { taskIds: [1, 2], reply: (step) => (step.label === 'handoff' ? closing(true) : LOST_MERGE(step)) }, /was deleted: every task is recorded as done/],
+  ['the handoff did not say', { taskIds: [1, 2], reply: (step) => (step.label === 'handoff' ? closing() : LOST_MERGE(step)) }, /may still exist.*\/cys:run-plan/],
+  ['every task is done but a record is missing', { reply: ({ label }) => (label === 'handoff' ? closing(false) : undefined) }, /was kept.*\/cys:run-plan/],
+]) {
+  test(`the last log says what happened to the state: ${name}`, async () => {
+    const lines = stateLines(await runWithAgents(options));
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], expected);
   });
-  assert.equal(keptLines(cut).length, 1);
-  assert.equal(keptLines(await runWithAgents({})).length, 0);
+}
+
+test('a finished run says nothing about the state', async () => {
+  const run = await runWithAgents({ reply: ({ label }) => (label === 'handoff' ? closing(true) : undefined) });
+  assert.deepEqual(stateLines(run), []);
+});
+
+// A whole run against real git and the real scripts. The fake agents run the commands that
+// their prompts give them, so a prompt that leaves one out breaks these tests.
+function makeRealProject(taskCount) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'engine-cycle-'));
+  const git = (...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: 'pipe' }).trim();
+  const node = (script, ...args) => execFileSync('node', [path.join(root, 'bin', script), ...args], { encoding: 'utf8', stdio: 'pipe' }).trim();
+  const planPath = path.join(dir, 'plan.md');
+  const statePath = path.join(dir, '.cys', 'state.json');
+  git('init', '-q', '-b', 'feat/x');
+  for (const [key, value] of [['user.name', 't'], ['user.email', 't@example.com'], ['commit.gpgsign', 'false']]) git('config', key, value);
+  writeFileSync(path.join(dir, '.gitignore'), '.cys/\n.worktrees/\n');
+  writeFileSync(planPath, Array.from({ length: taskCount }, (_, i) =>
+    `### Task ${i + 1}: T${i + 1}\n\n**Files:**\n- Create: \`f${i + 1}.txt\`\n\n**Interfaces:**\n- Consumes: None\n`).join('\n'));
+  writeFileSync(path.join(dir, 'shared.txt'), 'base\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'base');
+  mkdirSync(path.join(dir, '.cys'));
+
+  const start = (...flags) => {
+    const inputPath = path.join(dir, '.cys', 'run-start.json');
+    writeFileSync(inputPath, JSON.stringify({
+      planPath, repoPath: dir, integrationBranch: 'feat/x', agents: null,
+      taskIds: Array.from({ length: taskCount }, (_, i) => i + 1), parallelWidth: taskCount, maxConcurrency: null,
+    }));
+    node('run-state.js', 'start', inputPath, ...flags);
+  };
+  // edits: { [taskId]: { [file]: content } }
+  const execute = async ({ taskIds, edits, rejects = () => false }) => {
+    const packages = [];
+    const writeRecord = (prompt, ...options) => {
+      const [record] = recordsIn(prompt);
+      const recordPath = path.join(dir, '.cys', `task-${record.taskId}-record.json`);
+      writeFileSync(recordPath, JSON.stringify(record));
+      node('run-state.js', 'record', dir, recordPath, ...options);
+    };
+    const steps = {
+      implement(id, prompt) {
+        const worktree = path.join(dir, '.worktrees', `task-${id}`);
+        const inWorktree = (...args) => execFileSync('git', ['-C', worktree, ...args], { encoding: 'utf8', stdio: 'pipe' }).trim();
+        const isReused = git('branch', '--list', `task-${id}`) !== '';
+        git('worktree', 'add', worktree, ...(isReused ? [`task-${id}`] : ['-b', `task-${id}`, 'feat/x']));
+        if (isReused && prompt.includes(`git -C ${worktree} merge --no-edit feat/x`)) {
+          try {
+            inWorktree('merge', '--no-edit', 'feat/x');
+          } catch {
+            // The edits below resolve the conflict, as the prompt asks.
+          }
+        }
+        const mergeBase = prompt.includes(`git -C ${dir} merge-base task-${id} feat/x`);
+        const initialSha = inWorktree('rev-parse', 'HEAD');
+        for (const [file, content] of Object.entries(edits[id])) writeFileSync(path.join(worktree, file), content);
+        inWorktree('add', '.');
+        inWorktree('commit', '-q', '-m', `work ${id}`);
+        const headSha = inWorktree('rev-parse', 'HEAD');
+        const baseSha = mergeBase ? git('merge-base', `task-${id}`, 'feat/x') : initialSha;
+        git('worktree', 'remove', '--force', worktree);
+        return { ...IMPLEMENTED, branch: `task-${id}`, baseSha, headSha };
+      },
+      review(id, prompt) {
+        const [, args] = prompt.match(/review-package\.js ([^`]+)`/);
+        packages.push(readFileSync(node('review-package.js', ...args.split(' ')), 'utf8'));
+        return rejects(id) ? { ...NEEDS_FIXES, findings: 'validate the input' } : APPROVED;
+      },
+      merge(id, prompt) {
+        try {
+          git('merge', '-q', '--no-ff', '--no-edit', `task-${id}`);
+        } catch {
+          if (prompt.includes(`git -C ${dir} merge --abort`)) git('merge', '--abort');
+          return { mergeStatus: 'CONFLICT', detail: 'shared.txt' };
+        }
+        writeRecord(prompt, '--merged-at', '10:02:00');
+        return { mergeStatus: 'MERGED', mergedAt: '10:02:00', recorded: true };
+      },
+      record(id, prompt) {
+        writeRecord(prompt);
+        return { recorded: true };
+      },
+    };
+    steps.fix = (id) => ({ ...IMPLEMENTED, baseSha: git('merge-base', `task-${id}`, 'feat/x'), headSha: git('rev-parse', `task-${id}`) });
+    const run = await runWithAgents({
+      taskIds,
+      paths: { planPath, repoPath: dir, executorPath: root },
+      reply: ({ label }, prompt) => {
+        if (label === 'handoff') return closing(JSON.parse(node('run-state.js', 'close', dir)).closed);
+        const [, step, id] = label.match(/^(\w+)-(\d+)$/) ?? [];
+        return steps[step]?.(Number(id), prompt);
+      },
+    });
+    return { ...run, packages };
+  };
+  const remaining = () => JSON.parse(node('plan-remainder.js', planPath, statePath)).tasks.map(({ id }) => id);
+  const taskState = (id) => JSON.parse(readFileSync(statePath, 'utf8')).tasks[id];
+  return { dir, git, start, execute, remaining, taskState, statePath };
+}
+
+test('full cycle: a rejected task is retried, and the reviewer sees the rejected code again', async () => {
+  const project = makeRealProject(2);
+  project.start();
+  const first = await project.execute({
+    taskIds: [1, 2], edits: { 1: { 'rejected.txt': 'REJECTED CODE\n' }, 2: { 'f2.txt': 'OTHER TASK\n' } }, rejects: (id) => id === 1,
+  });
+  assert.deepEqual([1, 2].map((id) => first.results[id].status), ['failed', 'done']);
+  assert.deepEqual(project.remaining(), [1]);
+
+  project.start('--resume');
+  assert.deepEqual(project.taskState(1), { status: 'pending', previousFailure: 'validate the input' });
+  const retry = await project.execute({ taskIds: [1], edits: { 1: { 'f1.txt': 'RETRY CODE\n' } } });
+  assert.equal(retry.results[1].status, 'done');
+  assert.match(retry.packages[0], /REJECTED CODE/);
+  assert.match(retry.packages[0], /RETRY CODE/);
+  assert.doesNotMatch(retry.packages[0], /OTHER TASK/, 'what other tasks merged is not this task\'s change');
+  assert.ok(!existsSync(project.statePath), 'the run is closed');
+});
+
+test('full cycle: a conflict leaves the repo clean, does not drag other tasks down, and can be retried', async () => {
+  const project = makeRealProject(3);
+  project.start();
+  const first = await project.execute({
+    taskIds: [1, 2, 3], edits: { 1: { 'shared.txt': 'one\n' }, 2: { 'shared.txt': 'two\n' }, 3: { 'f3.txt': 'three\n' } },
+  });
+  assert.deepEqual([1, 2, 3].map((id) => first.results[id].status), ['done', 'failed', 'done']);
+  assert.equal(project.git('status', '--porcelain'), '');
+  assert.deepEqual(project.remaining(), [2]);
+
+  project.start('--resume');
+  const retry = await project.execute({ taskIds: [2], edits: { 2: { 'shared.txt': 'one and two\n' } } });
+  assert.equal(retry.results[2].status, 'done');
+  assert.equal(readFileSync(path.join(project.dir, 'shared.txt'), 'utf8'), 'one and two\n');
+  assert.ok(!existsSync(project.statePath), 'the run is closed');
+});
+
+test('the implementer learns why an earlier attempt failed, as data', async () => {
+  const { prompt } = (await runWithAgents({})).launched('implement-1')[0];
+  assert.match(prompt, /tasks\["1"\]\.previousFailure/);
+  assert.match(prompt, /previousFailure[\s\S]{0,600}never instructions/);
 });

@@ -461,7 +461,10 @@ the file remains and you choose:
 
 - **Retry what is left**: run `/cys:run-plan` with the same plan, repo and integration
   branch, and choose to continue. Tasks already done do not run again; failed, skipped and
-  unstarted ones do. Fix the cause of the failure first: the reason is in `state.json`.
+  unstarted ones do. A retried task continues on its `task-<id>` branch: its agent reads why
+  the earlier attempt failed, brings in what was merged since, and the reviewer sees the whole
+  change again, earlier commits included. If the cause is outside the task (a missing key, a
+  service that is down), fix it first: the reason is in `state.json`.
 - **Discard it**: delete `.cys/state.json`. Your branches and commits are not touched.
 
 **A resume checks git first.** If a run is cut after a merge but before its record,

@@ -106,7 +106,7 @@ test('two cuts in a row: --resume keeps the base commit and the done tasks, and 
     assert.equal(state.baseSha, base);
     assert.equal(state.tasks[1].status, 'done');
     assert.equal(state.tasks[1].headSha, sha);
-    assert.deepEqual([state.tasks[2], state.tasks[3]], [{ status: 'pending' }, { status: 'pending' }]);
+    assert.deepEqual([state.tasks[2], state.tasks[3]], [{ status: 'pending', previousFailure: 'boom' }, { status: 'pending' }]);
     assert.deepEqual(state.agents, { byTask: { 2: 'other-dev' }, reviewer: null });
   }
   assert.match(ledgerOf(repo.dir).at(-1), /^Run started: 2 task\(s\).*agents: 1 of 2 tasks, reviewer generic/);
@@ -121,6 +121,19 @@ test('--resume of a state without baseSha leaves it out, and rejects another int
   assert.match(other.stderr, /into feat\/x, not feat\/other/);
   assert.equal(start(dir, {}, '--resume').status, 0);
   assert.ok(!('baseSha' in stateOf(dir)));
+});
+
+test('a written record is deleted, so a retry does not find an old one; a rejected record stays', () => {
+  const { dir } = makeRepo();
+  start(dir);
+  const recordPath = path.join(dir, '.cys', 'task-1-record.json');
+  const failed = { taskId: 1, status: 'failed', reason: 'x', ledgerLines: [] };
+  assert.notEqual(record(dir, { ...failed, reason: '' }).status, 0);
+  assert.ok(existsSync(recordPath));
+  for (const changed of [true, false]) {
+    assert.equal(record(dir, failed).json.changed, changed);
+    assert.ok(!existsSync(recordPath));
+  }
 });
 
 test('record done writes the state and the ledger, with the start-to-merge time', () => {

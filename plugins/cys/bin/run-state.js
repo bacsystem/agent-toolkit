@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { closeRun, recordTask, startRun } from '../src/run-state.js';
 
@@ -16,7 +16,12 @@ const COMMANDS = {
   record: {
     argCount: 2,
     options: { 'merged-at': { type: 'string' } },
-    run: ([repoPath, recordPath], options) => recordTask(repoPath, readJson(recordPath), { mergedAt: options['merged-at'] }),
+    run: ([repoPath, recordPath], options) => {
+      const result = recordTask(repoPath, readJson(recordPath), { mergedAt: options['merged-at'] });
+      // Some file-writing tools refuse to overwrite a file nobody read, and a retry writes this one again.
+      rmSync(recordPath, { force: true });
+      return result;
+    },
   },
   close: {
     argCount: 1,

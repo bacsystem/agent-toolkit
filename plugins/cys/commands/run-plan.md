@@ -38,6 +38,11 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
        uses `bin/plan-remainder.js` instead of `bin/parse-plan.js`) or
        start fresh (delete `<repo-path>/.cys/state.json` first; step 4
        then uses `bin/parse-plan.js` as usual).
+     - If its `integrationBranch` is not `<integration-branch>`: a run can
+       only continue on its own branch. Say which one it is, and ask
+       whether to continue on that branch (use it as
+       `<integration-branch>` from here on) or start fresh. Settle this
+       now, before the steps below create a branch or commit on it.
      - If its `planPath` does not match: warn the user there's
        incomplete state from a different, unrelated run and ask how to
        proceed (look at it first / delete it and continue / stop) —

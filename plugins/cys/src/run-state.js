@@ -109,6 +109,13 @@ function readResumableState({ repoPath, integrationBranch }) {
   return state;
 }
 
+// The reason of a failed attempt outlives the reset, for the agent that retries the task. It
+// also outlives a second cut, when the task is still pending.
+function pendingEntryOf({ status, reason, previousFailure } = {}) {
+  const failure = status === 'failed' ? reason : previousFailure;
+  return failure === undefined ? { status: 'pending' } : { status: 'pending', previousFailure: failure };
+}
+
 export function startRun(input, { resume = false, now = localTime() } = {}) {
   assertRunInput(input);
   const { planPath, repoPath, integrationBranch, agents, taskIds } = input;
@@ -132,7 +139,7 @@ export function startRun(input, { resume = false, now = localTime() } = {}) {
     updatedAt: now,
     baseSha,
     agents: agents ?? null,
-    tasks: { ...Object.fromEntries(pendingIds.map((id) => [id, { status: 'pending' }])), ...doneTasks },
+    tasks: { ...Object.fromEntries(pendingIds.map((id) => [id, pendingEntryOf(previous.tasks[id])])), ...doneTasks },
   });
   return { started: true, baseSha };
 }

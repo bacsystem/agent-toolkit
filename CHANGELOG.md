@@ -22,6 +22,10 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 - `/cys:flow` y `/cys:run-plan`: la rutina de reintento automático no hace nada si hay una tarea fallida; ese reintento lo decide una persona. **Si ya creaste una rutina, reemplaza su texto por el nuevo**: con el anterior, y ahora que el estado se conserva, reintentaría la misma tarea fallida cada 15 minutos.
 
 ### Corregido
+- `cys`: al reintentar una tarea rechazada, el revisor solo veía los commits nuevos y el código rechazado podía mergearse sin que nadie lo volviera a mirar. Ahora revisa el cambio completo, y el agente que reintenta lee por qué falló el intento anterior (`previousFailure` en `.cys/state.json`).
+- `cys`: un conflicto de merge dejaba el repo a medio mergear: hacía fallar a otras tareas e impedía reanudar. Ahora el merge se deshace, y la tarea reintentada trae primero lo que ya se mergeó.
+- `/cys:run-plan`: si la ejecución guardada usa otra rama de integración, avisa antes de crear ramas o commits.
+- `cys`: el aviso de arranque cuenta las tareas fallidas aparte de las pendientes.
 - `cys`: si una ejecución reanudada se cortaba otra vez, las tareas hechas en la primera aparecían como pendientes. Ahora se conservan.
 
 ## [0.7.8] - 2026-12-28
