@@ -80,11 +80,12 @@ instala aparte, con `./scripts/instalar-hooks.sh`.
 
 ## cys
 
-Un flujo completo para construir algo a partir de una idea. Un plan pequeño corre en la misma sesión,
+Un flujo completo para construir algo a partir de una idea, una historia de usuario o un issue de
+GitHub. Un plan pequeño corre en la misma sesión,
 con un solo revisor al final (modo ligero, el de por defecto). En un plan grande, las tareas
 independientes corren a la vez, cada una en su worktree, con revisión y merge en orden (modo
 paralelo). `cys` recomienda uno, con su gasto estimado, y tú decides. Se usa desde Claude Code con
-`/cys:flow <ruta-del-repo> "<idea>"`, o `/cys:run-plan` si ya hay un plan aprobado. El detalle está en
+`/cys:flow <ruta-del-repo> "<idea>"` o `/cys:flow <ruta-del-repo> #67`, o `/cys:run-plan` si ya hay un plan aprobado. El detalle está en
 [`plugins/cys/README.md`](./plugins/cys/README.md) (parte en inglés).
 
 | Etapa | Skill | Qué produce |
@@ -171,6 +172,8 @@ Para probar `cys` en un proyecto, desde cero, como usuario:
    ```
    /cys:flow /ruta/absoluta/al/repo "qué quieres construir, en una o dos frases"
    ```
+
+   Si ya hay un issue en GitHub, usa su número en vez de la frase: `/cys:flow /ruta/absoluta/al/repo #67`.
 
    `cys` te hará preguntas de una en una: primero el nombre de la rama de integración (la crea y se
    cambia a ella, así la especificación y el plan quedan en el PR), luego escribe la especificación y

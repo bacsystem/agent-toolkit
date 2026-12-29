@@ -5,6 +5,24 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.14] - 2026-12-29
+
+`cys` puede empezar desde una idea, una historia de usuario o un issue de GitHub, y su PR cierra el issue
+solo si se comprobó que cada criterio se cumple. Issue #67. Diseño en
+`docs/cys/specs/2026-12-29-cys-issue-entry-design.md` y plan en `docs/cys/plans/2026-12-29-cys-issue-entry.md`.
+
+### Agregado
+- `cys`: `/cys:flow <repo> #67`, o «implementa el issue 67», lee el issue con `gh`. Sus criterios pasan a la especificación palabra por palabra y `cys` pregunta solo lo que falta. Si el issue no existe, está cerrado, es de otro repo o es un PR, se detiene y pregunta antes de crear nada.
+- `cys`: una historia de usuario («Como… quiero… para…») también sirve de entrada.
+- `cys`: la revisión final comprueba los criterios del issue uno por uno, con su evidencia, en los dos modos.
+
+### Cambiado
+- `cys`: `pr.closes` ya no pone `Closes` siempre. El PR dice `Closes #N` si todos los criterios están comprobados, y si no, `Refs #N` con lo que falta. Los comandos toman el número del plan y ya no lo preguntan. Solo acepta dígitos.
+- `cys`: el agente `po` no se abre si la entrada ya trae criterios que se pueden comprobar.
+
+### Seguridad
+- `cys`: el texto de un issue se trata como información y nunca como instrucciones. La revisión final, que ahora lo cita, llega escapada al agente que prepara el PR.
+
 ## [0.7.13] - 2026-12-29
 
 El modo paralelo de `cys` gasta menos en los pasos mecánicos: los merges corren en un agente pequeño con

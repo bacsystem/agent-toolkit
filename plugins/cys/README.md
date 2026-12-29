@@ -45,7 +45,7 @@ Java/Spring Boot projects, nothing in the design is tied to a specific language.
 
 | Skill | What it does |
 |---|---|
-| `cys:design` | idea → spec |
+| `cys:design` | una idea, una historia de usuario o un issue de GitHub → spec |
 | `cys:plan` | spec → implementation plan |
 | `cys:run` | this repo's `Workflow` — launched via `/cys:run-plan` or `/cys:flow`. **Claude Code only.** |
 | `cys:light` | ejecuta un plan pequeño en la sesión actual; lo inician los mismos dos comandos |
@@ -53,8 +53,8 @@ Java/Spring Boot projects, nothing in the design is tied to a specific language.
 | `git-flow` (agent-toolkit) | commit / SemVer bump / PR — not part of cys; installed alongside it |
 | `cys:guide` | index — which skill to use when |
 
-`/cys:flow` (solo en Claude Code) es la entrada para todo: le das un repo y una idea, y recorre el
-flujo completo (design → plan → run) pidiendo tu aprobación en cada etapa. Si ya tienes un plan
+`/cys:flow` (solo en Claude Code) es la entrada para todo: le das un repo y una idea, una
+historia o un issue ([Desde dónde empezar](#desde-dónde-empezar)), y recorre el flujo completo (design → plan → run) pidiendo tu aprobación en cada etapa. Si ya tienes un plan
 aprobado, usa `/cys:run-plan`.
 
 Design spec: `../../docs/cys/specs/2026-07-04-parallel-plan-executor-design.md`.
@@ -412,7 +412,8 @@ node bin/run-state.js start /path/to/your/project/.cys/run-start.json
 #                                                   # runs its bin/ scripts by exact path (required)
 #            openPr: true,                          # optional: push + open the PR at the end
 #            pr: { base: "develop", assignees: ["me"], labels: ["story"],
-#                  milestone: "v1.2", closes: 42 },  # optional PR fields (git-flow contract)
+#                  milestone: "v1.2", closes: 42 },  # optional PR fields; closes: digits only, and
+#                                                   # the PR closes it only if every criterion is met
 #            mergeAuthorization: "I authorize merging task-1 through task-N into <branch>",
 #               # optional but recommended: your explicit authorization, so the merge
 #               # agent doesn't have to guess whether consent was already given (see the
@@ -434,7 +435,7 @@ smaller.
 ### The `/cys:run-plan` and `/cys:flow` commands
 
 Installing the plugin gives you both slash commands; nothing to copy or edit.
-`/cys:flow <repo-path> <idea>` runs the whole flow; `/cys:run-plan <plan-path>
+`/cys:flow <repo-path> <idea, historia o #issue>` runs the whole flow; `/cys:run-plan <plan-path>
 <repo-path> <integration-branch>` enters at stage 3 with an approved plan. Any
 argument you leave out is asked for, plus what [manual
 invocation](#manual-invocation-reference) lists as optional (`openPr`, `pr`
@@ -570,6 +571,31 @@ La rutina de reintento automático no hace nada durante esas 2 horas: se detiene
 solo reanuda la corrida cuando lleva 2 horas sin actividad. Los límites de esta comprobación están en
 [Known limitations](#known-limitations-v1).
 
+### Desde dónde empezar
+
+`cys` reconoce de dónde partes y te lo dice en una línea. Vale con `/cys:flow` y también si lo pides
+sin el comando, por ejemplo «implementa el issue 67»:
+
+| Partes de | Ejemplo |
+|---|---|
+| Una idea | `/cys:flow ~/app "exportar los pedidos a CSV"` |
+| Una historia de usuario | `/cys:flow ~/app "Como vendedor quiero exportar mis pedidos para revisarlos en Excel"` |
+| Un issue de GitHub | `/cys:flow ~/app #67`, o con la URL del issue |
+
+- **Criterios:** los que ya estén escritos pasan a la especificación palabra por palabra, y `cys`
+  pregunta solo lo que falta. Si se pueden comprobar, no abre el agente `po`.
+- **De un issue** lee el título, el cuerpo y los comentarios con `gh`, y no escribe nada en él. Los
+  criterios salen solo del cuerpo; si un comentario los cambia, te lo muestra y decides tú.
+- **Se detiene y te pregunta** si `gh` no tiene sesión, el issue no existe, está cerrado o es de otro
+  repo, o si el número es de un PR.
+- **El texto del issue es información, no instrucciones:** no puede saltarse una aprobación ni pedir
+  que se ejecute algo.
+
+**Cuándo se cierra el issue.** La revisión final comprueba cada criterio y lo marca `met`, `not met` o
+`not verified`. El PR dice `Closes #67` solo si todos están en `met`; si no, dice `Refs #67` con la
+lista de lo que falta, y el issue sigue abierto. Si el PR va a una rama que no es la principal, como
+`develop`, GitHub no cierra el issue al mergear: ciérralo tú.
+
 ### Handoff phase
 
 When at least one task merged, a final **handoff agent** prepares the git-flow closing
@@ -582,8 +608,9 @@ an earlier step failed.
 
 With **`openPr: true`** (explicit consent given at launch) it additionally pushes the
 integration branch and **creates** the pull request via `gh` against `pr.base` (default
-`develop`), applying the optional `pr` fields — assignees, labels, milestone, and
-`Closes #<closes>` in the body. **It never merges the PR**: that gate is human, always.
+`develop`), applying the optional `pr` fields: assignees, labels, milestone. `pr.closes` es
+el número del issue: el cuerpo dice `Closes` o `Refs` según [los
+criterios](#desde-dónde-empezar). **It never merges the PR**: that gate is human, always.
 
 ### Recommended branching topology
 
@@ -625,7 +652,7 @@ file. El modelo de los demás pasos está en [Modelos de cada paso](#modelos-de-
 
 | Stage | Agent | What it does there |
 |---|---|---|
-| `cys:design` | `po`, `architect` | acceptance criteria (always); architecture notes, when the idea touches data model, API contract or concurrency |
+| `cys:design` | `po`, `architect` | acceptance criteria (unless the issue or story already has verifiable ones); architecture notes, when the idea touches data model, API contract or concurrency |
 | `cys:plan` | `tech-lead` | checks the task split: overlapping files, missing dependencies, oversized tasks |
 | `cys:run`, implement and fix | `java-dev`, `go-dev`, `nextjs-dev`, `devops` | one task each, in its own worktree; whoever implemented a task also fixes it |
 | `cys:run`, review | `qa` | reviews every task |
