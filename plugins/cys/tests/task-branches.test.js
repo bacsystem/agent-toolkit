@@ -273,7 +273,7 @@ test('the branches command fails without a repo, or with a plan that has no task
   const validPlan = path.join(dir, 'plan.md');
   writeFileSync(validPlan, '### Task 1: Only\n\n**Files:**\n- Create: `a.js`\n\n**Interfaces:**\n- Consumes: None\n');
   const failures = [
-    [[plan, dir], /empty\.md.*no tasks/],
+    [[plan, dir], /no "### Task N:" blocks found in .*empty\.md/],
     [[validPlan, path.join(dir, 'missing')], /missing/],
     [[path.join(dir, 'missing.md'), dir], /missing\.md/],
   ];

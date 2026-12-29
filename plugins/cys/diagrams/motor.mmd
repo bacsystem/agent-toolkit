@@ -7,7 +7,7 @@ flowchart TD
         direction TB
         WAIT{"¿Dependencias<br/>terminadas?"}
         WAIT -- "alguna falló" --> SKIP["SKIP<br/>(en cascada a todo<br/>lo que dependa de ella)"]
-        WAIT -- "sí" --> IMPL["IMPLEMENTAR<br/>worktree propio, rama task-N<br/>lee solo su brief, TDD"]
+        WAIT -- "sí" --> IMPL["IMPLEMENTAR<br/>worktree propio, rama task-N<br/>lee su brief y las notas<br/>de sus dependencias, TDD"]
         IMPL --> REV["REVISAR<br/>spec PASS/FAIL<br/>calidad APPROVED/NEEDS_FIXES"]
         REV -- "bien" --> MERGE
         REV -- "mal" --> FIX["CORREGIR<br/>una sola ronda, misma rama"] --> REV2["RE-REVISAR"]

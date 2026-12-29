@@ -56,7 +56,7 @@ function readJson(filePath) {
 
 function readTaskIds(planPath) {
   const { tasks } = parsePlanWithDiagnostics(readFileSync(planPath, 'utf8'));
-  if (tasks.length === 0) throw new Error(`${planPath} has no tasks: expected "### Task N: <title>" headings`);
+  if (tasks.length === 0) throw new Error(`no "### Task N:" blocks found in ${planPath}`);
   return tasks.map(({ id }) => id);
 }
 

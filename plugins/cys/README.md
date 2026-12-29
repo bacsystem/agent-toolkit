@@ -666,7 +666,7 @@ already gives you a ready-to-run, pre-built copy.
   tool wrote it.
 - **Node.js >= 20** (for `bin/parse-plan.js` and the test suite — no runtime
   dependencies, just standard Node).
-- Git, and a clean working tree in the project you're automating.
+- **Git >= 2.24**, and a clean working tree in the project you're automating.
 - `gh` (GitHub CLI) installed and authenticated, **only if** you'll use `openPr: true`
   (so the workflow can create the final PR).
 
@@ -712,7 +712,7 @@ flowchart TD
         direction TB
         WAIT{"Dependencies<br/>done?"}
         WAIT -- "one failed" --> SKIP["SKIP<br/>(cascades to everything<br/>that depends on it)"]
-        WAIT -- "yes" --> IMPL["IMPLEMENT<br/>own git worktree, branch task-N<br/>reads only its brief, TDD"]
+        WAIT -- "yes" --> IMPL["IMPLEMENT<br/>own git worktree, branch task-N<br/>reads its brief and the notes<br/>of its dependencies, TDD"]
         IMPL --> REV["REVIEW<br/>spec PASS/FAIL<br/>quality APPROVED/NEEDS_FIXES"]
         REV -- "ok" --> MERGE
         REV -- "not ok" --> FIX["FIX<br/>one round, same branch"] --> REV2["RE-REVIEW"]

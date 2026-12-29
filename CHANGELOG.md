@@ -20,13 +20,13 @@ de las tareas ya terminadas (issues #56 y #62). Diseño en
 - `cys`: al reanudar, el handoff solo revisaba los reportes de las tareas de esa ejecución, y lo que habían dejado abierto las anteriores se perdía. Ahora revisa los de todas las tareas del plan, sin repetir lo que ya está en `.cys/pending.md`.
 - `cys`: el ancho paralelo podía salir menor que el real. Ahora es el número máximo de tareas que pueden correr a la vez, así que la pregunta por `maxConcurrency` puede aparecer más a menudo.
 - `cys`: una cadena de unas 3.000 tareas agotaba la pila y la ejecución terminaba con tareas sin hacer.
-- `cys`: el tiempo total salía mal si la ejecución cruzaba la medianoche, y una hora inválida contaba como 0. Ahora se muestra como un mínimo (`at least`), porque las horas no llevan fecha, y las tareas con una hora inválida no se cuentan. Si hubo una ronda de corrección, la duración de la tarea va desde el inicio de la implementación hasta el final de la corrección.
+- `cys`: el tiempo total salía mal si la ejecución cruzaba la medianoche, y una hora inválida contaba como 0. Ahora se muestra como un mínimo (`at least`), porque las horas no llevan fecha, y las tareas con una hora inválida no se cuentan. Si hubo una ronda de corrección, la duración de la tarea va desde el inicio de la implementación hasta el final de la corrección, también en `.cys/progress.md`.
 - `cys`: el workflow rechaza un grafo mal formado, como una lista de dependencias escrita como texto, antes de abrir agentes.
 
 ### Cambiado
 - **Termina las ejecuciones en curso antes de actualizar**: los scripts del motor cambian.
 - **Un plan que escribe un mismo archivo de dos formas puede dar ahora `Cycle detected`** al lanzarlo o reanudarlo. Antes el ciclo pasaba sin verse; hay que corregir el plan.
-- `bin/review-package.js` ya no acepta `HEAD` ni nombres de rama: solo SHA de 7 a 64 caracteres hexadecimales en minúscula. Así, un valor que empiece con un guion no llega a git como opción.
+- `bin/review-package.js` ya no acepta `HEAD` ni nombres de rama: solo SHA de 7 a 64 caracteres hexadecimales en minúscula. Así, un valor que empiece con un guion no llega a git como opción. Necesita git 2.24 o posterior.
 - `cys:plan`: nueva regla para los ejemplos dentro de un plan. Si un ejemplo contiene bloques de código, el bloque exterior lleva más comillas invertidas.
 - Los planes y `.cys/state.json` no necesitan cambios de formato.
 

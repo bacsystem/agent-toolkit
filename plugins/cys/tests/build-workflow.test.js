@@ -526,7 +526,9 @@ test('after a fix round the ledger gives each agent its own time', async () => {
       return step.agentType ? null : { ...IMPLEMENTED, startedAt: '10:05:00', finishedAt: '10:05:10' };
     },
   });
-  assert.match(recordOf(run, 'merge-1').completion.before, /\(implemented by some-dev in 1m00s, fixed by generic in 0m10s$/);
+  const { before } = recordOf(run, 'merge-1').completion;
+  assert.match(before, /\(implemented by some-dev in 1m00s, fixed by generic in 0m10s$/);
+  assert.match(before, /^Task 1: complete 10:00:00\.\.10:05:10 /, 'the same span as the final report');
 });
 
 test('without agents, or with null entries, no launch carries agentType', async () => {
@@ -1108,7 +1110,9 @@ test('the handoff reviews the reports of every task of the plan, also on a resum
     assert.ok(prompt.includes('`node /cys/bin/parse-plan.js /plan.md`'));
     assert.match(prompt, /every task id it prints/);
     assert.ok(prompt.includes(`If that command fails, use the ids ${ids} and say so in handoff.md`));
-    assert.match(prompt, /already in pending\.md, open or checked, is not added again/);
+    // Before both sources (review findings and task reports), so it covers the two.
+    const rule = prompt.search(/already in pending\.md, open or checked, is not added again/);
+    assert.ok(rule > prompt.indexOf('\n\n2. ') && rule < prompt.indexOf('Classify every finding'));
   }
 });
 
