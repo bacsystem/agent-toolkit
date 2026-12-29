@@ -261,7 +261,9 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 
     If the old run was light and on this same integration branch, first copy its `baseSha` from
     `state.json` into `run-start.json`, and tell the user that the final review will also cover the
-    commits it left. If this run is parallel, leave `baseSha` out, because `start` rejects it, and
+    commits it left. If `start` rejects that `baseSha`, the branch was rewritten since then. Tell
+    the user that the commits of the old run will not be reviewed, and ask whether to go on
+    without it or stop. If this run is parallel, leave `baseSha` out, because `start` rejects it, and
     tell the user that nobody reviewed those commits.
 
     If the user chose in step 2 to start fresh or to discard the old run,

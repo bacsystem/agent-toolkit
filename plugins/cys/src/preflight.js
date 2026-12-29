@@ -118,16 +118,12 @@ function listWorktreeFiles(repoPath, folder) {
 
 /** Every file of the main tree that is not as in the last commit, new ones included. */
 export function changedFiles(repoPath) {
-  // The user's config decides about submodules, as in `git status`: the repo cannot commit what is inside.
-  // `git()` trims its output, and a name can start with a space. Here each name comes after a
-  // status letter, which `-z` puts in a field of its own.
-  const fields = git(repoPath, '--no-optional-locks', 'diff', 'HEAD', '--name-status', '--no-renames', '-z').split('\0');
-  const tracked = fields.filter((_, index) => index % 2 === 1);
-  const untracked = git(repoPath, 'ls-files', '-t', '-z', '--others', '--exclude-standard')
-    .split('\0')
-    .filter((entry) => entry !== '')
-    .map((entry) => entry.slice(2));
-  return [...tracked, ...untracked];
+  // `git()` trims its output, and the first status can start with a space: the line of
+  // `--branch` goes before it. The user's config decides about submodules.
+  const [, ...entries] = git(
+    repoPath, '--no-optional-locks', 'status', '--porcelain', '--branch', '--no-renames', '--untracked-files=all', '-z'
+  ).split('\0');
+  return entries.filter((entry) => entry !== '').map((entry) => entry.slice('XY '.length));
 }
 
 // Without a date when the branch does not exist: for-each-ref also exits 0 then.

@@ -672,3 +672,9 @@ test('the session briefing names light mode', async () => {
   const { STAGES } = await import('../hooks/session-start.js');
   assert.match(STAGES[2].out, /cys:light/);
 });
+
+for (const name of ['flow.md', 'run-plan.md']) {
+  test(`${name}: when start rejects the copied base, the user is told which commits stay unreviewed`, () => {
+    assert.match(command(name), /If `start` rejects that `baseSha`[^.]*rewritten[^.]*\. Tell the user[^.]*not be reviewed/);
+  });
+}

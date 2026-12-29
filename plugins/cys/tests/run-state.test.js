@@ -484,3 +484,11 @@ test('light: a submodule that git status ignores does not block a task', () => {
   assert.equal(git('status', '--porcelain'), '');
   assert.equal(record(dir, lightDone(1)).status, 0);
 });
+
+test('light: a new file inside a submodule blocks the record, as git status shows it', () => {
+  const { dir } = makeLightRepo();
+  addSubmodule(dir, 'lib');
+  startLight(dir);
+  writeFileSync(path.join(dir, 'lib', 'new.js'), 'x');
+  assert.match(record(dir, lightDone(1)).stderr, /uncommitted changes: "lib"/);
+});

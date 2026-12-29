@@ -28,6 +28,7 @@ paralelo 0,38 M. Es la primera parte del issue #70. Diseño en
 
 ### Aviso
 - Termina las corridas ligeras con la 0.7.12 o una posterior: la 0.7.11 no conoce ese modo y las retomaría en paralelo.
+- Si tienes una rutina de reintento creada con una versión anterior, bórrala o reemplaza su texto: el nuevo no toca las corridas ligeras.
 
 ## [0.7.11] - 2026-12-29
 
