@@ -92,8 +92,9 @@ the ledger. The comment that says this case cannot happen is corrected.
 - **`assertAcyclic`** keeps a parent per node instead of copying the chain in
   every frame. The error text does not change.
 - **`runDag`** yields once before it visits a task's dependencies, so depth no
-  longer uses the call stack. The order of results, the skipped reasons and
-  `maxConcurrency` do not change.
+  longer uses the call stack. Statuses, skipped reasons and the
+  `maxConcurrency` limit do not change. Tasks that are ready at the same time
+  may start in another order when a task depends on a higher id.
 - **`validateWorkflowArgs`** requires `graph` to be a plain object and each
   dependency list to be an array. The error names the task.
 
