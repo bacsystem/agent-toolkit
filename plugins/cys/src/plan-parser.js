@@ -7,8 +7,10 @@ function findFenceEnd(lines, start) {
   const fence = lines[start].match(FENCE_OPEN_RE)?.[1];
   if (!fence) return start;
   const closeRe = new RegExp(`^ {0,3}${fence[0]}{${fence.length},}[ \\t]*$`);
-  const end = lines.findIndex((line, i) => i > start && closeRe.test(line));
-  return end === -1 ? null : end;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (closeRe.test(lines[i])) return i;
+  }
+  return null;
 }
 
 // Splits the plan into its real tasks: a header inside a code block is an example, not a

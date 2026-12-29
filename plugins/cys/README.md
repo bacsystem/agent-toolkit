@@ -366,8 +366,8 @@ plan. If that happens:
 
 | What you see | What it means |
 |---|---|
-| `args.tasks must be a non-empty array` | The workflow was launched without tasks. Run `bin/parse-plan.js` on your plan and pass the `tasks` it prints. |
-| `no "### Task N:" blocks found in …` | The plan has no task headers, or they are all inside code blocks: a warning gives the line of each one that was ignored. |
+| `args.tasks must be a non-empty array` | El workflow se lanzó sin tareas. Ejecuta `bin/parse-plan.js` sobre tu plan y pasa las `tasks` que imprime. |
+| `no "### Task N:" blocks found in …` | El plan no tiene encabezados de tarea, o están todos dentro de bloques de código: un aviso da la línea de cada uno que se ignoró. |
 | A merge comes back `CONFLICT` with no real git conflict | Almost always the permission classifier asking for explicit authorization — see Step 4. |
 | The run stops partway through | It's recoverable: run `/cys:run-plan` again with the same plan, repo and branch. See [Run state and resuming](#run-state-and-resuming). |
 | `state.json already exists` | An earlier run did not finish every task. Resume it or discard it: see [Run state and resuming](#run-state-and-resuming). |
@@ -482,12 +482,12 @@ instead of guessing. It only recognizes merge commits whose `task-<id>` branch s
 to what was merged, so don't delete or move those branches before resuming. A state written by cys
 0.7.8 or earlier has no `baseSha`: it resumes without this check.
 
-**A resume keeps the notes of finished tasks.** `bin/task-brief.js` works out the
-dependencies of a task from the whole plan and writes them to `.cys/task-<id>-deps.md`, with
-the path of each report. The agent of a resumed task reads there the reports of the
-dependencies that finished in an earlier run; if one is missing, it goes on without it. The
-handoff reviews the reports of every task of the plan, not only of those in the last run, and
-does not repeat an item that is already in `.cys/pending.md`.
+**Al reanudar se conservan las notas de las tareas terminadas.** `bin/task-brief.js` saca del
+plan completo las dependencias de cada tarea y las escribe en `.cys/task-<id>-deps.md`, con la
+ruta de cada reporte. Ahí encuentra el agente de una tarea reanudada los reportes de las
+dependencias que terminaron en una ejecución anterior; si falta alguno, sigue sin él. El
+handoff revisa los reportes de todas las tareas del plan, no solo los de la última ejecución, y
+no repite lo que ya está en `.cys/pending.md`.
 
 The auto-retry routine that the commands offer does nothing when a task is `failed`: that
 retry is your decision. It also does nothing while the run [may still be alive](#una-corrida-viva).
@@ -767,11 +767,11 @@ Source: [`diagrams/engine.mmd`](diagrams/engine.mmd) · rendered: [`diagrams/eng
 - **Startup validation**: the workflow validates `args` before launching any agent —
   a cyclic graph or an id present in `graph` but missing from `tasks` fails fast with a
   clear error instead of deadlocking `runDag` silently.
-- **Examples are not tasks**: a `### Task N:` header inside a code block is ignored, with a
-  warning that gives its line. A code block that never closes also gives a warning, and the
-  lines after it are read as normal text.
-- **A plan without tasks is an error**: `bin/parse-plan.js` and `bin/plan-remainder.js` exit
-  with code 1, print no JSON and leave the run state untouched.
+- **Un ejemplo no es una tarea**: un `### Task N:` dentro de un bloque de código se ignora, con
+  un aviso que da su línea. Un bloque de código que no se cierra también da un aviso, y las
+  líneas que siguen se leen como texto normal.
+- **Un plan sin tareas es un error**: `bin/parse-plan.js` y `bin/plan-remainder.js` terminan con
+  código 1, no imprimen JSON y no tocan el estado.
 - **Same-file chaining**: tasks touching the same file are serialized as a chain (each
   depends on the *last* task to touch it), so they never run in parallel against each
   other. `./a.js` and `a.js` are the same file.
@@ -779,9 +779,9 @@ Source: [`diagrams/engine.mmd`](diagrams/engine.mmd) · rendered: [`diagrams/eng
   surfaced as a warning (first producer still wins); it does not abort the run.
 - **Skip reasons point at the root cause**: a task skipped through a cascade reports the
   task that originally failed, not the intermediate skipped link.
-- **The review package accepts only SHAs**: `bin/review-package.js` takes commits as 7 to 64
-  lowercase hex characters. Anything else, such as `HEAD`, a branch name or a git option, is
-  rejected before git runs.
+- **El paquete de revisión solo acepta SHA**: `bin/review-package.js` recibe los commits como 7 a
+  64 caracteres hexadecimales en minúscula. Lo demás, como `HEAD`, una rama o una opción de git,
+  se rechaza antes de ejecutar git.
 
 ### Known limitations (v1)
 
@@ -797,13 +797,13 @@ Source: [`diagrams/engine.mmd`](diagrams/engine.mmd) · rendered: [`diagrams/eng
   skipped, all surfaced in the final report. A retry-later mechanism (re-attempt once more
   of the DAG has closed) was evaluated and deferred — see design spec §7 — so today the
   only mitigation is keeping `Consumes`/`Produces` on one line per entry.
-- A code block nested in another one with the same number of backticks closes the outer block
-  too early, as in any Markdown. An example can then be read as a task, or a real task as an
-  example. Use a longer outer fence: four backticks around a block of three.
-- `src/../a.js`, `src//a.js` and Windows backslashes are not unified with `src/a.js` or
-  `a.js`: write each file the same way in every task, or its tasks may run in parallel.
-- The total time in the final statistics is a lower bound (`at least …`), because the times
-  that agents report carry no date: a long pause, or a run of more than a day, cannot be seen.
+- Un bloque de código dentro de otro con el mismo número de comillas invertidas cierra antes de
+  tiempo el exterior, como en cualquier Markdown. Un ejemplo puede leerse entonces como tarea, o
+  una tarea real como ejemplo. Usa más comillas en el exterior: cuatro alrededor de tres.
+- `src/../a.js`, `src//a.js` y las barras invertidas de Windows no se unifican con `src/a.js` ni
+  con `a.js`: escribe cada archivo igual en todas las tareas, o podrían correr en paralelo.
+- El tiempo total de las estadísticas finales es un mínimo (`at least …`), porque las horas que
+  dan los agentes no llevan fecha: una pausa larga, o una ejecución de más de un día, no se ve.
 - No speculative re-execution of an abnormally slow task (evaluated and deferred, see
   design spec §7) — right-sizing tasks in the plan itself is the current mitigation.
 - `task-<id>` branches of failed or BLOCKED tasks survive the run on purpose: they

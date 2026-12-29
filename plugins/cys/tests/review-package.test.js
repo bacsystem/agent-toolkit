@@ -227,7 +227,7 @@ for (const [label, fakeNames] of NAME_LISTS) {
     const { repo, baseSha, headSha } = makeRepoWithTwoCommits();
     const shimDir = path.join(repo, 'shim');
     const logPath = path.join(repo, 'git-calls.log');
-    const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+    const realGit = process.env.PATH.split(path.delimiter).map((dir) => path.resolve(dir, 'git')).find((file) => existsSync(file));
     mkdirSync(shimDir);
     writeFileSync(
       path.join(shimDir, 'git'),
