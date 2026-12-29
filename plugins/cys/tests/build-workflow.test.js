@@ -1113,6 +1113,9 @@ test('the handoff reviews the reports of every task of the plan, also on a resum
     // Before both sources (review findings and task reports), so it covers the two.
     const rule = prompt.search(/already in pending\.md, open or checked, is not added again/);
     assert.ok(rule > prompt.indexOf('\n\n2. ') && rule < prompt.indexOf('Classify every finding'));
+    // A concern that the review mentions without logging it would be lost.
+    assert.match(prompt, /append each item that has no line of its own in pending\.md yet, even if the final review mentions it/);
+    assert.doesNotMatch(prompt, /did not already cover/);
   }
 });
 
