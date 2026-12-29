@@ -1,9 +1,9 @@
 const MIN_PARALLEL_TASKS = 5;
 const MIN_PARALLEL_WIDTH = 2;
 
-// Measured in real runs, and almost the same for a small task as for a medium one.
-// `null` means that nobody has measured that mode yet.
-export const TOKENS_PER_TASK = { light: null, parallel: 200_000 };
+// New tokens (input, cache write and output) of a whole run, divided by its tasks. Parallel: real
+// runs of 1 and 9 tasks. Light: a trial with 3 small tasks, so a run with larger ones uses more.
+const TOKENS_PER_TASK = { light: 40_000, parallel: 200_000 };
 
 function chooseMode(taskCount, parallelWidth) {
   const count = `${taskCount} task${taskCount === 1 ? '' : 's'}`;
@@ -19,7 +19,7 @@ function chooseMode(taskCount, parallelWidth) {
 /** The mode that suits a plan, why, and roughly how many tokens each mode would use. */
 export function recommendMode({ taskCount, parallelWidth }) {
   const estimatedTokens = Object.fromEntries(
-    Object.entries(TOKENS_PER_TASK).map(([mode, tokens]) => [mode, tokens === null ? null : tokens * taskCount])
+    Object.entries(TOKENS_PER_TASK).map(([mode, tokens]) => [mode, tokens * taskCount])
   );
   return { ...chooseMode(taskCount, parallelWidth), estimatedTokens };
 }

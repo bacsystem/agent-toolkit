@@ -94,8 +94,8 @@ the user the reason, and which commits and uncommitted files are left.
 ## Close
 
 1. Add to `<repo>/.cys/pending.md` each finding and concern that is still
-   open, in the format of `cys:check`, without repeating a line that is
-   already there.
+   open, as `- [ ] <finding>` under the section that `cys:check` says, without
+   repeating a line that is already there.
 2. `node REPO/bin/run-state.js close <repo>`. Only now: until then, a cut
    resumes in the review.
 3. Tell the user what was built, the result of the tests, the reviewer's

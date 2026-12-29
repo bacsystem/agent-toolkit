@@ -97,8 +97,8 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      instead of what `plan-remainder.js` printed for those two fields.
 
 5. **Choose the mode**: show the `recommendation` of the plan's JSON: its `mode`, its
-   `reason`, and the `estimatedTokens` of both modes, saying that they are estimates (`null`
-   means that nobody has measured it yet). Say what each mode does:
+   `reason`, and the `estimatedTokens` of both modes, saying that they are estimates. Say
+   what each mode does:
    - **light:** this session implements the tasks in order on the integration branch, and one
      agent reviews the whole branch at the end (`cys:light`).
    - **parallel:** each task gets its own branch, implementer and reviewer, and independent

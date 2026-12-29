@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { recommendMode, TOKENS_PER_TASK } from '../src/run-mode.js';
+import { recommendMode } from '../src/run-mode.js';
 
 const CASES = [
   [1, 1, 'light', '1 task: parallel pays off from 5 tasks'],
@@ -14,12 +14,6 @@ for (const [taskCount, parallelWidth, mode, reason] of CASES) {
     const actual = recommendMode({ taskCount, parallelWidth });
     assert.equal(actual.mode, mode);
     assert.equal(actual.reason, reason);
-    assert.equal(actual.estimatedTokens.parallel, taskCount * 200_000);
+    assert.deepEqual(actual.estimatedTokens, { light: taskCount * 40_000, parallel: taskCount * 200_000 });
   });
 }
-
-test('a mode without a measured cost has no estimate, never a zero', () => {
-  const { estimatedTokens } = recommendMode({ taskCount: 3, parallelWidth: 1 });
-  assert.equal(estimatedTokens.light, TOKENS_PER_TASK.light === null ? null : 3 * TOKENS_PER_TASK.light);
-  assert.notEqual(estimatedTokens.light, 0);
-});

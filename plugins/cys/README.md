@@ -454,6 +454,19 @@ cada uno, y tú decides. Nada se implementa antes de tu respuesta.
 | Revisión | Un agente revisa la rama completa al final | Un revisor por tarea y otro al final |
 | Merges y PR | No hay merges que autorizar; al terminar ofrece `git-flow` | Pide tu autorización, y puede abrir el PR |
 
+**Cuánto cuesta.** Los comandos estiman unos 40.000 tokens por tarea en ligero y 200.000 en paralelo:
+
+| Medición | Tareas | Agentes | Tokens nuevos |
+|---|---|---|---|
+| Ligero, tareas pequeñas | 3 | 1 y la sesión | 0,11 M |
+| Paralelo, el mismo plan | 3 | 11 y la sesión | 0,38 M |
+| Paralelo, una tarea pequeña | 1 | 5 | 0,20 M |
+| Paralelo, tareas medianas, con correcciones | 9 | 31 | 1,94 M |
+
+Con el mismo plan, el modo ligero gastó unas 3,5 veces menos. Solo se ha medido con tareas pequeñas:
+con tareas grandes gastará más. «Tokens nuevos» son los de entrada, los escritos en caché y los de
+salida; las dos últimas filas son el total que informó el `Workflow`, sin contar la sesión.
+
 En el modo ligero, la sesión corrige lo que encuentre el revisor. Si algún hallazgo es crítico o
 importante, el mismo revisor mira una vez más, solo los commits de la corrección. Lo que quede abierto
 va a `.cys/pending.md`. Si una tarea no se puede terminar, la corrida se detiene ahí y guarda el motivo.

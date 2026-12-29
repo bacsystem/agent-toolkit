@@ -637,3 +637,10 @@ test('cys:plan groups small changes and asks tech-lead for tasks that are too sm
   assert.match(text, /too large for one implementer or too small/);
   assert.match(text, /`cys:light`/);
 });
+
+test('the skills that write pending.md give the checkbox that the session briefing counts', () => {
+  for (const name of ['check', 'light']) {
+    const text = readFileSync(path.join(skillsDir, name, 'SKILL.md'), 'utf8');
+    assert.match(text, /`- \[ \] /, `cys:${name}`);
+  }
+});

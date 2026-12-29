@@ -54,7 +54,8 @@ the standard skeleton first if it doesn't exist yet:
 
     ## Tareas
 
-Keep the finding's own wording and `file:line`. Never touch `## Tareas`
+Write each one as `- [ ] <finding>`, because the session briefing counts only
+lines with that box. Keep the finding's own wording and `file:line`. Never touch `## Tareas`
 — that section is free-form user/agent notes, not review output.
 
 ## Verifying before claiming
