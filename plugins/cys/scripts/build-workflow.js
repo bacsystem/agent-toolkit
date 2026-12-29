@@ -27,6 +27,7 @@ const placeholders = {
   '/* __SCHEDULER_SOURCE__ */': schedulerSource,
   '/* __VALIDATION_SOURCE__ */': validationSource,
   '/* __TIME_SOURCE__ */': inlineModule('src', 'time.js'),
+  '/* __STEP_MODELS_SOURCE__ */': inlineModule('src', 'step-models.js'),
 };
 for (const [placeholder, source] of Object.entries(placeholders)) {
   if (!output.includes(placeholder)) {

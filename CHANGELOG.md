@@ -5,6 +5,22 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.13] - 2026-12-29
+
+El modo paralelo de `cys` gasta menos en los pasos mecánicos: los merges corren en un agente pequeño con
+Haiku, y el PR se prepara con Sonnet. Con el mismo plan de 3 tareas, los merges pasaron de 72.900 a
+21.900 tokens. Cierra el issue #70. Diseño en `docs/cys/specs/2026-12-29-cys-cheaper-steps-design.md` y
+plan en `docs/cys/plans/2026-12-29-cys-cheaper-steps.md`.
+
+### Agregado
+- `cys`: agente `cys:merger`, que viene con el plugin. Hace los merges y registra las tareas que fallan o ya estaban mergeadas, solo con `Bash`, `Read` y `Write`: empieza con unos 6.200 tokens de contexto, y el genérico con 24.200. Si no se puede abrir, un agente genérico hace sus pasos con el mismo modelo.
+
+### Cambiado
+- `cys`: los merges y los registros usan Haiku, y la preparación del PR, Sonnet; antes usaban el modelo de la sesión. Los modelos están en un solo archivo, `src/step-models.js`. La revisión final sigue con el de la sesión.
+- `cys`: `/cys:flow` y `/cys:run-plan` lanzan el workflow por su nombre, `cys:parallel-plan-executor`. Con la ruta del archivo, Claude Code podía rechazarlo, y la sesión gastaba unos 80.000 tokens en volver a escribir el script.
+- `cys`: si un merge no ocurrió, por ejemplo porque se rechazó el permiso, la tarea queda como fallida y las que dependen de ella no empiezan. Antes podía darse por terminada. Queda un caso sin detectar: que el agente diga que hizo el merge y cuente el error del script con otras palabras.
+- `cys`: al preparar el PR, la instrucción pide la casilla `- [ ]` de cada pendiente. En la prueba, Sonnet no la ponía, y sin ella el resumen de inicio de sesión no los cuenta.
+
 ## [0.7.12] - 2026-12-29
 
 `cys` tiene un modo ligero para planes pequeños: la sesión implementa las tareas en orden, en una sola

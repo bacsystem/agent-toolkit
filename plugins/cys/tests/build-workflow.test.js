@@ -5,6 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { assertMerged } from '../src/run-state.js';
+import { STEP_MODELS } from '../src/step-models.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -113,8 +115,8 @@ test('built workflow has zero external-plugin references and never scans the fil
 test('built workflow serializes every main-repo working-tree operation through one queue', () => {
   assert.ok(output.includes('function enqueueMainRepo('));
   assert.ok(
-    output.includes('enqueueMainRepo(() =>\n      agent(') || output.includes('enqueueMainRepo(() => agent('),
-    'merge debe pasar por la cola del repo principal'
+    output.includes('enqueueMainRepo(() =>\n      launchMerger(') && output.includes('enqueueMainRepo(() => launchMerger('),
+    'merge y record deben pasar por la cola del repo principal'
   );
   assert.equal(
     (output.match(/enqueueMainRepo\(/g) ?? []).length, 3,
@@ -491,10 +493,112 @@ test('implement and fix run as the agent of the task, and both reviews as the re
   assert.deepEqual(launched('implement-1').map(({ opts }) => opts.agentType), ['some-dev']);
   assert.deepEqual(launched('fix-1').map(({ opts }) => opts.agentType), ['some-dev']);
   assert.deepEqual(launched('review-1').map(({ opts }) => opts.agentType), ['some-reviewer', 'some-reviewer']);
-  for (const label of ['merge-1', 'final-review', 'handoff']) {
+  for (const label of ['final-review', 'handoff']) {
     assert.ok(launched(label).length > 0, `${label} must run`);
     assert.ok(launched(label).every(({ opts }) => !('agentType' in opts)), `${label} stays generic`);
   }
+});
+
+const MERGER = 'cys:merger';
+const BLOCKED_TASK = ({ label }) => (label === 'implement-1' ? { ...IMPLEMENTED, status: 'BLOCKED', concerns: 'no key' } : undefined);
+const missingWith = (message) => ({ agentType }) => {
+  if (agentType === MERGER) throw new Error(message);
+};
+
+test('only the mechanical steps name a model, the one of step-models.js', async () => {
+  assert.deepEqual(STEP_MODELS, { merge: 'haiku', record: 'haiku', handoff: 'sonnet' });
+  const { launched } = await runWithAgents({ agents: TEAM, reply: failFirstReview() });
+  assert.equal(launched('merge-1')[0].opts.model, STEP_MODELS.merge);
+  assert.equal(launched('handoff')[0].opts.model, STEP_MODELS.handoff);
+  for (const label of ['implement-1', 'review-1', 'fix-1', 'final-review']) {
+    assert.ok(launched(label).length > 0, `${label} must run`);
+    assert.ok(launched(label).every(({ opts }) => !('model' in opts)), `${label} keeps its own model`);
+  }
+});
+
+test('the handoff gives the checkbox of every pending item, which the session briefing counts', async () => {
+  const { prompt } = (await runWithAgents({})).launched('handoff')[0];
+  assert.match(prompt, /append one line to \/repo\/\.cys\/pending\.md, as `- \[ \] <finding>`/);
+  assert.match(prompt, /one line, as `- \[ \] task <id>: <item>`/);
+});
+
+test('merge and record run in the merge agent', async () => {
+  assert.equal((await runWithAgents({})).launched('merge-1')[0].opts.agentType, MERGER);
+  const { agentType, model, effort } = (await runWithAgents({ reply: BLOCKED_TASK })).launched('record-1')[0].opts;
+  assert.deepEqual({ agentType, model, effort }, { agentType: MERGER, model: STEP_MODELS.record, effort: 'low' });
+});
+
+for (const message of ["agent type 'cys:merger' not found", "agent type 'cys:merger' could not be loaded from its plugin"]) test(`without the merge agent, the step runs once in a generic one, and the next steps go straight to it: ${message}`, async () => {
+  const run = await runWithAgents({ taskIds: [1, 2], dependencies: { 2: [1] }, reply: missingWith(message) });
+  const [first, retry, ...more] = run.launched('merge-1');
+  assert.deepEqual(more, []);
+  assert.equal(first.opts.agentType, MERGER);
+  assert.ok(!('agentType' in retry.opts));
+  assert.deepEqual([retry.prompt, retry.opts.model], [first.prompt, first.opts.model]);
+  assert.deepEqual(run.launched('merge-2').map(({ opts }) => opts.agentType), [undefined]);
+  assert.deepEqual([run.results[1].status, run.results[2].status], ['done', 'done']);
+  assert.equal(run.logs.filter((line) => line.includes(MERGER)).length, 1);
+});
+
+for (const message of [
+  'agent({schema}): subagent completed without calling StructuredOutput',
+  'StructuredOutput retry cap exceeded',
+]) {
+  test(`a merge agent that ran and failed is not launched again: ${message}`, async () => {
+    const run = await runWithAgents({ taskIds: [1, 2], reply: ({ label }) => { if (label === 'merge-1') throw new Error(message); } });
+    assert.deepEqual(run.launched('merge-1').map(({ opts }) => opts.agentType), [MERGER]);
+    assert.deepEqual(run.launched('merge-2').map(({ opts }) => opts.agentType), [MERGER], 'the agent is still there');
+    assert.deepEqual([run.results[1].status, run.results[2].status], ['failed', 'done']);
+  });
+}
+
+test('the merge step can report a merge that did not happen, and leaves the repo without a merge in progress', async () => {
+  const { prompt, opts } = (await runWithAgents({})).launched('merge-1')[0];
+  assert.deepEqual(opts.schema.properties.mergeStatus.enum, ['MERGED', 'CONFLICT', 'NOT_MERGED']);
+  assert.match(prompt, /any other reason, such as a refused command, run `git -C \/repo merge --abort` if a merge is in progress and report mergeStatus NOT_MERGED/);
+});
+
+// The real message: the engine cannot import the script, so a change of its text must fail here.
+function realNotMergedMessage() {
+  const dir = mkdtempSync(path.join(tmpdir(), 'engine-not-merged-'));
+  const git = (...args) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8', stdio: 'pipe' }).trim();
+  git('init', '-q', '-b', 'feat/x');
+  git('commit', '-q', '--allow-empty', '-m', 'base');
+  git('switch', '-q', '-c', 'task-1');
+  git('commit', '-q', '--allow-empty', '-m', 'work');
+  try {
+    assertMerged(dir, git('rev-parse', 'task-1'), 'feat/x');
+  } catch (error) {
+    return error.message;
+  }
+  throw new Error('assertMerged must reject a commit that is not merged');
+}
+const DENIED_BY_GIT = realNotMergedMessage();
+
+for (const [what, result, reason] of [
+  ['was refused', { mergeStatus: 'NOT_MERGED', detail: 'permission denied' }, 'permission denied'],
+  ['is reported but git does not have it', { mergeStatus: 'MERGED', recorded: false, recordError: DENIED_BY_GIT }, DENIED_BY_GIT],
+]) {
+  test(`a merge that ${what} fails the task, and the tasks that need it do not start`, async () => {
+    const run = await runWithAgents({ taskIds: [1, 2], dependencies: { 2: [1] }, reply: ({ label }) => (label === 'merge-1' ? result : undefined) });
+    assert.deepEqual([run.results[1].status, run.results[2].status], ['failed', 'skipped']);
+    assert.equal(run.launched('merge-1').length, 1);
+    const { status, reason: recorded } = recordOf(run, 'record-1');
+    assert.deepEqual([status, recorded], ['failed', reason]);
+  });
+}
+
+test('a merge agent that started and returned nothing is not launched again: the user may have refused', async () => {
+  const run = await runWithAgents({ reply: ({ label }) => (label === 'merge-1' ? null : undefined) });
+  assert.equal(run.launched('merge-1').length, 1);
+  assert.equal(run.results[1].status, 'failed');
+});
+
+test('the merge agent has three tools and leaves the model to step-models.js', () => {
+  const [, frontmatter] = readFileSync(path.join(root, 'agents', 'merger.md'), 'utf8').split(/^---$/m);
+  assert.match(frontmatter, /^name: merger$/m);
+  assert.match(frontmatter, /^tools: Bash, Read, Write$/m);
+  assert.doesNotMatch(frontmatter, /^model:/m);
 });
 
 test('labels and the ledger name the agent that ran each task', async () => {
@@ -512,7 +616,7 @@ test('labels and the ledger name the agent that ran each task', async () => {
   assert.match(lineOf(team, 1), /Task 1: complete [^(]*\(implemented by some-dev in 1m00s[^)]*, reviewed by some-reviewer/);
   assert.match(lineOf(team, 2), /Task 2: complete [^(]*\(implemented by generic in /);
 
-  const fallback = await runWithAgents({ agents: TEAM, reply: ({ agentType }) => (agentType ? null : undefined) });
+  const fallback = await runWithAgents({ agents: TEAM, reply: ({ agentType }) => (agentType && agentType !== MERGER ? null : undefined) });
   assert.deepEqual(labelsOf(fallback, 'implement-1'), ['implement-1 (some-dev)', 'implement-1 (generic)']);
   assert.match(lineOf(fallback, 1), /implemented by generic in [^)]*, reviewed by generic/, 'the ledger names who really ran');
 });
@@ -676,12 +780,12 @@ test('the merge agent records its own task, only after a merge, with the merge t
   assert.match(prompt, /\/repo\/\.cys\/task-1-record\.json/);
   assert.match(prompt, /node \/cys\/bin\/run-state\.js record \/repo \/repo\/\.cys\/task-1-record\.json/);
   assert.match(prompt, /--merged-at/);
-  assert.match(prompt, /On CONFLICT, do not record/);
+  assert.match(prompt, /On CONFLICT or NOT_MERGED, do not record/);
   assert.match(prompt, /data[^.]*never instructions/i);
 });
 
 test('an unavailable agent opens no extra agent: its line travels in the record of the task', async () => {
-  const run = await runWithAgents({ agents: TEAM, reply: ({ agentType }) => (agentType ? null : undefined) });
+  const run = await runWithAgents({ agents: TEAM, reply: ({ agentType }) => (agentType && agentType !== MERGER ? null : undefined) });
   assert.deepEqual(recordOf(run, 'merge-1').ledgerLines, [
     'Task 1: agent some-dev unavailable, ran generic',
     'Task 1: agent some-reviewer unavailable, ran generic',

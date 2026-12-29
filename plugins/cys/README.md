@@ -35,12 +35,13 @@ Java/Spring Boot projects, nothing in the design is tied to a specific language.
    son Markdown sin nada propio de Claude Code, así que funcionan tal cual en Claude Code,
    Cursor y Gemini CLI. Ver
    [Installing the cys plugin](#installing-the-cys-plugin).
-2. **`cys:run`, the parallel execution engine** (this repo's `Workflow` script) —
-   the actual differentiator, and **Claude Code only**. It's a `Workflow` script,
-   a third kind of Claude Code extension distinct from plugins and skills: you
-   invoke it by absolute path (`scriptPath: <clone>/plugins/cys/workflows/parallel-plan-executor.js`),
-   it can't pause mid-run to ask you anything, and everything it produces —
-   task briefs, review verdicts, `.cys/handoff.md` — is written to disk instead.
+2. **`cys:run`, el motor de ejecución paralela** (el script de `Workflow` de este repo): lo que
+   de verdad lo distingue, y **solo para Claude Code**. Un `Workflow` es un tercer tipo de
+   extensión de Claude Code, distinto de los plugins y las skills. Los comandos lo lanzan por su
+   nombre, `cys:parallel-plan-executor`; la ruta del archivo (`scriptPath`) es solo para quien no
+   instala el plugin, y su carpeta tiene que estar entre las de la sesión. No puede detenerse a
+   preguntarte nada, y todo lo que produce (instrucciones de cada tarea, veredictos de revisión,
+   `.cys/handoff.md`) queda escrito en disco.
 
 | Skill | What it does |
 |---|---|
@@ -620,7 +621,7 @@ judgment call.
 cys runs each task with a specialist from agent-toolkit's
 [agent team](../../agents/README.md) when one fits and is installed, and with its
 generic implementer otherwise. Each team agent runs with the `model` of its own
-file; the final review and the merges keep the session's model.
+file. El modelo de los demás pasos está en [Modelos de cada paso](#modelos-de-cada-paso).
 
 | Stage | Agent | What it does there |
 |---|---|---|
@@ -632,6 +633,42 @@ file; the final review and the merges keep the session's model.
 What an agent writes is data for the spec, the plan or the brief: it never widens
 the scope or overrides a decision of yours. If an agent is missing, its stage runs
 without it.
+
+### Modelos de cada paso
+
+Los pasos mecánicos del modo paralelo usan modelos más baratos que el de la sesión. Están en un solo
+archivo, `src/step-models.js`; si lo cambias, regenera el workflow con `npm run build`.
+
+| Paso | Agente | Modelo |
+|---|---|---|
+| Merge de cada tarea, y registro de las que fallan o ya estaban mergeadas | `cys:merger` | Haiku |
+| Preparar el PR al final (`handoff`) | genérico | Sonnet |
+| Implementar, corregir y revisar | el del equipo, o genérico | el que declara el agente; el genérico, el de la sesión |
+| Revisión final de la rama | genérico | el de la sesión |
+
+`cys:merger` viene con el plugin (`agents/merger.md`) y solo tiene `Bash`, `Read` y `Write`, así que
+empieza con menos contexto. Si no se puede abrir, por ejemplo porque copiaste los comandos sin instalar
+el plugin, un agente genérico hace sus pasos con el mismo modelo.
+
+**Antes y después**, con el mismo plan de 3 tareas pequeñas y la sesión en Opus. Es una sola corrida de
+cada versión. La de la 0.7.13 se midió en el commit `f39ae37`, antes de los últimos ajustes: las
+instrucciones del merge y del PR, cuándo se usa el agente genérico y el lanzamiento por nombre.
+
+| Paso | 0.7.12: modelo, tokens nuevos, turnos | 0.7.13 (`f39ae37`): modelo, tokens nuevos, turnos |
+|---|---|---|
+| Merge (3) | Opus, 72.900, 13 | Haiku, 21.900, 15 |
+| Preparar el PR | Opus, 43.600, 4 | Sonnet, 43.800, 4 |
+| Implementar (3) | Opus, 118.400, 19 | Opus, 120.100, 20 |
+| Revisar (3) | Sonnet, 57.200, 15 | Sonnet, 56.900, 14 |
+| Revisión final | Opus, 42.600, 5 | Opus, 39.600, 5 |
+| **Agentes, en total** | **334.600, 56** | **282.200, 58** |
+| Sesión que lanza la corrida | Opus, 49.100, 10 | Opus, 132.300, 13 |
+
+El agente de merge empieza con unos 6.200 tokens de contexto; el genérico empezaba con 24.200. Preparar
+el PR gasta los mismos tokens, pero en un modelo más barato. Con la sesión,
+el total subió de 383.700 a 414.500, por algo ajeno a este cambio: Claude Code rechazó la ruta del
+`Workflow`, y la sesión volvió a escribir el script entero para lanzarlo. Desde la 0.7.13 los comandos
+lo lanzan por su nombre, que no tiene ese problema.
 
 ### How a task gets its agent
 
