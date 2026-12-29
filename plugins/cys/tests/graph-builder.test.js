@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -132,4 +133,65 @@ test('computeParallelWidth: un diamante (2 base + 1 dependiente) da ancho 2', ()
 
 test('computeParallelWidth: grafo vacío da ancho 0', () => {
   assert.equal(computeParallelWidth({}), 0);
+});
+
+test('computeParallelWidth finds the widest set even when it crosses layers', () => {
+  // The largest layer has 3 tasks; 7, 8, 2 (or 3) and one of 4-6 are independent.
+  assert.equal(computeParallelWidth({ 1: [], 2: [1], 3: [2], 4: [], 5: [4], 6: [5], 7: [], 8: [1] }), 4);
+  assert.equal(computeParallelWidth({ 1: [] }), 1);
+});
+
+test('computeParallelWidth handles a chain of 3000 tasks in both directions', () => {
+  const ids = Array.from({ length: 3000 }, (_, i) => i + 1);
+  assert.equal(computeParallelWidth(Object.fromEntries(ids.map((id) => [id, id > 1 ? [id - 1] : []]))), 1);
+  assert.equal(computeParallelWidth(Object.fromEntries(ids.map((id) => [id, id < 3000 ? [id + 1] : []]))), 1);
+});
+
+test('computeParallelWidth equals brute force on random graphs', () => {
+  let seed = 20261229;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (let round = 0; round < 200; round++) {
+    const size = 1 + Math.floor(random() * 8);
+    const density = random();
+    const graph = {};
+    for (let id = 1; id <= size; id++) {
+      graph[id] = Array.from({ length: id - 1 }, (_, i) => i + 1).filter(() => random() < density);
+    }
+    const reaches = (from, to) => graph[from].some((dep) => dep === to || reaches(dep, to));
+    let widest = 0;
+    for (let mask = 0; mask < 2 ** size; mask++) {
+      const chosen = Object.keys(graph).map(Number).filter((id) => mask & (1 << (id - 1)));
+      if (chosen.every((a) => chosen.every((b) => a === b || !reaches(a, b)))) widest = Math.max(widest, chosen.length);
+    }
+    assert.equal(computeParallelWidth(graph), widest, JSON.stringify(graph));
+  }
+});
+
+test('assertAcyclic checks a chain of 12000 tasks with little memory', () => {
+  const moduleUrl = new URL('../src/graph-builder.js', import.meta.url).href;
+  const script = `
+    import { assertAcyclic } from ${JSON.stringify(moduleUrl)};
+    const graph = {};
+    for (let id = 1; id <= 12000; id++) graph[id] = id < 12000 ? [id + 1] : [];
+    assertAcyclic(graph);`;
+  const { status, stderr } = spawnSync('node', ['--max-old-space-size=200', '--input-type=module', '-e', script], { encoding: 'utf8' });
+  assert.equal(status, 0, stderr.slice(0, 500));
+});
+
+test('the cycle error still shows the whole path', () => {
+  assert.throws(() => assertAcyclic({ 1: [2], 2: [3], 3: [2] }), {
+    message: 'Cycle detected in plan dependency graph: 1 -> 2 -> 3 -> 2',
+  });
+});
+
+test('computeParallelWidth counts chains whose tasks are spread over more than 32 ids', () => {
+  const chains = 7;
+  const size = 105;
+  const graph = {};
+  for (let id = 1; id <= size; id++) graph[id] = id + chains <= size ? [id + chains] : [];
+  assert.equal(computeParallelWidth(graph), chains);
+});
+
+test('computeParallelWidth ignores a dependency that is not in the graph', () => {
+  assert.equal(computeParallelWidth({ 1: [9], 2: [9], 3: [1, 9] }), 2);
 });
