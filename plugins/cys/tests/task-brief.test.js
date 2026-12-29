@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,4 +80,32 @@ test('el CLI falla ruidosamente: sin args, taskId no entero, o tarea inexistente
   assert.throws(() => execFileSync('node', [cli], { encoding: 'utf8', stdio: 'pipe' }));
   assert.throws(() => execFileSync('node', [cli, planPath, 'two', dir], { encoding: 'utf8', stdio: 'pipe' }));
   assert.throws(() => execFileSync('node', [cli, planPath, '99', dir], { encoding: 'utf8', stdio: 'pipe' }));
+});
+
+test('the CLI lists the reports of the direct dependencies, computed from the plan', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'task-deps-'));
+  const planPath = path.join(dir, 'plan.md');
+  const outDir = path.join(dir, '.cys');
+  const task = (id, consumes) => [
+    `### Task ${id}: T${id}`, '', '**Files:**', `- Create: \`f${id}.js\``, '',
+    '**Interfaces:**', `- Consumes: ${consumes}`, `- Produces: \`make${id}()\``, '',
+  ];
+  writeFileSync(planPath, [...task(1, 'None'), ...task(2, '`make1()`'), ...task(3, '`make2()`'), ...task(4, '`make1()`, `make3()`')].join('\n'));
+  mkdirSync(outDir);
+  writeFileSync(path.join(outDir, 'task-1-report.md'), '# Report\n');
+  writeFileSync(path.join(outDir, 'task-1-deps.md'), 'left by an earlier run\n');
+
+  const depsOf = (id) => {
+    const stdout = execFileSync('node', [cli, planPath, String(id), outDir], { encoding: 'utf8' });
+    assert.equal(stdout, `${path.resolve(outDir, `task-${id}-brief.md`)}\n`, 'stdout is only the brief path');
+    return readFileSync(path.join(outDir, `task-${id}-deps.md`), 'utf8');
+  };
+  assert.equal(depsOf(1), '# Reports to read before Task 1\n\nNone\n');
+  assert.equal(depsOf(2), `# Reports to read before Task 2\n\n- Task 1: ${path.resolve(outDir, 'task-1-report.md')}\n`);
+  assert.equal(depsOf(3), '# Reports to read before Task 3\n\n- Task 2: report not found, continue without it\n');
+  assert.equal(depsOf(4), [
+    '# Reports to read before Task 4', '',
+    `- Task 1: ${path.resolve(outDir, 'task-1-report.md')}`,
+    '- Task 3: report not found, continue without it', '',
+  ].join('\n'));
 });

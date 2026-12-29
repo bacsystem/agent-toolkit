@@ -15,6 +15,16 @@ if (!planPath || !stateJsonPath) {
 const planText = readFileSync(planPath, 'utf8');
 const { tasks, warnings: parseWarnings } = parsePlanWithDiagnostics(planText);
 const { graph, warnings: graphWarnings } = buildGraphWithDiagnostics(tasks);
+const warnings = [...parseWarnings, ...graphWarnings];
+// Warnings a stderr: stdout es el JSON que se pipea y debe quedar limpio.
+for (const warning of warnings) {
+  console.error(`WARNING: ${warning}`);
+}
+// Before the recovery below, which writes state.json and progress.md.
+if (tasks.length === 0) {
+  console.error(`no "### Task N:" blocks found in ${planPath}`);
+  process.exit(1);
+}
 
 let state = JSON.parse(readFileSync(stateJsonPath, 'utf8'));
 // Comparación por ruta resuelta, no por string literal: un comando que compara "a ojo"
@@ -74,19 +84,11 @@ for (const task of remainingTasks) {
   remainingGraph[task.id] = (graph[task.id] ?? []).filter((depId) => !doneIds.has(depId));
 }
 
-// Un remanente vacío es ambiguo por sí solo: puede ser "no queda nada porque ya se
-// mergeó todo, solo falta el cierre" (recuperable) o un plan sin tareas (error). Como
-// tasks.length siempre es > 0 acá (parsePlanWithDiagnostics ya lo garantiza), un
-// remainingTasks vacío solo puede significar la primera opción — se lo marcamos
-// explícito al llamador en vez de dejarlo inferir de una lista vacía. Final review,
-// hallazgo Important #2.
+// An empty remainder means "everything is merged, only the closing is left": a plan
+// without tasks already stopped above. The caller gets that as an explicit flag
+// instead of having to infer it from an empty list.
 const allDone = remainingTasks.length === 0;
 
-const warnings = [...parseWarnings, ...graphWarnings];
-// Warnings a stderr: stdout es el JSON que se pipea y debe quedar limpio.
-for (const warning of warnings) {
-  console.error(`WARNING: ${warning}`);
-}
 console.log(JSON.stringify(
   { tasks: remainingTasks, graph: remainingGraph, warnings, allDone, parallelWidth: computeParallelWidth(remainingGraph) },
   null,

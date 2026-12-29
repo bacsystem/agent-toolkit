@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { extractTaskBlock } from '../src/plan-parser.js';
+import { buildGraph } from '../src/graph-builder.js';
+import { extractTaskBlock, parsePlan } from '../src/plan-parser.js';
 
 const [, , planPath, taskIdRaw, outDir] = process.argv;
 if (!planPath || !taskIdRaw || !outDir) {
@@ -28,4 +29,17 @@ if (block === null) {
 mkdirSync(outDir, { recursive: true });
 const briefPath = resolve(outDir, `task-${taskId}-brief.md`);
 writeFileSync(briefPath, block);
+
+// The graph comes from the plan, not from the Workflow: on a resume the Workflow only
+// receives the remaining tasks and no longer knows the finished ones, whose reports the
+// implementer still has to read.
+const dependencyLines = buildGraph(parsePlan(planText))[taskId].map((dependencyId) => {
+  const reportPath = resolve(outDir, `task-${dependencyId}-report.md`);
+  return `- Task ${dependencyId}: ${existsSync(reportPath) ? reportPath : 'report not found, continue without it'}`;
+});
+// Written even without dependencies, so a list left by an earlier run is never read.
+writeFileSync(
+  resolve(outDir, `task-${taskId}-deps.md`),
+  `# Reports to read before Task ${taskId}\n\n${dependencyLines.join('\n') || 'None'}\n`
+);
 console.log(briefPath);

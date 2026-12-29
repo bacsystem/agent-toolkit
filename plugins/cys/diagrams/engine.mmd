@@ -7,7 +7,7 @@ flowchart TD
         direction TB
         WAIT{"Dependencies<br/>done?"}
         WAIT -- "one failed" --> SKIP["SKIP<br/>(cascades to everything<br/>that depends on it)"]
-        WAIT -- "yes" --> IMPL["IMPLEMENT<br/>own git worktree, branch task-N<br/>reads only its brief, TDD"]
+        WAIT -- "yes" --> IMPL["IMPLEMENT<br/>own git worktree, branch task-N<br/>reads its brief and the notes<br/>of its dependencies, TDD"]
         IMPL --> REV["REVIEW<br/>spec PASS/FAIL<br/>quality APPROVED/NEEDS_FIXES"]
         REV -- "ok" --> MERGE
         REV -- "not ok" --> FIX["FIX<br/>one round, same branch"] --> REV2["RE-REVIEW"]

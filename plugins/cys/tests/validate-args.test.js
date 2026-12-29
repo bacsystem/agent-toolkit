@@ -147,3 +147,14 @@ test('rechaza valores de agents.byTask y agents.reviewer que no sean string ni n
   assert.throws(() => validateWorkflowArgs({ ...validArgs(), agents: { byTask: { 1: 7 }, reviewer: null } }), /agents\.byTask\[1\] must be a string or null/);
   assert.throws(() => validateWorkflowArgs({ ...validArgs(), agents: { byTask: {}, reviewer: 3 } }), /agents\.reviewer must be a string or null/);
 });
+
+test('rejects a graph that is an array, and a dependency list that is not one', () => {
+  assert.throws(() => validateWorkflowArgs({ ...validArgs(), graph: [[], [1]] }), /args\.graph must be an object/);
+  for (const deps of ['1', '', 1, null, { 0: 1 }]) {
+    assert.throws(
+      () => validateWorkflowArgs({ ...validArgs(), graph: { 1: [], 2: deps } }),
+      { message: 'args.graph[2] must be an array of task ids' },
+      JSON.stringify(deps)
+    );
+  }
+});

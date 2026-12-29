@@ -366,7 +366,8 @@ plan. If that happens:
 
 | What you see | What it means |
 |---|---|
-| `args.tasks must be a non-empty array` | The plan has no parseable tasks, or the plan wasn't parsed correctly. Check that your plan has `### Task N:` blocks with `Consumes`/`Produces`. |
+| `args.tasks must be a non-empty array` | El workflow se lanzó sin tareas. Ejecuta `bin/parse-plan.js` sobre tu plan y pasa las `tasks` que imprime. |
+| `no "### Task N:" blocks found in …` | El plan no tiene encabezados de tarea, o están todos dentro de bloques de código: un aviso da la línea de cada uno que se ignoró. |
 | A merge comes back `CONFLICT` with no real git conflict | Almost always the permission classifier asking for explicit authorization — see Step 4. |
 | The run stops partway through | It's recoverable: run `/cys:run-plan` again with the same plan, repo and branch. See [Run state and resuming](#run-state-and-resuming). |
 | `state.json already exists` | An earlier run did not finish every task. Resume it or discard it: see [Run state and resuming](#run-state-and-resuming). |
@@ -418,12 +419,15 @@ node bin/run-state.js start /path/to/your/project/.cys/run-start.json
 #            }
 ```
 
-`maxConcurrency` caps how many tasks `cys:run` executes at once within a DAG layer. The
+`maxConcurrency` caps how many tasks `cys:run` executes at once. The
 Claude Code `Workflow` tool already queues excess `agent()` calls beyond its own
 `min(16, cores-2)` cap, so this is mainly useful to go *lower* than that — e.g. to avoid
-many simultaneous local git worktrees on your own machine for a plan with a wide layer of
+many simultaneous local git worktrees on your own machine for a plan with many
 independent tasks. `/run-plan` and `/cys:flow` offer to set it for you when the parsed
-plan's inferred parallel width exceeds 6 — you don't need to compute this by hand.
+plan's inferred parallel width exceeds 6 — you don't need to compute this by hand. That
+width is the largest number of tasks that can run at once, meaning that none of them
+depends on another, directly or not. It is not the size of a DAG layer, which can be
+smaller.
 
 ### The `/cys:run-plan` and `/cys:flow` commands
 
@@ -477,6 +481,13 @@ the task as done and notes it in the ledger. If git cannot answer, it stops with
 instead of guessing. It only recognizes merge commits whose `task-<id>` branch still points
 to what was merged, so don't delete or move those branches before resuming. A state written by cys
 0.7.8 or earlier has no `baseSha`: it resumes without this check.
+
+**Al reanudar se conservan las notas de las tareas terminadas.** `bin/task-brief.js` saca del
+plan completo las dependencias de cada tarea y las escribe en `.cys/task-<id>-deps.md`, con la
+ruta de cada reporte. Ahí encuentra el agente de una tarea reanudada los reportes de las
+dependencias que terminaron en una ejecución anterior; si falta alguno, sigue sin él. El
+handoff revisa los reportes de todas las tareas del plan, no solo los de la última ejecución, y
+no repite lo que ya está en `.cys/pending.md`.
 
 The auto-retry routine that the commands offer does nothing when a task is `failed`: that
 retry is your decision. It also does nothing while the run [may still be alive](#una-corrida-viva).
@@ -655,7 +666,7 @@ already gives you a ready-to-run, pre-built copy.
   tool wrote it.
 - **Node.js >= 20** (for `bin/parse-plan.js` and the test suite — no runtime
   dependencies, just standard Node).
-- Git, and a clean working tree in the project you're automating.
+- **Git >= 2.24**, and a clean working tree in the project you're automating.
 - `gh` (GitHub CLI) installed and authenticated, **only if** you'll use `openPr: true`
   (so the workflow can create the final PR).
 
@@ -701,7 +712,7 @@ flowchart TD
         direction TB
         WAIT{"Dependencies<br/>done?"}
         WAIT -- "one failed" --> SKIP["SKIP<br/>(cascades to everything<br/>that depends on it)"]
-        WAIT -- "yes" --> IMPL["IMPLEMENT<br/>own git worktree, branch task-N<br/>reads only its brief, TDD"]
+        WAIT -- "yes" --> IMPL["IMPLEMENT<br/>own git worktree, branch task-N<br/>reads its brief and the notes<br/>of its dependencies, TDD"]
         IMPL --> REV["REVIEW<br/>spec PASS/FAIL<br/>quality APPROVED/NEEDS_FIXES"]
         REV -- "ok" --> MERGE
         REV -- "not ok" --> FIX["FIX<br/>one round, same branch"] --> REV2["RE-REVIEW"]
@@ -756,13 +767,21 @@ Source: [`diagrams/engine.mmd`](diagrams/engine.mmd) · rendered: [`diagrams/eng
 - **Startup validation**: the workflow validates `args` before launching any agent —
   a cyclic graph or an id present in `graph` but missing from `tasks` fails fast with a
   clear error instead of deadlocking `runDag` silently.
+- **Un ejemplo no es una tarea**: un `### Task N:` dentro de un bloque de código se ignora, con
+  un aviso que da su línea. Un bloque de código que no se cierra también da un aviso, y las
+  líneas que siguen se leen como texto normal.
+- **Un plan sin tareas es un error**: `bin/parse-plan.js` y `bin/plan-remainder.js` terminan con
+  código 1, no imprimen JSON y no tocan el estado.
 - **Same-file chaining**: tasks touching the same file are serialized as a chain (each
   depends on the *last* task to touch it), so they never run in parallel against each
-  other.
+  other. `./a.js` and `a.js` are the same file.
 - **Duplicate-producer warnings**: two tasks declaring the same `Produces` symbol is
   surfaced as a warning (first producer still wins); it does not abort the run.
 - **Skip reasons point at the root cause**: a task skipped through a cascade reports the
   task that originally failed, not the intermediate skipped link.
+- **El paquete de revisión solo acepta SHA**: `bin/review-package.js` recibe los commits como 7 a
+  64 caracteres hexadecimales en minúscula. Lo demás, como `HEAD`, una rama o una opción de git,
+  se rechaza antes de ejecutar git.
 
 ### Known limitations (v1)
 
@@ -778,6 +797,13 @@ Source: [`diagrams/engine.mmd`](diagrams/engine.mmd) · rendered: [`diagrams/eng
   skipped, all surfaced in the final report. A retry-later mechanism (re-attempt once more
   of the DAG has closed) was evaluated and deferred — see design spec §7 — so today the
   only mitigation is keeping `Consumes`/`Produces` on one line per entry.
+- Un bloque de código dentro de otro con el mismo número de comillas invertidas cierra antes de
+  tiempo el exterior, como en cualquier Markdown. Un ejemplo puede leerse entonces como tarea, o
+  una tarea real como ejemplo. Usa más comillas en el exterior: cuatro alrededor de tres.
+- `src/../a.js`, `src//a.js` y las barras invertidas de Windows no se unifican con `src/a.js` ni
+  con `a.js`: escribe cada archivo igual en todas las tareas, o podrían correr en paralelo.
+- El tiempo total de las estadísticas finales es un mínimo (`at least …`), porque las horas que
+  dan los agentes no llevan fecha: una pausa larga, o una ejecución de más de un día, no se ve.
 - No speculative re-execution of an abnormally slow task (evaluated and deferred, see
   design spec §7) — right-sizing tasks in the plan itself is the current mitigation.
 - `task-<id>` branches of failed or BLOCKED tasks survive the run on purpose: they

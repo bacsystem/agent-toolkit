@@ -139,3 +139,14 @@ test('a diamond completes without deadlock under maxConcurrency: 2', async () =>
 
   assert.equal(results.get(3).status, 'done');
 });
+
+test('a chain of 3000 tasks runs to the end, whatever the order of the graph', async () => {
+  const size = 3000;
+  const graph = {};
+  for (let id = 1; id <= size; id++) graph[id] = id < size ? [id + 1] : []; // the first key is the deepest one
+  const order = [];
+  const results = await runDag(graph, async (id) => { order.push(id); });
+  assert.equal(results.size, size);
+  assert.ok([...results.values()].every((r) => r.status === 'done'));
+  assert.deepEqual(order, Array.from({ length: size }, (_, i) => size - i));
+});
