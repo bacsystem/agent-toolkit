@@ -485,6 +485,9 @@ test('the spellings of one path are one file, and one symbol', () => {
   for (const spelling of ['src/a.js', './src/a.js', 'src/./a.js']) {
     assert.deepEqual(parsePlan(plan('b.js', spelling))[0].interfaces.produces, ['src/a.js'], spelling);
   }
+  for (const root of ['./', '././']) {
+    assert.deepEqual(parsePlan(plan('b.js', root))[0].interfaces.produces, ['./'], root);
+  }
   for (const untouched of ['https://example.com/x', '../a.js', 'src/../a.js', 'src//a.js']) {
     assert.deepEqual(parsePlan(plan('b.js', untouched))[0].interfaces.produces, [untouched]);
   }

@@ -99,7 +99,8 @@ function extractOptionalSection(body, sectionRe) {
 
 // Two spellings of one path must be one file: otherwise its tasks are not serialized.
 function normalizePath(value) {
-  return value.replace(/(^|\/)(?:\.\/)+/g, '$1');
+  // The root itself (`./`) would be left empty.
+  return value.replace(/(^|\/)(?:\.\/)+/g, '$1') || './';
 }
 
 function parseFiles(body, taskId, warnings) {
