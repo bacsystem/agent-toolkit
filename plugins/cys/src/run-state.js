@@ -7,7 +7,7 @@ import { formatDuration, hhmmssToSeconds } from './time.js';
 
 const SHA_RE = /^[0-9a-f]{7,64}$/;
 
-const statePathOf = (repoPath) => path.join(repoPath, '.cys', 'state.json');
+export const statePathOf = (repoPath) => path.join(repoPath, '.cys', 'state.json');
 const ledgerPathOf = (repoPath) => path.join(repoPath, '.cys', 'progress.md');
 
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -41,7 +41,7 @@ export function assertMerged(repoPath, headSha, branch) {
   }
 }
 
-function readState(repoPath) {
+export function readState(repoPath) {
   const filePath = statePathOf(repoPath);
   if (!existsSync(filePath)) throw new Error(`${filePath} does not exist: no run was started`);
   let state;
