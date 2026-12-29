@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readdirSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { branchRef, git } from './git.js';
 
@@ -19,14 +19,15 @@ function refsHolding(repoPath, headSha) {
   return linesOf(refs).filter((ref) => !NOT_A_HOLDER_RE.test(ref));
 }
 
-function worktreePathsByRef(repoPath) {
-  const entries = git(repoPath, 'worktree', 'list', '--porcelain').split('\n\n').map((entry) => {
+function listWorktrees(repoPath) {
+  return git(repoPath, 'worktree', 'list', '--porcelain').split('\n\n').map((entry) => {
     const lines = entry.split('\n');
     const valueOf = (key) => lines.find((line) => line.startsWith(`${key} `))?.slice(key.length + 1);
-    return [valueOf('branch'), valueOf('worktree')];
+    return { ref: valueOf('branch'), path: valueOf('worktree') };
   });
-  return new Map(entries.filter(([ref]) => ref !== undefined));
 }
+
+const isLinkedWorktree = (worktreePath) => existsSync(path.join(worktreePath, '.git'));
 
 function hasUncommittedChanges(worktreePath) {
   // Without the first option git may write the index. Without the last one the user's config can
@@ -37,8 +38,7 @@ function hasUncommittedChanges(worktreePath) {
 function inspectWorktree(worktreePath) {
   if (!existsSync(worktreePath)) return { path: worktreePath, dirty: false, missing: true };
   // Without its .git file, git would answer for the main repo: the content cannot be checked.
-  const isLinked = existsSync(path.join(worktreePath, '.git'));
-  return { path: worktreePath, dirty: !isLinked || hasUncommittedChanges(worktreePath), missing: false };
+  return { path: worktreePath, dirty: !isLinkedWorktree(worktreePath) || hasUncommittedChanges(worktreePath), missing: false };
 }
 
 /** The local branches that stop a run from creating `task-<id>`, and whether their work is kept elsewhere. */
@@ -49,7 +49,7 @@ export function findTaskBranches(repoPath, taskIds) {
     .filter(([, ref]) => ids.has(LOCAL_TASK_REF_RE.exec(ref)?.[1]));
   if (branches.length === 0) return [];
 
-  const worktreePaths = worktreePathsByRef(repoPath);
+  const worktreePaths = new Map(listWorktrees(repoPath).map((worktree) => [worktree.ref, worktree.path]));
   return branches.map(([headSha, ref]) => {
     const mergedInto = refsHolding(repoPath, headSha);
     const worktree = worktreePaths.has(ref) ? inspectWorktree(worktreePaths.get(ref)) : null;
@@ -64,10 +64,19 @@ function listRunFiles(repoPath) {
     .map((name) => `.cys/${name}`);
 }
 
-function listWorktreeFiles(repoPath, taskId) {
-  const folder = `.worktrees/task-${taskId}`;
+// Only the worktrees that git has registered. A cloned repo can carry a `state.json` and a folder
+// with its own git config, and running git inside that folder could execute a command from it.
+function taskWorktreeFolders(repoPath, taskIds) {
+  const folders = new Set(taskIds.map((id) => `.worktrees/task-${id}`));
+  const root = realpathSync(repoPath);
+  return listWorktrees(repoPath)
+    .filter((worktree) => isLinkedWorktree(worktree.path))
+    .map((worktree) => path.relative(root, worktree.path).split(path.sep).join('/'))
+    .filter((folder) => folders.has(folder));
+}
+
+function listWorktreeFiles(repoPath, folder) {
   const worktreePath = path.join(repoPath, folder);
-  if (!existsSync(worktreePath)) return [];
   // `-t` puts a tag and a space before each name: `git()` trims its output, and without the
   // tag it would cut the spaces that a first name can start with.
   return git(worktreePath, '--no-optional-locks', 'ls-files', '-t', '-z', '--cached', '--others', '--exclude-standard')
@@ -103,7 +112,7 @@ export function lastActivity(repoPath, taskIds, { now = new Date() } = {}) {
   let newest = newestOf(repoPath, runFiles);
   // The worktrees can hold many files, so they are read only when `.cys/` does not settle it.
   if (newest === null || !isRecent(newest)) {
-    newest = newestOf(repoPath, [...runFiles, ...taskIds.flatMap((id) => listWorktreeFiles(repoPath, id))]);
+    newest = newestOf(repoPath, [...runFiles, ...taskWorktreeFolders(repoPath, taskIds).flatMap((folder) => listWorktreeFiles(repoPath, folder))]);
   }
   if (newest === null) return NO_ACTIVITY;
   return {

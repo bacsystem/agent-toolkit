@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -130,6 +130,31 @@ test('a tracked file that was deleted, or whose folder is now a file, is skipped
   touch('.worktrees/task-1/src/deep', 5);
   assert.equal(activityOf(dir).path, '.worktrees/task-1/src/deep');
 });
+
+// A cloned repo can carry a folder that git takes for a repository, with a command in its config.
+function plantRepo(dir, folder) {
+  const planted = path.join(dir, folder);
+  const marker = path.join(dir, 'executed');
+  execFileSync('git', ['init', '-q', '--bare', planted]);
+  const config = (key, value) => execFileSync('git', ['--git-dir', planted, 'config', key, value]);
+  config('core.bare', 'false');
+  config('core.worktree', planted);
+  config('core.fsmonitor', `touch "${marker}"; false`);
+  return marker;
+}
+
+for (const [what, folder, id] of [
+  ['a folder that is not a worktree of the repo', '.worktrees/task-2', '2'],
+  ['a task id that leaves .worktrees/', 'planted', '/../../planted'],
+]) {
+  test(`git never runs inside ${what}`, () => {
+    const { dir } = makeRun();
+    const marker = plantRepo(dir, folder);
+    const { active } = lastActivity(dir, ['1', id], { now: NOW });
+    assert.equal(existsSync(marker), false, 'the command of the planted config was executed');
+    assert.equal(active, false);
+  });
+}
 
 const run = (...args) => spawnSync('node', [cli, 'activity', ...args], { encoding: 'utf8' });
 
