@@ -70,7 +70,8 @@ issue only when every criterion was checked and met.
 ## Error handling
 
 Every case of decision 3 stops before a branch is created or a file is written:
-in `/cys:flow` the entry is read in step 1. An issue without criteria is not an
+in `/cys:flow` the entry is read at the end of step 2, once the repo is known to
+be valid. An issue without criteria is not an
 error: it goes on as a story without criteria.
 
 ## Testing

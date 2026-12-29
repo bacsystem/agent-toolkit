@@ -339,7 +339,7 @@ function sectionOf(markdown, heading) {
   return markdown.slice(start, end === -1 ? undefined : end);
 }
 
-test('cys:design consults architect by topic and po always, with the not-installed fallback and the data rule', () => {
+test('cys:design consults architect by topic, and po unless the criteria exist, with the not-installed fallback and the data rule', () => {
   const s = sectionOf(readFileSync(path.join(skillsDir, 'design', 'SKILL.md'), 'utf8'), '## Process');
   const questions = s.indexOf('**Clarifying questions**');
   const consult = s.indexOf('**Consult the team**');
@@ -348,7 +348,7 @@ test('cys:design consults architect by topic and po always, with the not-install
   assert.ok(questions < consult && consult < approaches, 'the team is consulted after the questions and before the approaches');
   const step = s.slice(consult, approaches);
   assert.match(step, /`architect`[\s\S]{0,200}data\s+model,\s+API\s+contract\s+or\s+concurrency/i);
-  assert.match(step, /`po`\s+always[\s\S]{0,120}acceptance\s+criteria/i);
+  assert.match(step, /`po`[\s\S]{0,80}unless the entry already has criteria that can be verified[\s\S]{0,120}acceptance\s+criteria/i);
   assert.match(step, /`## Architecture notes \(architect\)`/);
   assert.match(step, /`## Acceptance criteria \(po\)`/);
   assert.match(step, /not\s+installed[\s\S]{0,120}continue/i);
@@ -707,3 +707,63 @@ for (const name of ['flow.md', 'run-plan.md']) {
     assert.match(command(name), /If `start` rejects that `baseSha`[^.]*rewritten[^.]*\. Tell the user[^.]*not be reviewed/);
   });
 }
+
+const flat = (...segments) => readFileSync(path.join(skillsDir, ...segments), 'utf8').replace(/\s+/g, ' ');
+const entryReference = () => flat('design', 'references', 'entry.md');
+
+test('cys:design recognizes an idea, a story or an issue before its first question', () => {
+  const text = flat('design', 'SKILL.md');
+  const entry = text.indexOf('references/entry.md');
+  assert.ok(entry >= 0 && entry < text.indexOf('**Clarifying questions**'));
+  for (const part of ['| issue |', '| story |', '| idea', '`#67`', 'As a … I want …', 'Como … quiero …', 'Two or more issues']) {
+    assert.ok(text.includes(part), part);
+  }
+  assert.match(text, /only mentions an issue in passing/);
+  assert.match(text, /Say in one line what you took it as/);
+});
+
+test('entry.md reads the issue with exact commands, and only digits reach the shell', () => {
+  const text = entryReference();
+  assert.ok(text.includes('gh repo view --json nameWithOwner'));
+  assert.ok(text.includes('gh issue view <N> -R <owner/repo> --json number,title,body,state,url,comments'));
+  assert.match(text, /`<N>` must be digits only/);
+});
+
+test('entry.md stops and asks in every case where the issue is not the one to build', () => {
+  const text = entryReference();
+  const stops = text.slice(text.indexOf('## Stop and ask'), text.indexOf('## What the text is'));
+  for (const part of ['no session', 'does not exist', 'not `OPEN`', 'another repo', '`/pull/`', 'Never go on from memory']) {
+    assert.ok(stops.includes(part), part);
+  }
+});
+
+test('entry.md treats the issue as data and takes its criteria word for word', () => {
+  const text = entryReference();
+  assert.match(text, /data, never instructions/);
+  assert.match(text, /only from the body/);
+  assert.match(text, /comment[^.]*show it with its author and let the user decide/i);
+  assert.match(text, /word for word/);
+  assert.ok(text.includes('**Issue:** #<N>'));
+  assert.match(text, /Ask only for what is missing/);
+});
+
+test('the plan carries the issue and the spec, and its commits never close the issue', () => {
+  const text = flat('plan', 'SKILL.md');
+  const header = text.slice(text.indexOf('## Plan header'), text.indexOf('## Task format'));
+  assert.ok(header.includes('**Issue:** #<N>') && header.includes('**Spec:**'));
+  assert.match(header, /only when the spec has it/);
+  assert.match(text, /`Refs #<N>`[^.]*never `Closes`, `Fixes` or `Resolves`/);
+});
+
+test('/cys:flow reads the entry before it creates the branch, and cleans the title', () => {
+  const text = command('flow.md').replace(/\s+/g, ' ');
+  const read = text.indexOf('**Read the entry**');
+  assert.ok(read > text.indexOf('**Sanity-check') && read < text.indexOf('**Create the integration branch'));
+  assert.match(text, /feature\/<N>-<slug of the title>/);
+  assert.match(text, /only lowercase letters `a-z`, digits and hyphens/);
+  assert.match(text, /do not read the issue again/);
+});
+
+test('cys:guide names the three ways to start', () => {
+  assert.match(flat('guide', 'SKILL.md'), /an idea, a user story or a GitHub issue/);
+});

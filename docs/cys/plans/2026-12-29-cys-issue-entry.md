@@ -54,7 +54,7 @@ criterion, and the handoff or `git-flow` picks `Closes` or `Refs` from it.
 - [ ] **Step 2: Run them, expect FAIL**: `node --test plugins/cys/tests/skills.test.js`
 - [ ] **Step 3: Write the texts**, as decisions 1 to 7 and 10 of the spec say. The
   detail goes in `entry.md`, read only when the entry is an issue or a story;
-  `design/SKILL.md` keeps the table and the pointer. `flow.md` step 1 reads the
+  `design/SKILL.md` keeps the table and the pointer. `flow.md` step 2 reads the
   entry and passes it to step 5, so that it is read once.
 - [ ] **Step 4: Run, expect PASS**: `npm --prefix plugins/cys test && bash scripts/tests/test-cys-plugin.sh`
 - [ ] **Step 5: Commit**: `git add plugins/cys && git commit -m "feat(cys): start the design from an issue or a user story"`

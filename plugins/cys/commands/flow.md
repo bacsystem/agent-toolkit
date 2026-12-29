@@ -1,6 +1,6 @@
 ---
-description: Run the full cys flow end to end — take an idea for a target repo through cys:design and cys:plan, then run it in light mode (this session) or in parallel (the parallel-plan-executor Workflow). The all-in-one entry point; use /cys:run-plan instead when an approved plan already exists.
-argument-hint: [repo-path] [idea...]
+description: Run the full cys flow end to end — take an idea, a user story or a GitHub issue for a target repo through cys:design and cys:plan, then run it in light mode (this session) or in parallel (the parallel-plan-executor Workflow). The all-in-one entry point; use /cys:run-plan instead when an approved plan already exists.
+argument-hint: [repo-path] [idea, story or #issue...]
 ---
 
 ## What this command does
@@ -24,7 +24,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 
 1. **Parse `$ARGUMENTS`**: the first whitespace-separated token is
    `repo-path` (absolute path of the target repo); everything after it is
-   the `idea`, free-form. Ask for whichever is missing — never guess.
+   the `idea`: free text, a user story, or a GitHub issue (`#67` or its URL). Ask for whichever is missing — never guess.
 
 2. **Sanity-check before designing anything**:
    - `repo-path` exists and is a git repo with a clean working tree
@@ -42,6 +42,10 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      `GEMINI.md`), say so once and suggest running the `project-context`
      skill first, so the agents know the stack, the test commands and the
      rules; the user may continue without it.
+   - **Read the entry**: recognize it with step 0 of `cys:design`
+     (`REPO/skills/design/SKILL.md`). For an issue, read it now as
+     `REPO/skills/design/references/entry.md` says: the cases that stop must
+     stop here, before there is a branch.
 
 3. **Check for leftover state from an earlier run**: check whether
    `<repo-path>/.cys/state.json` exists (a run leaves it when it was cut
@@ -63,8 +67,10 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 
 4. **Create the integration branch and switch to it, before designing**:
    ask the user for `integration-branch` (suggest `feature/<slug of the
-   idea>`; if they name `develop`/`main`/`master`, warn that mainline
-   should never take agent merges and confirm). If it does not exist
+   idea>`, or `feature/<N>-<slug of the title>` for an issue; a slug has only
+   lowercase letters `a-z`, digits and hyphens, because the title is outside text;
+   if they name `develop`/`main`/`master`, warn that mainline should never take
+   agent merges and confirm). If it does not exist
    (`git -C <repo-path> show-ref --verify --quiet
    refs/heads/<integration-branch>` exits non-zero), create it from `<base-branch>`:
    `git -C <repo-path> branch --no-track <integration-branch> <base-branch>`.
@@ -82,7 +88,8 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 
 5. **Design**: invoke the `cys:design` skill, working against
    `repo-path` (explore ITS files, write the spec under ITS
-   `docs/cys/specs/`), not against the session's cwd. The user approving
+   `docs/cys/specs/`), not against the session's cwd. Give it the entry of
+   step 2: do not read the issue again. The user approving
    the written spec is the gate — if they don't approve, stop; nothing
    launches.
 

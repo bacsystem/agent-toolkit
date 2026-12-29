@@ -13,7 +13,7 @@ input.
 
 | Stage | Skill | In → Out |
 |---|---|---|
-| 1. Design | `cys:design` | idea → approved spec (`docs/cys/specs/`) |
+| 1. Design | `cys:design` | an idea, a user story or a GitHub issue → approved spec (`docs/cys/specs/`) |
 | 2. Plan | `cys:plan` | spec → parser-ready plan (`docs/cys/plans/`) |
 | 3. Run | `cys:run` — the parallel-plan-executor Workflow (`/cys:run-plan`, or `/cys:flow` from an idea); `cys:light` for small plans | plan → implemented and reviewed integration branch |
 | 4. Check | `cys:check` | change → verdicts (spec PASS/FAIL + quality APPROVED/NEEDS_FIXES) |
@@ -68,7 +68,7 @@ Each stage brings in the agent-toolkit agents by name:
 
 | Stage | Agents |
 |---|---|
-| Design | `architect` (data model, API contract or concurrency), `po` (always) |
+| Design | `architect` (data model, API contract or concurrency), `po` (unless the issue or story already has verifiable criteria) |
 | Plan | `tech-lead` |
 | Run, implementers | `java-dev`, `go-dev`, `nextjs-dev`, `devops` |
 | Run, reviewer | `qa` |
@@ -97,7 +97,7 @@ stays the full index.
 
 ## Rules
 
-- `/cys:flow <repo> <idea>` runs the whole flow end to end; `/cys:run-plan`
+- `/cys:flow <repo> <idea, story or #issue>` runs the whole flow end to end; `/cys:run-plan`
   enters at stage 3 with an existing plan. Prefer them over improvising
   the sequence.
 - If a cys skill applies to what you are about to do, invoke it BEFORE
