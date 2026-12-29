@@ -5,6 +5,7 @@ Resumen de cada versión publicada, de la más nueva a la más antigua. El detal
 
 | Versión | Fecha | Resumen |
 |---|---|---|
+| [`v0.7.10`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.10) | 2026-12-28 | `cys` pregunta qué hacer con las ramas `task-N` de un plan anterior, y la rutina de reintento no retoma una ejecución con actividad en las últimas 2 horas. **Hay que reemplazar el texto de las rutinas ya creadas** |
 | [`v0.7.9`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.9) | 2026-12-28 | `cys` anota el avance sin agentes dedicados, conserva el estado si algo falló y, al reanudar, reconoce en git lo ya mergeado |
 | [`v0.7.8`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.8) | 2026-12-28 | Los agentes crean sus worktrees en `.worktrees/`, dentro del repo, y los quitan al terminar |
 | [`v0.7.7`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.7) | 2026-12-28 | Agente `security-reviewer`: audita la seguridad del sistema completo antes de una versión importante, en solo lectura |

@@ -5,6 +5,23 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.10] - 2026-12-28
+
+`cys` no confunde las ramas `task-N` de un plan anterior con las suyas, y la rutina de reintento no
+retoma una ejecución que sigue viva (issue #74). Diseño en
+`docs/cys/specs/2026-12-28-cys-stale-branches-and-live-runs-design.md` y plan en
+`docs/cys/plans/2026-12-28-cys-stale-branches-and-live-runs.md`.
+
+### Corregido
+- `cys`: las ramas `task-<id>` que dejó un plan anterior podían mezclarse con una ejecución nueva. Ahora `/cys:flow` y `/cys:run-plan` se detienen antes de lanzar y las muestran en dos grupos: las mergeadas se borran juntas con una sola confirmación, y las que tienen trabajo sin mergear se borran o se renombran una por una. Nada se borra sin confirmar. `bin/run-state.js start` también se niega a empezar una ejecución nueva mientras quede alguna.
+- `cys`: el motor da una tarea por ya mergeada solo si su merge es posterior al inicio de esta ejecución (`baseSha`). Antes bastaba con que la rama ya estuviera mergeada, así que una rama vieja podía dar por hecha una tarea sin implementarla. El agente tampoco borra ya ramas vacías: las reutiliza.
+- `/cys:flow` y `/cys:run-plan`: la rutina de reintento podía lanzar una segunda ejecución mientras la primera seguía trabajando. Ahora no hace nada si hubo actividad en las últimas 2 horas. Si lanzas a mano, los comandos avisan de esa actividad y preguntan antes de seguir.
+- `/cys:run-plan`: cuando solo faltaba la revisión final, la rutina podía lanzarla dos veces. Ahora el estado se actualiza antes de empezarla, y cuenta como actividad reciente.
+
+### Cambiado
+- `/cys:flow` y `/cys:run-plan`: al empezar de cero o descartar una ejecución anterior, `.cys/state.json` se borra justo antes de escribir el nuevo. Si te detienes antes, no se pierde.
+- **Si ya creaste una rutina de reintento, reemplaza su texto por el nuevo**, en Claude Code Desktop → Routines: el anterior no dice qué hacer cuando `/cys:run-plan` avisa de actividad reciente. Para obtener el texto nuevo, responde que sí cuando `/cys:run-plan` o `/cys:flow` lo ofrezca después de lanzar.
+
 ## [0.7.9] - 2026-12-28
 
 `cys` anota el avance de una ejecución sin abrir agentes solo para eso (issue #69). Diseño en

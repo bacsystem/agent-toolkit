@@ -370,6 +370,7 @@ plan. If that happens:
 | A merge comes back `CONFLICT` with no real git conflict | Almost always the permission classifier asking for explicit authorization — see Step 4. |
 | The run stops partway through | It's recoverable: run `/cys:run-plan` again with the same plan, repo and branch. See [Run state and resuming](#run-state-and-resuming). |
 | `state.json already exists` | An earlier run did not finish every task. Resume it or discard it: see [Run state and resuming](#run-state-and-resuming). |
+| `task branches from an earlier run already exist in …` | A new run needs the names `task-<id>`, and the branches listed in the message have them. Delete or rename them, or launch with `/cys:run-plan`, which shows what each one holds and asks: see [Old task branches](#old-task-branches). |
 | The agent takes several minutes "doing nothing" when the first task starts | Normal — the first `implement` includes setting up the project's environment; you'll see the progress notice as soon as it's done. |
 
 ### Manual invocation (reference)
@@ -393,7 +394,8 @@ node bin/parse-plan.js /path/to/your-plan.md > /tmp/plan-graph.json
 #      "taskIds": [1, 2], "parallelWidth": 2, "maxConcurrency": null }
 #    (taskIds: every task of the plan; parallelWidth: from plan-graph.json)
 #    and create the run state. Without it the run still works, but no result is
-#    recorded and it cannot be resumed.
+#    recorded, it cannot be resumed, and nothing protects it from old task-<id>
+#    branches: `start` is what refuses to launch over them.
 node bin/run-state.js start /path/to/your/project/.cys/run-start.json
 
 # 3. Ask Claude Code to invoke the Workflow tool with:
@@ -465,7 +467,9 @@ the file remains and you choose:
   the earlier attempt failed, brings in what was merged since, and the reviewer sees the whole
   change again, earlier commits included. If the cause is outside the task (a missing key, a
   service that is down), fix it first: the reason is in `state.json`.
-- **Discard it**: delete `.cys/state.json`. Your branches and commits are not touched.
+- **Discard it**: delete `.cys/state.json`. Your branches and commits are not touched, so the
+  next run will ask about the `task-<id>` branches that remain (see
+  [Old task branches](#old-task-branches)).
 
 **A resume checks git first.** If a run is cut after a merge but before its record,
 `bin/plan-remainder.js` finds the merge commit of `task-<id>` made since `baseSha`, marks
@@ -475,7 +479,43 @@ to what was merged, so don't delete or move those branches before resuming. A st
 0.7.8 or earlier has no `baseSha`: it resumes without this check.
 
 The auto-retry routine that the commands offer does nothing when a task is `failed`: that
-retry is your decision.
+retry is your decision. It also does nothing while the run [may still be alive](#a-live-run).
+
+#### Old task branches
+
+Every plan names its branches `task-1`, `task-2`… so the ones an earlier plan left behind would
+get mixed into a new run. Before a **new** run writes its state, `/cys:flow` and `/cys:run-plan`
+look for local branches named `task-<id>`, or nested under it (`task-1/wip`), for the ids of the
+plan. If there are none, they ask nothing. Otherwise the launch stops and shows them in two
+groups:
+
+| Group | What it means | What you are asked |
+|---|---|---|
+| Merged | Another local or remote-tracking branch, not itself a `task-<number>` one, has all its commits, and its worktree has no uncommitted changes: deleting it loses no commits | One confirmation to delete them all |
+| Unmerged | Everything else. A squash-merged branch can land here too, because git cannot recognize it | For each one, delete it or rename it to `old-<slug>-task-<id>` |
+
+Nothing is deleted or renamed without your confirmation, and a worktree with uncommitted changes
+is not removed until you say whether to commit or discard them. If you decline, nothing launches.
+
+`bin/run-state.js start` checks again by itself: while one of those branches remains, it refuses
+to start a new run and writes nothing. A resumed run is not checked, because the branches are its
+own.
+
+#### A live run
+
+`state.json` also exists while a run is working, so both commands check for recent activity as
+soon as they find one. If something changed less than **2 hours** ago, they say when and in which
+file, and ask whether to go on or stop. The question also appears when the run ended a short time
+ago with failed tasks; if you know it is over, go on.
+
+| Counts as activity | Does not count |
+|---|---|
+| Files directly in `.cys/` | `pending.md` and `run-start.json` |
+| Files that git tracks, or would track, in the `.worktrees/task-<id>` folders of the run | Files ignored by git, and deletions |
+
+The auto-retry routine does nothing during those 2 hours: it stops at that question, and resumes
+the run only once it has gone 2 hours without activity. The limits of this check are in
+[Known limitations](#known-limitations-v1).
 
 ### Handoff phase
 
@@ -741,6 +781,15 @@ Source: [`diagrams/engine.mmd`](diagrams/engine.mmd) · rendered: [`diagrams/eng
 - `task-<id>` branches of failed or BLOCKED tasks survive the run on purpose: they
   preserve whatever partial state exists for diagnosis, and a retry continues from their
   commits. Clean them up afterwards with `git branch -D task-<id>` once you no longer need them.
+- A run that waits more than 2 hours for a merge permission looks cut. The auto-retry routine
+  resumes without merge authorization, so the runs it starts can wait like that too, and a new
+  one could start about every 2 hours. Disable the routine when nobody will be there to answer.
+- After the computer sleeps, a live run can look cut.
+- Two launches at almost the same time can still overlap: there is no lock.
+- The routine resumes a cut run between 2 hours and about 2 hours 15 minutes after its last
+  activity, not right away.
+- A run launched by hand without `start` has no `baseSha`: an old unmerged `task-<id>` branch can
+  still bring its commits in, and a merged task that is sent again is done again.
 
 ## Reporting bugs & contributing
 
