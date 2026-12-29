@@ -5,6 +5,7 @@ Resumen de cada versión publicada, de la más nueva a la más antigua. El detal
 
 | Versión | Fecha | Resumen |
 |---|---|---|
+| [`v0.7.8`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.8) | 2026-12-28 | Los agentes crean sus worktrees en `.worktrees/`, dentro del repo, y los quitan al terminar |
 | [`v0.7.7`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.7) | 2026-12-28 | Agente `security-reviewer`: audita la seguridad del sistema completo antes de una versión importante, en solo lectura |
 | [`v0.7.6`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.6) | 2026-12-28 | `cys` usa el equipo de agentes: elige uno por tarea, `qa` revisa, y `architect`, `po` y `tech-lead` ayudan en el diseño y el plan |
 | [`v0.7.5`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.5) | 2026-12-27 | Mejoras de la primera prueba real de `cys`: avisos entre tareas, evidencia de pruebas, chequeos de inicio, planes sin código completo |

@@ -61,7 +61,8 @@ funcione sin adivinar, ese archivo debe decir:
 4. **Propiedad de archivos por rol:** qué carpetas son de cada desarrollador, de
    devops y de quién es la configuración compartida.
 5. **Ramas y PR:** rama base, ramas protegidas, método de merge, uso de stacks y
-   cuándo se cierran los issues.
+   cuándo se cierran los issues. La carpeta de los worktrees, solo si no es
+   `.worktrees/` dentro del repo, que es la que usan los agentes y `cys`.
 6. **Migraciones:** herramienta, carpeta y quién reserva los números.
 7. **Docs y ADR:** dónde viven y si se versionan.
 8. **Secretos:** nombres de las variables que nunca se publican y el procedimiento
