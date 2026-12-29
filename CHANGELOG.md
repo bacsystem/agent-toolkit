@@ -18,7 +18,7 @@ plan en `docs/cys/plans/2026-12-29-cys-cheaper-steps.md`.
 ### Cambiado
 - `cys`: los merges y los registros usan Haiku, y la preparación del PR, Sonnet; antes usaban el modelo de la sesión. Los modelos están en un solo archivo, `src/step-models.js`. La revisión final sigue con el de la sesión.
 - `cys`: `/cys:flow` y `/cys:run-plan` lanzan el workflow por su nombre, `cys:parallel-plan-executor`. Con la ruta del archivo, Claude Code podía rechazarlo, y la sesión gastaba unos 80.000 tokens en volver a escribir el script.
-- `cys`: si un merge no ocurrió, por ejemplo porque se rechazó el permiso, la tarea queda como fallida y las que dependen de ella no empiezan. Antes podía darse por terminada.
+- `cys`: si un merge no ocurrió, por ejemplo porque se rechazó el permiso, la tarea queda como fallida y las que dependen de ella no empiezan. Antes podía darse por terminada. Queda un caso sin detectar: que el agente diga que hizo el merge y cuente el error del script con otras palabras.
 - `cys`: al preparar el PR, la instrucción pide la casilla `- [ ]` de cada pendiente. En la prueba, Sonnet no la ponía, y sin ella el resumen de inicio de sesión no los cuenta.
 
 ## [0.7.12] - 2026-12-29

@@ -399,7 +399,7 @@ for (const name of ['flow.md', 'run-plan.md']) {
       assert.ok(text.slice(ignore, start).includes(`\`${field}\``), `${field} must be in the input file, before start reads it`);
     }
     assert.match(text, /If `start` fails, show its error and do not launch/);
-    assert.match(text, /If the launch is rejected, delete `<repo-path>\/\.cys\/state\.json`/);
+    assert.match(text, /If the launch is rejected and will not be tried again, delete `<repo-path>\/\.cys\/state\.json`/);
   });
 
   test(`the auto-retry routine of ${name} never retries failed tasks on its own`, () => {
@@ -593,6 +593,9 @@ for (const name of ['flow.md', 'run-plan.md']) {
     const [byName, byPath] = ['`name`: `cys:parallel-plan-executor`', 'scriptPath'].map((part) => launch.indexOf(part));
     assert.ok(byName >= 0 && byName < byPath, 'the path is only for commands without the plugin');
     assert.match(launch, /Never pass the script's text/);
+    // A retry without the state would record nothing.
+    assert.match(launch, /Keep `<repo-path>\/\.cys\/state\.json` while a launch will be tried again/);
+    assert.match(launch, /If the launch is rejected and will not be tried again, delete `<repo-path>\/\.cys\/state\.json`/);
   });
 }
 

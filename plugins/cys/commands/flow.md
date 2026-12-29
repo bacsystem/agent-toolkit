@@ -244,14 +244,15 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    - `name`: `cys:parallel-plan-executor`. Only if that name does not exist, because these
      commands were copied by hand without the plugin, use `scriptPath`:
      `REPO/workflows/parallel-plan-executor.js` instead. Claude Code rejects a path outside the
-     session's folders: ask the user to add that folder with `/add-dir`, and try again. Never pass the script's text
-     as `script`: it costs tens of thousands of tokens.
+     session's folders: ask the user to add that folder with `/add-dir`, and try again. Keep
+     `<repo-path>/.cys/state.json` while a launch will be tried again. Never pass the script's
+     text as `script`: it costs tens of thousands of tokens.
    - `args`: `{ tasks, graph, planPath, repoPath, integrationBranch,
      executorPath: REPO, openPr, pr, mergeAuthorization, maxConcurrency, agents }`
      (omit the optional ones not provided).
 
-    If the launch is rejected, delete `<repo-path>/.cys/state.json`: step 13
-    has just created it, and no task ran.
+    If the launch is rejected and will not be tried again, delete
+    `<repo-path>/.cys/state.json`: step 13 has just created it, and no task ran.
 
 15. **After launching**: tell the user it runs in the background, that
    they can ask "how's the workflow going?" or open `/workflows`, and
