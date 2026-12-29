@@ -44,7 +44,10 @@ the first turn, cached or not.
 4. **The final review keeps the session's model.** The issue asks for the most
    capable one. The owner chose this on 2026-12-29, so that a run never costs
    more than the user picked.
-5. **Nothing else changes:** the prompts, the merge permissions, the behavior on
+5. **The handoff prompt gives the `- [ ]` box of a pending item.** The trial showed
+   that Sonnet leaves it out, while Opus added it unasked. The session briefing
+   counts only the lines that have it.
+6. **Nothing else changes:** the other prompts, the merge permissions, the behavior on
    a conflict, and the models of the team agents.
 
 ## Error handling

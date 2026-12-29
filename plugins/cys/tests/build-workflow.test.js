@@ -515,6 +515,12 @@ test('only the mechanical steps name a model, the one of step-models.js', async 
   }
 });
 
+test('the handoff gives the checkbox of every pending item, which the session briefing counts', async () => {
+  const { prompt } = (await runWithAgents({})).launched('handoff')[0];
+  assert.match(prompt, /append one line to \/repo\/\.cys\/pending\.md, as `- \[ \] <finding>`/);
+  assert.match(prompt, /one line, as `- \[ \] task <id>: <item>`/);
+});
+
 test('merge and record run in the merge agent', async () => {
   assert.equal((await runWithAgents({})).launched('merge-1')[0].opts.agentType, MERGER);
   const { agentType, model, effort } = (await runWithAgents({ reply: BLOCKED_TASK })).launched('record-1')[0].opts;

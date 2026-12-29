@@ -17,6 +17,7 @@ plan en `docs/cys/plans/2026-12-29-cys-cheaper-steps.md`.
 
 ### Cambiado
 - `cys`: los merges y los registros usan Haiku, y la preparación del PR, Sonnet; antes usaban el modelo de la sesión. Los modelos están en un solo archivo, `src/step-models.js`. La revisión final sigue con el de la sesión.
+- `cys`: al preparar el PR, la instrucción pide la casilla `- [ ]` de cada pendiente. En la prueba, Sonnet no la ponía, y sin ella el resumen de inicio de sesión no los cuenta.
 
 ## [0.7.12] - 2026-12-29
 
