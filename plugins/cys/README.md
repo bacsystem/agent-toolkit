@@ -212,7 +212,7 @@ With the plugin installed, every Claude Code session starts with a short
 briefing from `hooks/session-start.js`: the rule to invoke `cys:guide` before
 building, changing or planning anything (and that a one-line fix does not
 need cys), the five stages, and the state of the folder the session opened
-in — an interrupted run (`.cys/state.json`), open items in `.cys/pending.md`,
+in — an unfinished run (`.cys/state.json`), open items in `.cys/pending.md`,
 a spec without a plan or a plan not yet run under `docs/cys/`, whether a
 project context file exists, and how many [team agents](#team-agents) are
 installed (`agents: 5/9 installed`, naming the missing ones). For that count
@@ -331,10 +331,11 @@ The workflow runs in the background — it doesn't wait for your reply. You'll s
   isn't stuck during the minutes implementation takes.
 
 You can ask Claude Code *"how's the workflow going?"* at any point — it will check the
-real state and tell you which tasks finished, which are in progress, and whether
-anything went wrong. You can also open Claude Code's `/workflows` panel to see the
-per-phase detail (Implement, Review, Merge, Final review, Handoff), how many agents and
-tokens each phase used, and each agent's timing.
+run and tell you which tasks finished and whether anything went wrong. To see which phase
+each task is in, open Claude Code's `/workflows` panel: it has the per-phase detail
+(Implement, Review, Merge, Final review, Handoff), how many agents and tokens each phase
+used, and each agent's timing. `.cys/state.json` does not record phases: a task there is
+`pending`, `done` or `failed` (see [Run state and resuming](#run-state-and-resuming)).
 
 #### Step 4 — If something gets stuck
 
@@ -359,6 +360,7 @@ plan. If that happens:
   workflow never merges the PR on its own; that decision always stays in your hands.
 - If any task failed or got blocked, the final report will tell you exactly which one
   and why — and which other tasks were skipped in cascade because they depended on it.
+  `.cys/state.json` stays, so you can [retry only what is left](#run-state-and-resuming).
 
 #### Common errors
 
@@ -366,7 +368,8 @@ plan. If that happens:
 |---|---|
 | `args.tasks must be a non-empty array` | The plan has no parseable tasks, or the plan wasn't parsed correctly. Check that your plan has `### Task N:` blocks with `Consumes`/`Produces`. |
 | A merge comes back `CONFLICT` with no real git conflict | Almost always the permission classifier asking for explicit authorization — see Step 4. |
-| The run stops partway through | It's recoverable: Claude Code can resume it without losing the work already done. |
+| The run stops partway through | It's recoverable: run `/cys:run-plan` again with the same plan, repo and branch. See [Run state and resuming](#run-state-and-resuming). |
+| `state.json already exists` | An earlier run did not finish every task. Resume it or discard it: see [Run state and resuming](#run-state-and-resuming). |
 | The agent takes several minutes "doing nothing" when the first task starts | Normal — the first `implement` includes setting up the project's environment; you'll see the progress notice as soon as it's done. |
 
 ### Manual invocation (reference)
@@ -384,7 +387,16 @@ cd <clone>/plugins/cys
 #    symbol — go to stderr and are also included in the JSON's "warnings" field)
 node bin/parse-plan.js /path/to/your-plan.md > /tmp/plan-graph.json
 
-# 2. Ask Claude Code to invoke the Workflow tool with:
+# 2. On the integration branch, write /path/to/your/project/.cys/run-start.json:
+#    { "planPath": "/path/to/your-plan.md", "repoPath": "/path/to/your/project",
+#      "integrationBranch": "feature/my-plan", "agents": null,
+#      "taskIds": [1, 2], "parallelWidth": 2, "maxConcurrency": null }
+#    (taskIds: every task of the plan; parallelWidth: from plan-graph.json)
+#    and create the run state. Without it the run still works, but no result is
+#    recorded and it cannot be resumed.
+node bin/run-state.js start /path/to/your/project/.cys/run-start.json
+
+# 3. Ask Claude Code to invoke the Workflow tool with:
 #    scriptPath: "<cys>/workflows/parallel-plan-executor.js"
 #    args: { tasks: <the "tasks" field of plan-graph.json>,
 #            graph: <the "graph" field of plan-graph.json>,
@@ -421,6 +433,50 @@ invocation](#manual-invocation-reference) lists as optional (`openPr`, `pr`
 fields, your merge authorization). The commands never invent your authorization
 text: they always ask you to name the branches yourself.
 
+### Run state and resuming
+
+A run keeps two files in the target repo's `.cys/`:
+
+- **`state.json`**: the plan, the integration branch and its commit when the run started
+  (`baseSha`), the assigned agents, and each task as `pending`, `done` or `failed`.
+- **`progress.md`**, the ledger: one line when the run starts, and one or more per task
+  that finished or failed, with who implemented and reviewed it, times and commits.
+
+`bin/run-state.js` does every write, so the format never depends on a model. In a run where
+no task fails, no agent is opened only for this:
+
+| Moment | Who runs the script |
+|---|---|
+| Before launching | The session that runs `/cys:flow` or `/cys:run-plan` |
+| A task merged | Its merge agent, right after the merge |
+| A task failed, or was found already merged | One short agent, `record-<id>` |
+| End of the run | The handoff agent: it writes any record that was missed, then closes the state |
+
+If a record cannot be written, the task keeps its real result: a merged task never turns
+into a failed one because of the bookkeeping.
+
+**When `state.json` stays.** It is deleted only when every task is done. If a task failed,
+or was skipped because of one that failed (it stays `pending`), or the run was cut short,
+the file remains and you choose:
+
+- **Retry what is left**: run `/cys:run-plan` with the same plan, repo and integration
+  branch, and choose to continue. Tasks already done do not run again; failed, skipped and
+  unstarted ones do. A retried task continues on its `task-<id>` branch: its agent reads why
+  the earlier attempt failed, brings in what was merged since, and the reviewer sees the whole
+  change again, earlier commits included. If the cause is outside the task (a missing key, a
+  service that is down), fix it first: the reason is in `state.json`.
+- **Discard it**: delete `.cys/state.json`. Your branches and commits are not touched.
+
+**A resume checks git first.** If a run is cut after a merge but before its record,
+`bin/plan-remainder.js` finds the merge commit of `task-<id>` made since `baseSha`, marks
+the task as done and notes it in the ledger. If git cannot answer, it stops with the error
+instead of guessing. It only recognizes merge commits whose `task-<id>` branch still points
+to what was merged, so don't delete or move those branches before resuming. A state written by cys
+0.7.8 or earlier has no `baseSha`: it resumes without this check.
+
+The auto-retry routine that the commands offer does nothing when a task is `failed`: that
+retry is your decision.
+
 ### Handoff phase
 
 When at least one task merged, a final **handoff agent** prepares the git-flow closing
@@ -428,7 +484,8 @@ for you — without executing it. It writes `.cys/handoff.md` in the target
 repo with: a suggested Conventional-Commit PR title, a full PR body (Summary / Type of
 change / Main changes / Version / Checklist), the proposed SemVer bump derived from the
 run's commits (git-flow rules, `0.x` included), the final review verdict, and a post-run
-cleanup checklist.
+cleanup checklist. Its last step closes the [run state](#run-state-and-resuming), even if
+an earlier step failed.
 
 With **`openPr: true`** (explicit consent given at launch) it additionally pushes the
 integration branch and **creates** the pull request via `gh` against `pr.base` (default
@@ -682,8 +739,8 @@ Source: [`diagrams/engine.mmd`](diagrams/engine.mmd) · rendered: [`diagrams/eng
 - No speculative re-execution of an abnormally slow task (evaluated and deferred, see
   design spec §7) — right-sizing tasks in the plan itself is the current mitigation.
 - `task-<id>` branches of failed or BLOCKED tasks survive the run on purpose: they
-  preserve whatever partial state exists for diagnosis. Clean them up afterwards with
-  `git branch -D task-<id>` once you no longer need them.
+  preserve whatever partial state exists for diagnosis, and a retry continues from their
+  commits. Clean them up afterwards with `git branch -D task-<id>` once you no longer need them.
 
 ## Reporting bugs & contributing
 

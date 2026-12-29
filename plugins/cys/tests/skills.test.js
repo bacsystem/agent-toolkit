@@ -385,3 +385,56 @@ test('cys:guide says which agent each stage uses and the fallback rule', () => {
   assert.match(s, /task\s+→\s+agent/);
   assert.match(s, /not\s+installed[\s\S]{0,120}`generic`/);
 });
+
+const command = (name) => readFileSync(path.join(root, 'commands', name), 'utf8').replace(/\s+/g, ' ');
+
+for (const name of ['flow.md', 'run-plan.md']) {
+  test(`${name} writes the initial state with the script, after the .gitignore commit and before launching`, () => {
+    const text = command(name);
+    const ignore = text.indexOf('are gitignored**');
+    const start = text.indexOf('node REPO/bin/run-state.js start <repo-path>/.cys/run-start.json');
+    const launch = text.indexOf('scriptPath');
+    assert.ok(ignore >= 0 && start > ignore && launch > start);
+    for (const field of ['planPath', 'repoPath', 'integrationBranch', 'agents', 'taskIds', 'parallelWidth', 'maxConcurrency']) {
+      assert.ok(text.slice(ignore, start).includes(`\`${field}\``), `${field} must be in the input file, before start reads it`);
+    }
+    assert.match(text, /If `start` fails, show its error and do not launch/);
+    assert.match(text, /If the launch is rejected, delete `<repo-path>\/\.cys\/state\.json`/);
+  });
+
+  test(`the auto-retry routine of ${name} never retries failed tasks on its own`, () => {
+    const text = command(name);
+    const routine = text.slice(text.indexOf('Name: cys auto-retry'), text.indexOf('Suggested schedule:'));
+    const guard = routine.indexOf('If any task in it has status "failed", do nothing and finish immediately');
+    const resume = routine.indexOf('resume the interrupted cys run');
+    assert.ok(guard >= 0 && guard < resume, 'the guard must be in the pasted text, before the order to resume');
+  });
+
+  test(`${name} points to the launch step by its current number`, () => {
+    const text = command(name);
+    const launchStep = text.match(/(\d+)\. \*\*Launch\*\*/)[1];
+    const agentsStep = text.match(/as `args\.agents` in step (\d+)/)[1];
+    assert.equal(agentsStep, launchStep);
+  });
+}
+
+test('flow.md removes an ignored leftover state before start, which refuses to overwrite it', () => {
+  const text = command('flow.md');
+  const removal = text.indexOf('delete that leftover file now');
+  assert.ok(removal >= 0 && removal < text.indexOf('run-state.js start'));
+  assert.doesNotMatch(text, /overwritten once this run's first task settles/);
+});
+
+test('run-plan.md resumes with --resume, skips start when all is done, and never deletes a resumed state', () => {
+  const text = command('run-plan.md');
+  assert.match(text, /run-state\.js start <repo-path>\/\.cys\/run-start\.json --resume/);
+  assert.match(text, /Skip this step if `allDone` was `true`/);
+  assert.match(text, /Never delete it when resuming/);
+  assert.match(text, /`taskIds`[^.]*every task of the plan, not only the remaining ones/);
+});
+
+test('run-plan.md compares the integration branch of the saved run before touching any branch', () => {
+  const text = command('run-plan.md');
+  const check = text.indexOf('If its `integrationBranch` is not `<integration-branch>`');
+  assert.ok(check >= 0 && check < text.indexOf('**Create the integration branch'));
+});

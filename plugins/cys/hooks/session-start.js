@@ -71,7 +71,7 @@ function topic(file) {
     .replace(/-design$/, '');
 }
 
-function interruptedRun(cwd) {
+function unfinishedRun(cwd) {
   const raw = readSmall(path.join(cwd, '.cys', 'state.json'));
   if (raw === null) return null;
   let state;
@@ -82,12 +82,14 @@ function interruptedRun(cwd) {
   }
   if (!state || typeof state.tasks !== 'object' || state.tasks === null) return null;
   const entries = Object.values(state.tasks);
-  const done = entries.filter((t) => t && t.status === 'done').length;
-  const pending = entries.length - done;
+  const countOf = (status) => entries.filter((t) => t && t.status === status).length;
+  const done = countOf('done');
+  const failed = countOf('failed');
+  const pending = entries.length - done - failed;
   // Only the plan's file name, and only a plain one: planPath is free text from the project.
   const base = typeof state.planPath === 'string' ? path.basename(state.planPath) : '';
   const plan = SAFE_NAME.test(base) ? base : '(unknown plan)';
-  return `- Interrupted cys run: plan \`${plan}\`, ${done} tasks done, ${pending} pending. Resume it with /cys:run-plan or clear .cys/state.json; ask the user which.`;
+  return `- Unfinished cys run: plan \`${plan}\`, ${done} tasks done, ${failed} failed, ${pending} pending. Resume it with /cys:run-plan or clear .cys/state.json; ask the user which.`;
 }
 
 function openItems(cwd) {
@@ -151,7 +153,7 @@ function installedAgents(cwd, home) {
 export function briefing(cwd, { today = new Date(), home = homedir() } = {}) {
   const state = [];
   try {
-    for (const line of [interruptedRun(cwd), openItems(cwd), ...specsAndPlans(cwd, today), contextFile(cwd)]) {
+    for (const line of [unfinishedRun(cwd), openItems(cwd), ...specsAndPlans(cwd, today), contextFile(cwd)]) {
       if (line) state.push(line);
     }
   } catch {
