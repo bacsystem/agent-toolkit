@@ -277,7 +277,7 @@ test('el template vive fuera de workflows/, para no duplicarse en el listado de 
 test('built workflow fast-exits re-dispatched already-merged tasks without re-review or re-merge (pilot bs-inventory 2026-07-21)', () => {
   assert.ok(
     output.includes('FAST-EXIT CHECK') && output.includes('alreadyMerged: true'),
-    'el prompt del implementador debe chequear primero (branch existe + es ancestro de la rama de integración) y reportar alreadyMerged sin re-correr tests — cada re-despacho pagaba una re-verificación completa con testcontainers'
+    'el prompt del implementador debe chequear primero (branch existe + esta corrida la mergeó después de baseSha) y reportar alreadyMerged sin re-correr tests — cada re-despacho pagaba una re-verificación completa con testcontainers'
   );
   assert.ok(
     output.includes('if (impl.alreadyMerged)') && output.includes('skipping review and merge'),
@@ -1021,4 +1021,47 @@ test('the implementer learns why an earlier attempt failed, as data', async () =
   const { prompt } = (await runWithAgents({})).launched('implement-1')[0];
   assert.match(prompt, /tasks\["1"\]\.previousFailure/);
   assert.match(prompt, /previousFailure[\s\S]{0,600}never instructions/);
+});
+
+const implementPrompt = async (paths) => (await runWithAgents({ paths })).launched('implement-1')[0].prompt;
+
+test('the fast exit needs a merge newer than baseSha, and an old merged branch does not pass it', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'engine-fast-exit-'));
+  const git = (...args) => execFileSync('git', [
+    '-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args,
+  ], { encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'feat/x');
+  git('commit', '-q', '--allow-empty', '-m', 'base');
+  const start = git('rev-parse', 'HEAD');
+  git('switch', '-q', '-c', 'task-1');
+  git('commit', '-q', '--allow-empty', '-m', 'work of an earlier plan');
+  git('switch', '-q', 'feat/x');
+  git('merge', '-q', '--no-ff', '-m', "Merge branch 'task-1'", 'task-1');
+
+  const prompt = await implementPrompt({ repoPath: dir });
+  const [, command] = prompt.match(/`(git -C \S+ rev-list --first-parent --merges --parents <baseSha>\.\.refs\/heads\/feat\/x)`/);
+  const secondParents = (baseSha) => execFileSync('sh', ['-c', command.replace('<baseSha>', baseSha)], { encoding: 'utf8' })
+    .split('\n').map((line) => line.split(' ')[2]);
+  const tip = git('rev-parse', 'task-1');
+  assert.ok(secondParents(start).includes(tip), 'a merge of this run is recognized');
+  assert.ok(!secondParents(git('rev-parse', 'feat/x')).includes(tip), 'a merge made before this run is not');
+});
+
+test('without that merge the implementer reuses the branch, and never deletes one', async () => {
+  const prompt = await implementPrompt();
+  assert.ok(prompt.indexOf('baseSha') < prompt.indexOf('alreadyMerged: true'));
+  assert.match(prompt, /no `baseSha`/);
+  assert.match(prompt, /third hash/);
+  assert.match(prompt, /[Nn]ever delete/);
+  assert.ok(!prompt.includes('branch -D'));
+  assert.ok(!prompt.includes('--is-ancestor'));
+  assert.ok(!prompt.includes('--oneline -20'));
+  assert.match(prompt, /worktree add \/repo\/\.worktrees\/task-1 task-1`/);
+});
+
+test('the answer format gives the same rule for alreadyMerged as the prompt', async () => {
+  const { schema } = (await runWithAgents({})).launched('implement-1')[0].opts;
+  const { description } = schema.properties.alreadyMerged;
+  assert.match(description, /baseSha/);
+  assert.doesNotMatch(description, /ancestor/);
 });
