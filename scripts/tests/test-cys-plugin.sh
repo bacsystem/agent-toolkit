@@ -21,7 +21,8 @@ manifest=plugins/cys/.claude-plugin/plugin.json
 [ "$(json "$manifest" 'd["name"]')" = "cys" ] || fallo "$manifest no se llama cys"
 
 for f in plugins/cys/bin/parse-plan.js plugins/cys/workflows/parallel-plan-executor.js \
-         plugins/cys/commands/flow.md plugins/cys/commands/run-plan.md plugins/cys/package.json; do
+         plugins/cys/commands/flow.md plugins/cys/commands/run-plan.md plugins/cys/package.json \
+         plugins/cys/agents/merger.md; do
   [ -f "$f" ] || fallo "falta $f"
 done
 # Los dos comandos asignan los agentes del equipo después de leer el plan y antes de lanzar.

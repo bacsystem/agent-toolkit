@@ -16,6 +16,8 @@ export const meta = {
 
 /* __TIME_SOURCE__ */
 
+/* __STEP_MODELS_SOURCE__ */
+
 // El harness puede entregar args como objeto o como string JSON según cómo se haya
 // invocado la tool (comprobado en el piloto 2026-07-15): destructurar el string daba
 // tasks undefined y un error que culpaba al campo equivocado.
@@ -75,6 +77,24 @@ async function launchWithFallback({ taskId, type, buildPrompt, opts, onFallback 
   onFallback();
   unavailableLines.get(taskId).push(`Task ${taskId}: agent ${type} unavailable, ran generic`);
   return launch(null);
+}
+
+// The plugin ships this agent. Commands copied by hand, without the plugin, do not have it.
+const MERGE_AGENT = 'cys:merger';
+let mergeAgentIsMissing = false;
+
+// A second launch only when the first one threw. After a null there is none: the user may have
+// skipped the agent or refused the merge.
+async function launchMerger(prompt, opts) {
+  if (!mergeAgentIsMissing) {
+    try {
+      return await agent(prompt, { ...opts, agentType: MERGE_AGENT });
+    } catch (error) {
+      mergeAgentIsMissing = true;
+      log(`${MERGE_AGENT} failed to launch, so a generic agent does its steps: ${error?.message ?? error}`);
+    }
+  }
+  return agent(prompt, opts);
 }
 
 // These values reach the command line of the reviewer.
@@ -188,12 +208,12 @@ function keepForHandoff(record, cause, mergedAt) {
 async function launchRecordAgent(record) {
   const { taskId } = record;
   try {
-    const result = await enqueueMainRepo(() => agent(
+    const result = await enqueueMainRepo(() => launchMerger(
       `In repo ${repoPath}, record the result of Task ${taskId}. ` +
       `${recordInstructions(taskId, record)}\n\n` +
       `Report recorded: true if the command succeeded; otherwise recorded: false, with its error ` +
       `as recordError. Do nothing else.`,
-      { label: `record-${taskId}`, phase: 'Merge', effort: 'low', schema: RECORD_SCHEMA }
+      { label: `record-${taskId}`, phase: 'Merge', model: STEP_MODELS.record, effort: 'low', schema: RECORD_SCHEMA }
     ));
     if (!result?.recorded) keepForHandoff(record, result?.recordError ?? 'the record agent did not confirm it');
   } catch (error) {
@@ -530,7 +550,7 @@ async function handoff(finalReview) {
     `Never delete .cys/state.json yourself. If the command ` +
     `fails, say so in "detail".\n\n` +
     `Final whole-branch review verdict:\n<review>${finalReview ?? 'final review was not run'}</review>`,
-    { label: 'handoff', phase: 'Handoff', schema: HANDOFF_SCHEMA }
+    { label: 'handoff', phase: 'Handoff', model: STEP_MODELS.handoff, schema: HANDOFF_SCHEMA }
   );
 }
 
@@ -649,7 +669,7 @@ async function executeTask(taskId) {
   const mergeResult = ensureAgentResult(
     taskId,
     await enqueueMainRepo(() =>
-      agent(
+      launchMerger(
         // Piloto 8, hallazgo F9: en corridas repetidas sobre el mismo repo, la rama de una
         // task ya integrada volvía a pasar por `git merge` (no-op) y ese intento inútil
         // igual se exponía al clasificador de permisos — un bloqueo ahí tumbaba TODA la
@@ -688,7 +708,7 @@ async function executeTask(taskId) {
         `option. Report recorded: true if the command succeeded. If it fails, report recorded: ` +
         `false with its error as recordError, and still report mergeStatus MERGED: the merge is done.\n` +
         `On CONFLICT, do not record.`,
-        { label: `merge-${taskId}`, phase: 'Merge', schema: MERGE_SCHEMA }
+        { label: `merge-${taskId}`, phase: 'Merge', model: STEP_MODELS.merge, schema: MERGE_SCHEMA }
       )
     ),
     'merge'
