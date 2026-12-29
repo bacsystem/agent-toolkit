@@ -501,8 +501,8 @@ test('implement and fix run as the agent of the task, and both reviews as the re
 
 const MERGER = 'cys:merger';
 const BLOCKED_TASK = ({ label }) => (label === 'implement-1' ? { ...IMPLEMENTED, status: 'BLOCKED', concerns: 'no key' } : undefined);
-const mergerIsMissing = ({ agentType }) => {
-  if (agentType === MERGER) throw new Error("agent type 'cys:merger' not found");
+const missingWith = (message) => ({ agentType }) => {
+  if (agentType === MERGER) throw new Error(message);
 };
 
 test('only the mechanical steps name a model, the one of step-models.js', async () => {
@@ -528,8 +528,8 @@ test('merge and record run in the merge agent', async () => {
   assert.deepEqual({ agentType, model, effort }, { agentType: MERGER, model: STEP_MODELS.record, effort: 'low' });
 });
 
-test('without the merge agent, the step runs once in a generic one, and the next steps go straight to it', async () => {
-  const run = await runWithAgents({ taskIds: [1, 2], dependencies: { 2: [1] }, reply: mergerIsMissing });
+for (const message of ["agent type 'cys:merger' not found", "agent type 'cys:merger' could not be loaded from its plugin"]) test(`without the merge agent, the step runs once in a generic one, and the next steps go straight to it: ${message}`, async () => {
+  const run = await runWithAgents({ taskIds: [1, 2], dependencies: { 2: [1] }, reply: missingWith(message) });
   const [first, retry, ...more] = run.launched('merge-1');
   assert.deepEqual(more, []);
   assert.equal(first.opts.agentType, MERGER);
@@ -551,6 +551,12 @@ for (const message of [
     assert.deepEqual([run.results[1].status, run.results[2].status], ['failed', 'done']);
   });
 }
+
+test('the merge step can report a merge that did not happen, and leaves the repo without a merge in progress', async () => {
+  const { prompt, opts } = (await runWithAgents({})).launched('merge-1')[0];
+  assert.deepEqual(opts.schema.properties.mergeStatus.enum, ['MERGED', 'CONFLICT', 'NOT_MERGED']);
+  assert.match(prompt, /any other reason, such as a refused command, run `git -C \/repo merge --abort` if a merge is in progress and report mergeStatus NOT_MERGED/);
+});
 
 // The real message: the engine cannot import the script, so a change of its text must fail here.
 function realNotMergedMessage() {

@@ -691,7 +691,8 @@ async function executeTask(taskId) {
         `not resolve it automatically: note the conflicting files and why they conflict, run ` +
         `\`git -C ${repoPath} merge --abort\` so that the next task finds a clean repo, and ` +
         `report mergeStatus CONFLICT with those notes in "detail". If the merge did not happen for any ` +
-        `other reason, such as a refused command, report mergeStatus NOT_MERGED with the error in "detail".` +
+        `other reason, such as a refused command, run \`git -C ${repoPath} merge --abort\` if a merge is ` +
+        `in progress and report mergeStatus NOT_MERGED with the error in "detail".` +
         (mergeAuthorization
           // Piloto 2026-07-16, hallazgo F8: sin esto, el agente de merge no tiene forma de
           // saber que el usuario ya autorizó el run — algunos se autobloqueaban leyendo la
