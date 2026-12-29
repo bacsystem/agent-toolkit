@@ -276,6 +276,24 @@ for (const [what, file] of [['an edit', 'lib/a.js'], ['a new file', 'lib/new.js'
   });
 }
 
+test('light: an unchanged file of a changed submodule does not count', () => {
+  const { dir, touch } = makeRun();
+  addSubmodule(dir, 'lib');
+  const activity = () => lastActivity(dir, [1], { now: NOW, lightBranch: 'gone' });
+  utimesSync(path.join(dir, '.gitmodules'), new Date(0), new Date(0));
+  touch('lib/new.js', 700);
+  touch('lib/a.js', 5);
+  assert.equal(activity().path, '.cys/state.json');
+});
+
+test('light: an edit inside a submodule of a submodule counts', () => {
+  const { dir, touch } = makeRun();
+  addSubmodule(dir, 'lib');
+  addSubmodule(path.join(dir, 'lib'), 'deep');
+  touch('lib/deep/a.js', 5, 'changed');
+  assert.equal(lastActivity(dir, [1], { now: NOW, lightBranch: 'gone' }).path, 'lib/deep/a.js');
+});
+
 test('light: git never runs inside a changed folder that is not a repository of its own', () => {
   const { dir } = makeRun();
   addSubmodule(dir, 'lib');

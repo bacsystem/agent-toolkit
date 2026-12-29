@@ -158,14 +158,19 @@ function newestOf(repoPath, files) {
 // git reports a changed submodule as one folder, and a folder has no useful date. Without its own
 // .git, the folder could carry a planted git config: see `taskWorktreeFolders`. An untracked
 // repository ends in a slash, and git does not enter it either.
-function filesOfChange(repoPath, name) {
-  const isSubmodule = !name.endsWith('/') && isLinkedWorktree(path.join(repoPath, name));
-  return isSubmodule ? listWorktreeFiles(repoPath, name) : [name];
+const isSubmodule = (repoPath, name) => !name.endsWith('/') && isLinkedWorktree(path.join(repoPath, name));
+
+function changedFilesWithSubmodules(repoPath) {
+  return changedFiles(repoPath).flatMap((name) => (
+    isSubmodule(repoPath, name)
+      ? changedFilesWithSubmodules(path.join(repoPath, name)).map((file) => `${name}/${file}`)
+      : [name]
+  ));
 }
 
 // A light run works in the main tree, and between two tasks only its commits are recent.
 function lightActivity(repoPath, branch) {
-  const files = changedFiles(repoPath).flatMap((name) => filesOfChange(repoPath, name));
+  const files = changedFilesWithSubmodules(repoPath);
   return [newestOf(repoPath, files), lastCommitOf(repoPath, branch)];
 }
 
