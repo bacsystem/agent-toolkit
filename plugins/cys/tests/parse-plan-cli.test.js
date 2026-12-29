@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -49,4 +51,13 @@ test('el comando publicado en examples/README.md imprime el grafo que ese README
   const parsed = JSON.parse(output);
 
   assert.deepEqual(parsed.graph, { 1: [], 2: [1], 3: [1], 4: [2, 3] });
+});
+
+test('a plan without tasks is an error, not an empty graph', () => {
+  const planPath = path.join(mkdtempSync(path.join(tmpdir(), 'no-tasks-')), 'plan.md');
+  writeFileSync(planPath, '# A spec, not a plan\n');
+  const { status, stdout, stderr } = spawnSync('node', [cliPath, planPath], { encoding: 'utf8' });
+  assert.equal(status, 1);
+  assert.equal(stdout, '');
+  assert.equal(stderr, `no "### Task N:" blocks found in ${planPath}\n`);
 });

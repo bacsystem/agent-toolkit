@@ -19,4 +19,9 @@ for (const warning of warnings) {
   console.error(`WARNING: ${warning}`);
 }
 
+if (tasks.length === 0) {
+  console.error(`no "### Task N:" blocks found in ${planPath}`);
+  process.exit(1);
+}
+
 console.log(JSON.stringify({ tasks, graph, warnings, parallelWidth: computeParallelWidth(graph) }, null, 2));
