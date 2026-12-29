@@ -438,7 +438,7 @@ const IMPLEMENTER_SCHEMA = {
     concerns: { type: 'string' },
     startedAt: { type: 'string', description: 'HH:MM:SS wall-clock time when work began (from `date +%H:%M:%S`)' },
     finishedAt: { type: 'string', description: 'HH:MM:SS wall-clock time right before reporting' },
-    alreadyMerged: { type: 'boolean', description: 'true ONLY when the task branch already existed AND was already an ancestor of the integration branch before this agent did anything — i.e. a re-dispatch of finished work' },
+    alreadyMerged: { type: 'boolean', description: 'true ONLY when this run had already merged the task, after its baseSha, before this agent did anything, as FAST-EXIT CHECK says' },
   },
   required: ['status', 'branch', 'baseSha', 'headSha', 'reportFile', 'startedAt', 'finishedAt'],
 };
@@ -624,21 +624,24 @@ async function implement(task) {
   const body =
     `You are implementing Task ${task.id}: "${task.title}", from the plan at ${planPath}, ` +
     `in repo ${repoPath}.\n\n` +
-    `FAST-EXIT CHECK, before anything else: run \`git -C ${repoPath} show-ref --verify ` +
-    `--quiet refs/heads/task-${task.id}\`; if the branch exists, \`git -C ${repoPath} ` +
-    `merge-base --is-ancestor task-${task.id} ${integrationBranch}\`; and if that also ` +
-    `succeeds, \`git -C ${repoPath} rev-list --count ${integrationBranch}..task-${task.id}\` ` +
-    `PLUS confirm the branch actually contains this task's own commits (an EMPTY stub branch ` +
-    `pointing at the integration tip is trivially "an ancestor" — that means the branch was ` +
-    `created but the work never happened, e.g. a run cut off right after branch creation; in ` +
-    `that case delete the stub with \`git -C ${repoPath} branch -D task-${task.id}\` and ` +
-    `proceed to implement normally). Only when the branch exists, is an ancestor, AND carries ` +
-    `real commits of its own merged into ${integrationBranch} (check \`git -C ${repoPath} log ` +
-    `${integrationBranch} --oneline -20\` for this task's commits) was the task already ` +
-    `implemented, reviewed, and merged in a prior invocation (a re-dispatch, e.g. after a ` +
-    `resume) — then do NOT re-implement, re-run tests, or re-verify anything beyond these git ` +
-    `commands. Report immediately with alreadyMerged: true, status DONE, the branch's real ` +
-    `head SHA (\`git -C ${repoPath} rev-parse task-${task.id}\`) as headSha, and a one-line ` +
+    // Ancestry alone is not enough: task-<id> names repeat across plans, and a merged branch of
+    // an earlier plan is an ancestor too.
+    `FAST-EXIT CHECK, before anything else: was this task already merged by this run, in a ` +
+    `prior invocation (a re-dispatch, e.g. after a resume)?\n` +
+    `1. Run \`git -C ${repoPath} show-ref --verify --quiet refs/heads/task-${task.id}\`. If the ` +
+    `branch does not exist, implement normally.\n` +
+    `2. Read the top-level \`baseSha\` in ${repoPath}/.cys/state.json: the commit where this run ` +
+    `began. If there is no file or no \`baseSha\`, the task is not already merged.\n` +
+    `3. Run \`git -C ${repoPath} rev-list --first-parent --merges --parents ` +
+    `<baseSha>..refs/heads/${integrationBranch}\`, with that value in place of <baseSha>. Each ` +
+    `line is a merge commit followed by its parents. The task was merged in this run only if the ` +
+    `third hash of some line equals the output of \`git -C ${repoPath} rev-parse ` +
+    `refs/heads/task-${task.id}\`.\n` +
+    `4. Otherwise the branch may belong to an earlier plan or to an attempt that was cut off: ` +
+    `never delete it, and go on with the steps below, which reuse it.\n` +
+    `Only when step 3 finds that merge, do NOT re-implement, re-run tests, or re-verify anything ` +
+    `beyond these commands. Report immediately with alreadyMerged: true, status DONE, the ` +
+    `branch's real head SHA (the output of that rev-parse) as headSha, and a one-line ` +
     `commitSummary saying the work was found already merged. Real pilot data: re-dispatched ` +
     `tasks each burned a full test-suite re-verification (testcontainers included) for zero ` +
     `new information.\n\n` +
@@ -648,8 +651,9 @@ async function implement(task) {
     `worktree add ${worktreeDir} -b task-${task.id} ${integrationBranch}\` — the start point ` +
     `is ALWAYS ${integrationBranch}, never the repo's current HEAD, so the task begins from ` +
     `everything already merged and not from some other task's branch. If the branch already ` +
-    `exists but is not merged (an earlier attempt was cut off, rejected or in conflict), reuse ` +
-    `it: \`git -C ${repoPath} worktree add ${worktreeDir} task-${task.id}\` (no -b), and keep ` +
+    `exists and did not pass the FAST-EXIT CHECK (an earlier attempt was cut off, rejected or in ` +
+    `conflict, or an earlier plan left it), reuse it: ` +
+    `\`git -C ${repoPath} worktree add ${worktreeDir} task-${task.id}\` (no -b), and keep ` +
     `its commits. Then bring in what other tasks merged since, before any other change: ` +
     `\`git -C ${worktreeDir} merge --no-edit ${integrationBranch}\`. If that merge conflicts, ` +
     `resolve it there, keeping what both sides need, and commit; if you cannot, run ` +
@@ -924,8 +928,9 @@ async function executeTask(taskId) {
   // Salida rápida (piloto bs-inventory 2026-07-21): una tarea re-despachada tras un
   // resume (el caché invalida por prefijo, así que pasa seguido) volvía a pagar
   // revisión + merge completos sobre trabajo ya integrado — 63 agentes de review y
-  // 57 de merge para 10 tareas. Si el implementador confirmó vía git que la rama ya
-  // es ancestro de la rama de integración, no hay nada nuevo que revisar ni mergear.
+  // 57 de merge para 10 tareas. Si el implementador confirmó vía git que esta corrida
+  // ya mergeó la tarea (un merge posterior a su baseSha), no hay nada nuevo que revisar ni
+  // mergear. Que la rama sea ancestro no alcanza: puede ser la de un plan anterior.
   if (impl.alreadyMerged) {
     log(`Task ${taskId}: already merged in a prior invocation — skipping review and merge`);
     settle(taskId, 'already merged (re-dispatch fast-exit)');
