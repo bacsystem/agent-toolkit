@@ -49,15 +49,17 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      remote that is not there, and finding that out after the run wastes
      it.
 
-3. **Check for leftover state from an interrupted run**: check whether
-   `<repo-path>/.cys/state.json` exists. If it does not, continue
+3. **Check for leftover state from an earlier run**: check whether
+   `<repo-path>/.cys/state.json` exists (a run leaves it when it was cut
+   short, or ended with failed or skipped tasks). If it does not, continue
    normally. If it does, read it and tell the user its `planPath` and a
    one-line summary of each task's status, then ask how to proceed —
    never decide on your own:
    - **Handle that first**: stop here; tell them to use `/cys:run-plan`
      pointed at that `planPath` to resume it before starting a new idea.
-   - **Ignore it and continue**: proceed with this new idea. Mention the
-     leftover file will be overwritten once this run's first task settles.
+   - **Ignore it and continue**: proceed with this new idea. Tell
+     them the leftover file will be deleted when this run writes its own
+     state (step 12).
    - **Delete it and continue**: delete
      `<repo-path>/.cys/state.json`, then proceed.
 
@@ -119,7 +121,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`), suggest running
      `project-context` first, once; the user may continue without it.
    - Pass the final object (`{ byTask, reviewer }`) as `args.agents` in
-     step 12.
+     step 13.
 
 9. **Ask what's still missing**, one question at a time:
    - Whether to push and open a PR at the end (`openPr`), and if so
@@ -155,18 +157,42 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
     by a real user who found 21 untracked `.cys/*` files sitting in a
     project that had never had this checked.
 
-12. **Launch** the `Workflow` tool with:
+12. **Write the initial run state**: with a file tool, never by building
+    the JSON in a shell command, write `<repo-path>/.cys/run-start.json`:
+
+    ```json
+    { "planPath": "/p/plan.md", "repoPath": "/repo", "integrationBranch": "feat/x",
+      "agents": { "byTask": { "1": "go-dev", "2": null }, "reviewer": "qa" },
+      "taskIds": [1, 2], "parallelWidth": 2, "maxConcurrency": null }
+    ```
+
+    - `planPath`, `repoPath` and `integrationBranch`: the same values that
+      step 13 passes to the Workflow.
+    - `agents`: the final object of step 8.
+    - `taskIds` and `parallelWidth`: the ids of `tasks`, and the width, from
+      step 7's JSON.
+    - `maxConcurrency`: the cap chosen in step 9, or `null` without one.
+
+    If the user chose in step 3 to ignore a leftover `state.json`, delete
+    that leftover file now: `start` refuses to overwrite one. Then run
+    `node REPO/bin/run-state.js start <repo-path>/.cys/run-start.json`.
+    If `start` fails, show its error and do not launch.
+
+13. **Launch** the `Workflow` tool with:
    - `scriptPath`: `REPO/workflows/parallel-plan-executor.js`
    - `args`: `{ tasks, graph, planPath, repoPath, integrationBranch,
      executorPath: REPO, openPr, pr, mergeAuthorization, maxConcurrency, agents }`
      (omit the optional ones not provided).
 
-13. **After launching**: tell the user it runs in the background, that
+    If the launch is rejected, delete `<repo-path>/.cys/state.json`: step 12
+    has just created it, and no task ran.
+
+14. **After launching**: tell the user it runs in the background, that
    they can ask "how's the workflow going?" or open `/workflows`, and
    that merges may pause for their permission dialog — a click there is
    expected, not a failure.
 
-14. **Offer the manual retry guide**: ask one question, in plain
+15. **Offer the manual retry guide**: ask one question, in plain
     language — whether they want the copy-paste text for a Claude Code
     Desktop Local Routine that resumes this run unattended if it gets cut
     short. On "no", stop here. On "yes", print this block, filling in
@@ -178,6 +204,8 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
     Instructions:
     Check whether <repo-path>/.cys/state.json exists. If it does not
     exist, do nothing and finish immediately.
+    If any task in it has status "failed", do nothing and finish
+    immediately: a person decides that retry.
     If it exists, resume the interrupted cys run: invoke
     /cys:run-plan <plan-path> <repo-path> <integration-branch>.
     When asked whether to open a PR, answer <this run's openPr/pr.base>.
