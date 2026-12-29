@@ -195,3 +195,7 @@ test('computeParallelWidth counts chains whose tasks are spread over more than 3
 test('computeParallelWidth ignores a dependency that is not in the graph', () => {
   assert.equal(computeParallelWidth({ 1: [9], 2: [9], 3: [1, 9] }), 2);
 });
+
+test('computeParallelWidth counts indirect dependencies: two pairs joined by one task give 2', () => {
+  assert.equal(computeParallelWidth({ 1: [], 2: [], 3: [1, 2], 4: [3], 5: [3] }), 2);
+});
