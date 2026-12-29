@@ -31,22 +31,32 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    `<repo-path>/.cys/state.json` exists. The file stays when a run was cut
    short, and also when it ended with failed or skipped tasks. If it does not exist, continue
    normally — step 4 below uses `bin/parse-plan.js` as usual.
-   - If it exists, read it:
+   - If it exists, first check whether that run is still alive:
+     `node REPO/bin/run-state.js activity <repo-path>`. If it fails, show its
+     error and stop. If `active` is `true`, the run may still be running: say
+     when the last change was (`latestAt`, in local time) and in which file
+     (`path`), and ask whether to go on anyway or stop. On "no", stop and
+     change nothing.
+   - Then read it:
      - If its `planPath` matches `<plan-path>` exactly: tell the user
        which tasks are already `done`/`failed`/pending per the file, and
        ask whether to continue with only what's left (step 4 below then
        uses `bin/plan-remainder.js` instead of `bin/parse-plan.js`) or
-       start fresh (delete `<repo-path>/.cys/state.json` first; step 4
-       then uses `bin/parse-plan.js` as usual).
+       start fresh (step 4 then uses `bin/parse-plan.js` as usual). Do not
+       delete the file yet: step 10 does it.
      - If its `integrationBranch` is not `<integration-branch>`: a run can
        only continue on its own branch. Say which one it is, and ask
        whether to continue on that branch (use it as
        `<integration-branch>` from here on) or start fresh. Settle this
-       now, before the steps below create a branch or commit on it.
+       now, before the steps below create a branch or commit on it. Do not
+       delete the file yet: step 10 does it.
      - If its `planPath` does not match: warn the user there's
        incomplete state from a different, unrelated run and ask how to
-       proceed (look at it first / delete it and continue / stop) —
-       never decide silently.
+       proceed (look at it first / discard it and continue / stop) —
+       never decide silently. Do not delete the file yet: step 10 does it.
+     - In any case that starts fresh or discards the old run, ask the user to
+       disable the auto-retry routine of that run if it has one: it could
+       resume the run before this one starts.
 
 3. **Sanity-check before running anything**:
    - Confirm `plan-path` exists and looks like an approved plan (has `### Task N:`
@@ -79,8 +89,8 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    - If `allDone` is `true` (only present when resuming): every task was
      already merged in the earlier run — nothing to implement, only the
      final whole-branch review and handoff never finished. Tell the user
-     this, skip steps 5, 6, 7 and 10 below (no new branch, no tasks to assign, no
-     new merges, no new state), and launch (step 11) with `finishOnly: true` and empty `tasks`/`graph`
+     this, skip steps 5, 6 and 7 below (no new branch, no tasks to assign, no
+     new merges), and launch (step 11) with `finishOnly: true` and empty `tasks`/`graph`
      instead of what `plan-remainder.js` printed for those two fields.
 
 5. **Create the integration branch if it doesn't exist, and switch to it** (skip if `allDone`
@@ -107,6 +117,40 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    it — a later `git push` with no explicit refspec from that branch
    would push straight to `develop`. Reported by a real user who hit
    exactly this.
+
+   **Task branches of an earlier plan** (new runs only: skip this when resuming, those
+   branches belong to the run). Run
+   `node REPO/bin/run-state.js branches <plan-path> <repo-path>`. If it fails, show its
+   error and stop. If `clashes` is empty, go on without mentioning it. Otherwise nothing
+   launches until they are settled:
+   - **If an old `state.json` is waiting to be discarded**, first run
+     `node REPO/bin/run-state.js activity <repo-path>` again: a routine may have resumed that
+     run meanwhile, and these branches would be in use. If it fails, or `latestAt` is later than
+     in the first check, stop and ask.
+   - **Show two groups** by `group`. For each branch, its worktree if it has one, whether
+     that worktree has uncommitted changes, and, for unmerged ones, its commits
+     (`git -C <repo-path> log --oneline -10 <integration-branch>..<branch>`) and that it may
+     come from a squash merge, which git cannot recognize.
+   - **Merged**: deleting them loses no commits. Offer to delete them, one confirmation for all.
+   - **Unmerged**: the user chooses to delete or rename, one by one. The new name is
+     `old-<slug>-task-<id>`; if that branch or the folder `.worktrees/<new-name>` exists,
+     pick another, never overwrite.
+   - **Just before acting**, run `branches` again and act only on the branches that still have
+     the same `headSha`, `group` and `worktree`. If one changed, show it again and ask again.
+     If git refuses a command below, show its error and leave that branch to the user.
+   - **To delete** a branch with a worktree, say before the confirmation that the files that
+     git ignores there, such as a `.env`, are deleted too. If `dirty` is `true`, say that its
+     uncommitted changes would be lost too, and offer to rename it instead, which keeps them.
+     If it also has submodules, say that their commits that were not pushed would be lost.
+     Then run `git -C <repo-path> worktree remove <path>`, also when `missing` is `true`.
+     Only if the user confirms that loss, add `--force`, never twice. Last,
+     `git -C <repo-path> branch -D <branch>`, because `-d` refuses a branch merged elsewhere.
+   - **To rename** a branch with a worktree, move that worktree, which keeps its ignored files
+     and its uncommitted changes: `git -C <repo-path> worktree move <path>
+     .worktrees/<new-name>`. If `missing` is `true`, use `worktree remove <path>` instead.
+     Then run `git -C <repo-path> branch -m <branch> <new-name>`.
+   - **Run `branches` once more.** If a clash remains or the user declined, do not launch and
+     do not write the state.
 
 6. **Assign the team agents** that will implement and review each task
    (skip this step if `allDone` was `true`). When resuming, start with the
@@ -175,9 +219,8 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    by a real user who found 21 untracked `.cys/*` files sitting in a
    project that had never had this checked.
 
-10. **Write the initial run state**. Skip this step if `allDone` was `true`.
-    With a file tool, never by building the JSON in a shell command, write
-    `<repo-path>/.cys/run-start.json`:
+10. **Write the initial run state**. With a file tool, never by building the
+    JSON in a shell command, write `<repo-path>/.cys/run-start.json`:
 
     ```json
     { "planPath": "/p/plan.md", "repoPath": "/repo", "integrationBranch": "feat/x",
@@ -194,9 +237,20 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
     - `parallelWidth`: from step 4's JSON.
     - `maxConcurrency`: the cap chosen in step 7, or `null` without one.
 
+    If the user chose in step 2 to start fresh or to discard the old run,
+    first run `node REPO/bin/run-state.js activity <repo-path>` once more. If it
+    fails, or `latestAt` is later than in the first check, stop and ask: that run
+    may be alive again. Otherwise, delete that leftover file now: `start`
+    refuses to overwrite one.
+
     Then run `start`, with `--resume` only if step 2 confirmed resuming:
     - New run: `node REPO/bin/run-state.js start <repo-path>/.cys/run-start.json`
     - Resume: `node REPO/bin/run-state.js start <repo-path>/.cys/run-start.json --resume`
+
+    If `allDone` was `true`, run `start` with `--resume` too, so that the state
+    looks recent during the final review. Steps 6 and 7 were skipped: take
+    `agents` from `<repo-path>/.cys/state.json` (`null` if it has none), and
+    `taskIds` and `parallelWidth` from `node REPO/bin/parse-plan.js <plan-path>`.
 
     If `start` fails, show its error and do not launch.
 
@@ -229,10 +283,15 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
     Instructions:
     Check whether <repo-path>/.cys/state.json exists. If it does not
     exist, do nothing and finish immediately.
+    If the file cannot be read, do nothing and finish immediately.
     If any task in it has status "failed", do nothing and finish
     immediately: a person decides that retry.
     If it exists, resume the interrupted cys run: invoke
     /cys:run-plan <plan-path> <repo-path> <integration-branch>.
+    If that command reports activity in the last 2 hours, or a script
+    fails, stop there and finish immediately.
+    When asked whether to continue or start fresh, answer continue; never
+    start fresh.
     When asked whether to open a PR, answer <this run's openPr/pr.base>.
     If asked to confirm the team agents, accept the rows as shown.
     When asked for merge authorization, say you don't have one this time
@@ -247,7 +306,9 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
     Claude in a Desktop session, which walks through the same form).
     Remind them to delete or disable the Routine once the run finishes
     or once they no longer need it — there is no way for it to clean
-    itself up yet.
+    itself up yet. A run that waits more than 2 hours for a merge permission
+    looks cut, and the routine would resume it: tell them to disable the
+    Routine when nobody will be there to answer.
 
 ## Notes
 

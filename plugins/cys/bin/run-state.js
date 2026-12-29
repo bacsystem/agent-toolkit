@@ -1,11 +1,15 @@
 #!/usr/bin/env node
-import { readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { closeRun, recordTask, startRun } from '../src/run-state.js';
+import { parsePlanWithDiagnostics } from '../src/plan-parser.js';
+import { findTaskBranches, lastActivity, NO_ACTIVITY } from '../src/preflight.js';
+import { closeRun, readState, recordTask, startRun, statePathOf } from '../src/run-state.js';
 
 const USAGE = `Usage: node bin/run-state.js start <input.json> [--resume]
        node bin/run-state.js record <repo-path> <record.json> [--merged-at HH:MM:SS]
-       node bin/run-state.js close <repo-path>`;
+       node bin/run-state.js close <repo-path>
+       node bin/run-state.js branches <plan-path> <repo-path>
+       node bin/run-state.js activity <repo-path>`;
 
 const COMMANDS = {
   start: {
@@ -28,6 +32,18 @@ const COMMANDS = {
     options: {},
     run: ([repoPath]) => closeRun(repoPath),
   },
+  branches: {
+    argCount: 2,
+    options: {},
+    run: ([planPath, repoPath]) => ({ clashes: findTaskBranches(repoPath, readTaskIds(planPath)) }),
+  },
+  activity: {
+    argCount: 1,
+    options: {},
+    run: ([repoPath]) => (
+      existsSync(statePathOf(repoPath)) ? lastActivity(repoPath, Object.keys(readState(repoPath).tasks)) : NO_ACTIVITY
+    ),
+  },
 };
 
 function readJson(filePath) {
@@ -36,6 +52,12 @@ function readJson(filePath) {
   } catch (error) {
     throw new Error(`cannot read ${filePath}: ${error.message}`);
   }
+}
+
+function readTaskIds(planPath) {
+  const { tasks } = parsePlanWithDiagnostics(readFileSync(planPath, 'utf8'));
+  if (tasks.length === 0) throw new Error(`${planPath} has no tasks: expected "### Task N: <title>" headings`);
+  return tasks.map(({ id }) => id);
 }
 
 function parseCommand([name, ...args]) {

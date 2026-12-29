@@ -425,10 +425,9 @@ test('flow.md removes an ignored leftover state before start, which refuses to o
   assert.doesNotMatch(text, /overwritten once this run's first task settles/);
 });
 
-test('run-plan.md resumes with --resume, skips start when all is done, and never deletes a resumed state', () => {
+test('run-plan.md resumes with --resume and never deletes a resumed state', () => {
   const text = command('run-plan.md');
   assert.match(text, /run-state\.js start <repo-path>\/\.cys\/run-start\.json --resume/);
-  assert.match(text, /Skip this step if `allDone` was `true`/);
   assert.match(text, /Never delete it when resuming/);
   assert.match(text, /`taskIds`[^.]*every task of the plan, not only the remaining ones/);
 });
@@ -438,3 +437,121 @@ test('run-plan.md compares the integration branch of the saved run before touchi
   const check = text.indexOf('If its `integrationBranch` is not `<integration-branch>`');
   assert.ok(check >= 0 && check < text.indexOf('**Create the integration branch'));
 });
+
+const sliceOf = (text, from, to) => {
+  const begin = text.indexOf(from);
+  const end = text.indexOf(to, begin);
+  assert.ok(begin >= 0 && end > begin, `"${from}" ... "${to}" not found`);
+  return text.slice(begin, end + to.length);
+};
+const branchesBlock = (name) => sliceOf(command(name), '**Task branches of an earlier plan**', 'do not write the state.');
+const routineOf = (name) => sliceOf(command(name), 'Name: cys auto-retry', 'Folder: <repo-path>');
+
+test('both commands handle old task branches with the same words, before writing the state', () => {
+  assert.equal(branchesBlock('flow.md'), branchesBlock('run-plan.md'));
+  for (const name of ['flow.md', 'run-plan.md']) {
+    const text = command(name);
+    const check = text.indexOf('node REPO/bin/run-state.js branches <plan-path> <repo-path>');
+    assert.ok(check >= 0 && check < text.indexOf('run-state.js start <repo-path>'));
+    assert.ok(check > text.indexOf('branch --no-track <integration-branch> <base-branch>'));
+  }
+});
+
+test('the block of old task branches confirms by group, rechecks, and never forces', () => {
+  const block = branchesBlock('run-plan.md');
+  assert.match(block, /one confirmation for all/);
+  assert.match(block, /delete or rename, one by one/);
+  assert.match(block, /old-<slug>-task-<id>/);
+  assert.match(block, /squash/);
+  assert.match(block, /same `headSha`/);
+  assert.match(block, /If one changed, show it again and ask again/);
+  assert.doesNotMatch(block, /worktree prune/, 'it would also drop the missing worktrees that nobody confirmed');
+  const deletion = block.slice(block.indexOf('**To delete**'), block.indexOf('**To rename**'));
+  assert.match(deletion, /files that git ignores.*worktree remove <path>/);
+  assert.match(deletion, /`dirty` is `true`[^.]*lost too/);
+  assert.match(deletion, /offer to rename it instead/);
+  assert.match(deletion, /submodules[^.]*commits[^.]*not pushed/);
+  assert.match(deletion, /Only if the user confirms that loss, add `--force`/);
+  assert.doesNotMatch(deletion, /commit or discard/, 'a commit made just before `branch -D` would be lost');
+  const rename = block.slice(block.indexOf('**To rename**'));
+  assert.match(rename, /worktree move <path> \.worktrees\/<new-name>/);
+  assert.match(rename, /keeps? [^.]*uncommitted changes/);
+  assert.doesNotMatch(block, /loses nothing/);
+  assert.match(block, /If git refuses a command below, show its error and leave that branch to the user/);
+  assert.match(block, /branch -D/);
+  assert.doesNotMatch(block, /git (?!-C <repo-path> )(worktree|branch|log)/, 'without -C, git acts on the repo of the session');
+  assert.match(block, /If a clash remains or the user declined, do not launch and do not write the state\.$/);
+});
+
+test('run-plan.md checks the branches only for a new run', () => {
+  assert.match(command('run-plan.md'), /\*\*Task branches of an earlier plan\*\* \(new runs only: skip this when resuming/);
+});
+
+for (const [name, before] of [['run-plan.md', 'bin/plan-remainder.js <plan-path>'], ['flow.md', 'Handle that first']]) {
+  test(`${name} warns about recent activity before offering anything`, () => {
+    const text = command(name);
+    const check = text.indexOf('node REPO/bin/run-state.js activity <repo-path>');
+    assert.ok(check >= 0 && check < text.indexOf(before));
+    assert.ok(check < text.indexOf('ask how to proceed'), 'the warning must come before the options');
+    assert.match(text, /`active` is `true`[^.]*may still be running/);
+    assert.match(text, /On "no", stop and change nothing\./);
+  });
+
+  test(`${name} keeps the old state until just before start`, () => {
+    const text = command(name);
+    const removal = text.indexOf('delete that leftover file now');
+    assert.ok(removal >= 0 && removal < text.indexOf('run-state.js start <repo-path>'));
+    assert.ok(text.slice(0, removal).includes('Do not delete the file yet'));
+    assert.doesNotMatch(text.slice(0, removal), /delete `<repo-path>\/\.cys\/state\.json`/i);
+  });
+}
+
+test('every option of run-plan.md that drops the old run keeps its file until start', () => {
+  const step = sliceOf(command('run-plan.md'), '2. **Check for leftover state', '3. **Sanity-check');
+  assert.equal(step.split('Do not delete the file yet').length - 1, 3);
+});
+
+test('run-plan.md also marks the state as resumed when only the final review is left', () => {
+  const text = command('run-plan.md');
+  assert.doesNotMatch(text, /Skip this step if `allDone` was `true`/);
+  assert.match(text, /If `allDone` was `true`, run `start` with `--resume` too/);
+  assert.match(text, /skip steps 5, 6 and 7 below/);
+  assert.doesNotMatch(text, /no new state/);
+});
+
+test('the routine is the same in both commands, stops on recent activity and never starts fresh', () => {
+  const routine = routineOf('run-plan.md');
+  assert.equal(routineOf('flow.md'), routine);
+  assert.match(routine, /If the file cannot be read, do nothing and finish immediately\./);
+  assert.match(routine, /If that command reports activity in the last 2 hours, or a script fails, stop there and finish immediately\./);
+  assert.match(routine, /answer continue; never start fresh\./);
+  assert.doesNotMatch(routine, /REPO|run-state\.js/, 'the path of the plugin changes with each version');
+});
+
+for (const name of ['flow.md', 'run-plan.md']) {
+  test(`${name} says to disable the routine when nobody can answer a merge permission`, () => {
+    const afterRoutine = command(name).split('Folder: <repo-path>')[1];
+    assert.match(afterRoutine, /more than 2 hours for a merge permission looks cut[^.]*disable the Routine/);
+  });
+}
+
+for (const name of ['flow.md', 'run-plan.md']) {
+  test(`${name} checks the activity again before it touches a branch and before it deletes the old state`, () => {
+    const text = command(name);
+    const activity = 'node REPO/bin/run-state.js activity <repo-path>';
+    const block = branchesBlock(name);
+    const recheck = block.indexOf(activity);
+    assert.ok(recheck >= 0 && recheck < block.indexOf('**Show two groups**'));
+    assert.match(block, /`latestAt` is later than in the first check[^.]*stop and ask/);
+
+    const afterBlock = text.slice(text.indexOf(block) + block.length);
+    const lastCheck = afterBlock.indexOf(activity);
+    assert.ok(lastCheck >= 0 && lastCheck < afterBlock.indexOf('delete that leftover file now'));
+  });
+
+  test(`${name} tells the user to disable the routine of a run they discard`, () => {
+    const text = command(name);
+    const advice = text.indexOf('disable the auto-retry routine of that run');
+    assert.ok(advice >= 0 && advice < text.indexOf('**Task branches of an earlier plan**'));
+  });
+}

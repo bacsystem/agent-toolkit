@@ -89,7 +89,7 @@ function unfinishedRun(cwd) {
   // Only the plan's file name, and only a plain one: planPath is free text from the project.
   const base = typeof state.planPath === 'string' ? path.basename(state.planPath) : '';
   const plan = SAFE_NAME.test(base) ? base : '(unknown plan)';
-  return `- Unfinished cys run: plan \`${plan}\`, ${done} tasks done, ${failed} failed, ${pending} pending. Resume it with /cys:run-plan or clear .cys/state.json; ask the user which.`;
+  return `- Unfinished cys run: plan \`${plan}\`, ${done} tasks done, ${failed} failed, ${pending} pending. It may still be running. /cys:run-plan checks that, then resumes or discards it; ask the user which.`;
 }
 
 function openItems(cwd) {
