@@ -386,3 +386,82 @@ test('a plan that lost its tasks stops before anything is recorded', () => {
   assert.equal(readFileSync(run.statePath, 'utf8'), before);
   assert.equal(existsSync(path.join(run.dir, '.cys', 'progress.md')), false);
 });
+
+// Task 1 is done, and its commit is the checkpoint.
+function makeLightRun(extra = {}) {
+  const run = makeRun();
+  writeFileSync(path.join(run.dir, '.git', 'info', 'exclude'), '.cys/\nplan.md\nstate.json\n');
+  const checkpointSha = run.git('rev-parse', 'HEAD');
+  run.save({
+    mode: 'light', checkpointSha,
+    tasks: { 1: { status: 'done', headSha: checkpointSha }, 2: { status: 'pending' }, 3: { status: 'pending' } }, ...extra,
+  });
+  return { ...run, checkpointSha, json: () => JSON.parse(run.remainder().stdout) };
+}
+
+test('light: nothing after the checkpoint leaves both lists empty', () => {
+  assert.deepEqual(makeLightRun().json().interrupted, { nextTaskId: 2, commits: [], dirtyFiles: [] });
+});
+
+test('light: commits after the checkpoint are listed, and the task stays pending', () => {
+  const run = makeLightRun();
+  run.git('commit', '-q', '--allow-empty', '-m', 'half of task 2');
+  const { interrupted, tasks } = run.json();
+  assert.deepEqual(interrupted.commits, [`${run.git('rev-parse', '--short', 'HEAD')} half of task 2`]);
+  assert.deepEqual(tasks.map((t) => t.id), [2, 3]);
+});
+
+test('light: staged, modified, deleted and untracked files are listed with their exact names', () => {
+  const run = makeLightRun();
+  for (const name of [' first.js', 'gone.js']) writeFileSync(path.join(run.dir, name), 'x');
+  run.git('add', '--', ' first.js', 'gone.js');
+  run.git('commit', '-q', '-m', 'files');
+  run.save({ mode: 'light', checkpointSha: run.git('rev-parse', 'HEAD') });
+  writeFileSync(path.join(run.dir, ' first.js'), 'y');
+  unlinkSync(path.join(run.dir, 'gone.js'));
+  writeFileSync(path.join(run.dir, 'staged.js'), 'x');
+  run.git('add', 'staged.js');
+  mkdirSync(path.join(run.dir, 'dir'));
+  writeFileSync(path.join(run.dir, 'dir', 'ñew.js'), 'x');
+  assert.deepEqual(run.json().interrupted.dirtyFiles.sort(), [' first.js', 'dir/ñew.js', 'gone.js', 'staged.js']);
+});
+
+test('light: with every task done, the commits after the checkpoint are those of the review', () => {
+  const done = { status: 'done' };
+  const run = makeLightRun({ tasks: { 1: done, 2: done, 3: done } });
+  run.git('commit', '-q', '--allow-empty', '-m', 'fix');
+  const { allDone, interrupted } = run.json();
+  assert.equal(allDone, true);
+  assert.equal(interrupted.nextTaskId, null);
+  assert.equal(interrupted.commits.length, 1);
+});
+
+test('light: the next task is one whose dependencies are done, not the lowest number', () => {
+  const run = makeLightRun({ tasks: { 1: { status: 'pending' }, 2: { status: 'pending' } } });
+  writeFileSync(run.planPath, [
+    '### Task 1: Uses beta', '', '**Files:**', '- Create: `src/a.js`', '', '**Interfaces:**', '- Consumes: `beta()`', '',
+    '### Task 2: Makes beta', '', '**Files:**', '- Create: `src/b.js`', '', '**Interfaces:**', '- Produces: `beta()`', '',
+  ].join('\n'));
+  assert.equal(run.json().interrupted.nextTaskId, 2);
+});
+
+test('light: a merged task branch of another run is not recovered, and parallel has no interrupted', () => {
+  const run = makeLightRun();
+  run.work(2);
+  run.merge(2);
+  assert.deepEqual(run.json().tasks.map((t) => t.id), [2, 3]);
+  run.save();
+  assert.equal('interrupted' in run.json(), false);
+});
+
+test('light: a bad checkpoint or a rewritten branch stops with an error', () => {
+  const run = makeLightRun();
+  run.git('commit', '-q', '--amend', '--allow-empty', '-m', 'rewritten');
+  assert.match(run.remainder().stderr, /no longer contains/);
+  for (const checkpointSha of ['--all', undefined]) {
+    run.save({ mode: 'light', checkpointSha });
+    const { status, stderr } = run.remainder();
+    assert.equal(status, 1);
+    assert.match(stderr, /checkpointSha must be a full commit hash/);
+  }
+});

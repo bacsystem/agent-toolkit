@@ -3,6 +3,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parsePlanWithDiagnostics } from '../src/plan-parser.js';
 import { buildGraphWithDiagnostics, computeParallelWidth } from '../src/graph-builder.js';
+import { interruptedWork, isLight } from '../src/light-run.js';
 import { findMergedTasks } from '../src/recover-merged.js';
 import { appendLedgerLines, localTime, writeStateFile } from '../src/run-state.js';
 
@@ -64,7 +65,8 @@ function recordMergedTasks(savedState) {
 }
 
 try {
-  state = recordMergedTasks(state);
+  // A light run has no task branches: one with that name belongs to another run.
+  if (!isLight(state)) state = recordMergedTasks(state);
 } catch (error) {
   console.error(`cannot recover merged tasks: ${error.message}`);
   process.exit(1);
@@ -89,8 +91,13 @@ for (const task of remainingTasks) {
 // instead of having to infer it from an empty list.
 const allDone = remainingTasks.length === 0;
 
-console.log(JSON.stringify(
-  { tasks: remainingTasks, graph: remainingGraph, warnings, allDone, parallelWidth: computeParallelWidth(remainingGraph) },
-  null,
-  2
-));
+const remainder = { tasks: remainingTasks, graph: remainingGraph, warnings, allDone, parallelWidth: computeParallelWidth(remainingGraph) };
+if (isLight(state)) {
+  try {
+    remainder.interrupted = interruptedWork(state, remainingGraph);
+  } catch (error) {
+    console.error(`cannot tell where the light run was interrupted: ${error.message}`);
+    process.exit(1);
+  }
+}
+console.log(JSON.stringify(remainder, null, 2));
