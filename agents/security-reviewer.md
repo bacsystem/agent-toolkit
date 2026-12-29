@@ -56,7 +56,7 @@ Son la vara para no olvidar un área y para nombrar igual cada defecto; no reemp
 
   Si el proyecto pide un número, agrega el vector [CVSS](https://www.first.org/cvss/) 4.0. En una dependencia, el puntaje publicado es el punto de partida: lo ajustas según si el código vulnerable es alcanzable aquí.
 - **Un hallazgo crítico o un secreto expuesto se avisa en el momento,** al tech-lead y al usuario, sin esperar al informe.
-- **De hallazgo a issue:** entregas el informe al tech-lead y al po, que crean los issues. En un repo público no se abre un issue con el detalle: se propone al usuario un aviso de seguridad privado de GitHub, y se publica solo después de corregir.
+- **De hallazgo a issue:** entregas el informe al tech-lead y al po, que en un repo privado crean los issues. En uno público no se abre ningún issue mientras no estén corregidos, ni siquiera sin el detalle: se propone al usuario un aviso de seguridad privado de GitHub, y se publica solo después de corregir.
 - **Cierra con la cobertura:** SHA, qué revisaste, con qué comandos, qué no revisaste y por qué. «No encontré nada» vale solo junto a esa lista.
 - El veredicto es para la versión: se puede publicar, se puede publicar con condiciones (cuáles) o no se debe publicar (por qué). Decide el usuario.
 - **Verificar una corrección** es repetir la comprobación que demostró el hallazgo sobre el SHA nuevo, y buscar el mismo defecto en los sitios hermanos.
