@@ -5,6 +5,7 @@ import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addSubmodule } from './fixtures/submodule.js';
 import { appendLedgerLines, recordTask, startRun, writeStateFile } from '../src/run-state.js';
 
 const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'run-state.js');
@@ -296,4 +297,198 @@ test('the time given as now is the one stored', () => {
   assert.equal(stateOf(dir).updatedAt, '01:02:03');
   recordTask(dir, { taskId: 1, status: 'failed', reason: 'x', ledgerLines: [] }, { now: '04:05:06' });
   assert.equal(stateOf(dir).updatedAt, '04:05:06');
+});
+
+function makeLightRepo() {
+  const repo = makeRepo();
+  // As in a real run, where the commands make sure that git ignores it.
+  writeFileSync(path.join(repo.dir, '.git', 'info', 'exclude'), '.cys/\n');
+  return repo;
+}
+const startLight = (dir, ...flags) => start(dir, { mode: 'light', agents: null }, ...flags);
+const lightDone = (id, extra = {}) => ({ taskId: id, status: 'done', ...extra });
+const commit = ({ git }, message) => git('commit', '-q', '--allow-empty', '-m', message);
+
+test('light: start stores the mode and the checkpoint, and accepts old task branches', () => {
+  const { dir, git } = makeLightRepo();
+  git('branch', 'task-1');
+  const tip = git('rev-parse', 'HEAD');
+  assert.equal(startLight(dir).status, 0);
+  const { mode, checkpointSha, baseSha } = stateOf(dir);
+  assert.deepEqual([mode, checkpointSha, baseSha], ['light', tip, tip]);
+  assert.deepEqual(ledgerOf(dir), ['Run started in light mode: 3 task(s) from /p/plan.md into feat/x']);
+});
+
+test('parallel: start stores the mode and no checkpoint, and an unknown mode is rejected', () => {
+  const { dir } = makeRepo();
+  const { status, stderr } = start(dir, { mode: 'turbo' });
+  assert.notEqual(status, 0);
+  assert.match(stderr, /mode must be "light" or "parallel"/);
+  assert.equal(existsSync(statePath(dir)), false);
+  start(dir);
+  assert.equal(stateOf(dir).mode, 'parallel');
+  assert.equal('checkpointSha' in stateOf(dir), false);
+});
+
+test('light: record takes the commit from the branch tip and moves the checkpoint', () => {
+  const repo = makeLightRepo();
+  const { dir, git } = repo;
+  startLight(dir);
+  const from = stateOf(dir).checkpointSha.slice(0, 7);
+  commit(repo, 'work');
+  const tip = git('rev-parse', 'HEAD');
+  assert.equal(record(dir, lightDone(1, { concerns: 'slow query' })).status, 0);
+  const state = stateOf(dir);
+  assert.deepEqual(state.tasks[1], { status: 'done', headSha: tip, concerns: 'slow query' });
+  assert.equal(state.checkpointSha, tip);
+  assert.equal(ledgerOf(dir).at(-1), `Task 1: complete (light mode, commits ${from}..${tip.slice(0, 7)})`);
+});
+
+test('light: a done task without new commits is accepted, and the ledger says so', () => {
+  const { dir } = makeLightRepo();
+  startLight(dir);
+  assert.equal(record(dir, lightDone(1)).status, 0);
+  assert.equal(ledgerOf(dir).at(-1), 'Task 1: complete (light mode, no commits)');
+});
+
+for (const [what, breakIt, message] of [
+  ['an untracked file', ({ dir }) => writeFileSync(path.join(dir, 'new.js'), 'x'), /uncommitted changes/],
+  ['another branch', ({ git }) => git('switch', '-q', '-c', 'other'), /is not on feat\/x/],
+  ['a rewritten branch', ({ git }) => git('commit', '-q', '--amend', '--allow-empty', '-m', 'rewritten'), /no longer contains/],
+]) {
+  test(`light: record refuses a done task with ${what}, and writes nothing`, () => {
+    const repo = makeLightRepo();
+    startLight(repo.dir);
+    const before = readFileSync(statePath(repo.dir), 'utf8');
+    breakIt(repo);
+    const { status, stderr } = record(repo.dir, lightDone(1));
+    assert.notEqual(status, 0);
+    assert.match(stderr, message);
+    assert.equal(readFileSync(statePath(repo.dir), 'utf8'), before);
+    assert.equal(ledgerOf(repo.dir).length, 1);
+  });
+}
+
+test('light: a failed task keeps the checkpoint, even with a dirty tree', () => {
+  const repo = makeLightRepo();
+  const { dir } = repo;
+  startLight(dir);
+  const { checkpointSha } = stateOf(dir);
+  commit(repo, 'half');
+  writeFileSync(path.join(dir, 'half.js'), 'x');
+  assert.equal(record(dir, { taskId: 1, status: 'failed', reason: 'no database' }).status, 0);
+  assert.deepEqual(stateOf(dir).tasks[1], { status: 'failed', reason: 'no database' });
+  assert.equal(stateOf(dir).checkpointSha, checkpointSha);
+  assert.equal(ledgerOf(dir).at(-1), 'Task 1: FAILED — no database');
+});
+
+test('light: a repeated done record changes nothing, even with a dirty tree', () => {
+  const repo = makeLightRepo();
+  startLight(repo.dir);
+  record(repo.dir, lightDone(1));
+  commit(repo, 'work of task 2');
+  writeFileSync(path.join(repo.dir, 'half.js'), 'x');
+  const before = readFileSync(statePath(repo.dir), 'utf8');
+  assert.deepEqual(record(repo.dir, lightDone(1)).json, { recorded: true, changed: false });
+  assert.equal(readFileSync(statePath(repo.dir), 'utf8'), before);
+});
+
+test('light: --resume keeps the mode and the checkpoint', () => {
+  const repo = makeLightRepo();
+  startLight(repo.dir);
+  commit(repo, 'work');
+  record(repo.dir, lightDone(1));
+  const { checkpointSha } = stateOf(repo.dir);
+  commit(repo, 'half of task 2');
+  assert.equal(startLight(repo.dir, '--resume').status, 0);
+  const state = stateOf(repo.dir);
+  assert.deepEqual([state.mode, state.checkpointSha, state.tasks[1].status], ['light', checkpointSha, 'done']);
+});
+
+test('--resume refuses the other mode in both directions, and an old state counts as parallel', () => {
+  const light = makeLightRepo();
+  startLight(light.dir);
+  assert.match(start(light.dir, {}, '--resume').stderr, /started in light mode, not parallel/);
+  const parallel = makeRepo();
+  start(parallel.dir);
+  const { mode, ...oldState } = stateOf(parallel.dir);
+  writeFileSync(statePath(parallel.dir), JSON.stringify(oldState));
+  assert.match(startLight(parallel.dir, '--resume').stderr, /started in parallel mode, not light/);
+  assert.equal(start(parallel.dir, {}, '--resume').status, 0);
+});
+
+test('light: a new run deletes the review of an earlier one, and --resume keeps it', () => {
+  const { dir } = makeLightRepo();
+  const review = path.join(dir, '.cys', 'light-review.md');
+  writeFileSync(review, 'old');
+  startLight(dir);
+  assert.equal(existsSync(review), false);
+  writeFileSync(review, 'findings');
+  startLight(dir, '--resume');
+  assert.equal(readFileSync(review, 'utf8'), 'findings');
+});
+
+test('light: close deletes the state only when every task is done', () => {
+  const { dir } = makeLightRepo();
+  start(dir, { mode: 'light', taskIds: [1] });
+  assert.deepEqual(run('close', dir).json, { closed: false, left: [1] });
+  record(dir, lightDone(1));
+  assert.deepEqual(run('close', dir).json, { closed: true, left: [] });
+});
+
+test('light: close refuses while there are uncommitted changes, and keeps the state', () => {
+  const { dir } = makeLightRepo();
+  start(dir, { mode: 'light', taskIds: [1] });
+  record(dir, lightDone(1));
+  writeFileSync(path.join(dir, 'fix.js'), 'x');
+  const { status, stderr } = run('close', dir);
+  assert.notEqual(status, 0);
+  assert.match(stderr, /uncommitted changes: "fix\.js"/);
+  assert.equal(existsSync(statePath(dir)), true);
+  rmSync(path.join(dir, 'fix.js'));
+  assert.equal(run('close', dir).json.closed, true);
+});
+
+test('light: a run that starts over can keep the base of the old one, so its commits are reviewed', () => {
+  const repo = makeLightRepo();
+  const { dir, git } = repo;
+  const oldBase = git('rev-parse', 'HEAD');
+  commit(repo, 'work of the old run');
+  const tip = git('rev-parse', 'HEAD');
+  assert.equal(start(dir, { mode: 'light', baseSha: oldBase }).status, 0);
+  assert.deepEqual([stateOf(dir).baseSha, stateOf(dir).checkpointSha], [oldBase, tip]);
+});
+
+test('start rejects a base that is not in the branch, that is not a hash, or in parallel mode', () => {
+  const { dir, git } = makeLightRepo();
+  const base = git('rev-parse', 'HEAD');
+  git('commit', '-q', '--amend', '--allow-empty', '-m', 'rewritten');
+  for (const [extra, message] of [
+    [{ mode: 'light', baseSha: base }, /does not contain/],
+    [{ mode: 'light', baseSha: '--all' }, /baseSha must be a full commit hash/],
+    [{ baseSha: git('rev-parse', 'HEAD') }, /baseSha is only for light mode/],
+  ]) {
+    const { status, stderr } = start(dir, extra);
+    assert.notEqual(status, 0);
+    assert.match(stderr, message);
+    assert.equal(existsSync(statePath(dir)), false);
+  }
+});
+
+test('light: a submodule that git status ignores does not block a task', () => {
+  const { dir, git } = makeLightRepo();
+  addSubmodule(dir, 'lib');
+  git('config', 'submodule.lib.ignore', 'all');
+  startLight(dir);
+  writeFileSync(path.join(dir, 'lib', 'a.js'), 'changed');
+  assert.equal(git('status', '--porcelain'), '');
+  assert.equal(record(dir, lightDone(1)).status, 0);
+});
+
+test('light: a new file inside a submodule blocks the record, as git status shows it', () => {
+  const { dir } = makeLightRepo();
+  addSubmodule(dir, 'lib');
+  startLight(dir);
+  writeFileSync(path.join(dir, 'lib', 'new.js'), 'x');
+  assert.match(record(dir, lightDone(1)).stderr, /uncommitted changes: "lib"/);
 });

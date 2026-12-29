@@ -5,6 +5,31 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.12] - 2026-12-29
+
+`cys` tiene un modo ligero para planes pequeños: la sesión implementa las tareas en orden, en una sola
+rama, y un agente revisa todo al final. Con el mismo plan de 3 tareas gastó 0,11 M de tokens, y el modo
+paralelo 0,38 M. Es la primera parte del issue #70. Diseño en
+`docs/cys/specs/2026-12-29-cys-light-mode-design.md` y plan en
+`docs/cys/plans/2026-12-29-cys-light-mode.md`.
+
+### Agregado
+- `cys`: skill `cys:light`, el modo ligero. No crea ramas por tarea ni worktrees, y no pide autorización para merges. Si el revisor encuentra algo crítico o importante, vuelve a mirar solo las correcciones, una vez. Lo que quede abierto va a `.cys/pending.md`, y al terminar ofrece `git-flow`.
+- `cys`: `/cys:flow` y `/cys:run-plan` recomiendan un modo, con su motivo y el gasto estimado de cada uno, y tú decides. Recomiendan el paralelo con 5 tareas o más, si al menos 2 pueden correr a la vez.
+- `cys`: una corrida ligera cortada se retoma con `/cys:run-plan` en la primera tarea sin terminar, o en la revisión. Muestra los cambios sin guardar y pregunta antes de seguir; nunca los descarta.
+
+### Cambiado
+- `cys`: el modo por defecto es el ligero; antes siempre se usaba el paralelo. Una corrida se retoma en el modo en que empezó, y las de versiones anteriores siguen en paralelo.
+- `cys`: la pregunta sobre abrir el PR, con la comprobación del remoto y de `gh`, se hace después de elegir el modo, y solo en paralelo.
+- `cys:plan` agrupa los cambios pequeños en una sola tarea, salvo que separarlos ahorre tiempo de verdad.
+
+### Corregido
+- `cys:check` no decía que cada pendiente lleva la casilla `- [ ]`, así que el resumen de inicio de sesión podía no contarlo.
+
+### Aviso
+- Termina las corridas ligeras con la 0.7.12 o una posterior: la 0.7.11 no conoce ese modo y las retomaría en paralelo.
+- Si tienes una rutina de reintento creada con una versión anterior, bórrala o reemplaza su texto: el nuevo no toca las corridas ligeras.
+
 ## [0.7.11] - 2026-12-29
 
 `cys` lee el plan sin perder ni inventar tareas, da cifras correctas y, al reanudar, conserva las notas

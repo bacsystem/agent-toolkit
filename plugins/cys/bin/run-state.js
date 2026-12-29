@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { isLight } from '../src/light-run.js';
 import { parsePlanWithDiagnostics } from '../src/plan-parser.js';
 import { findTaskBranches, lastActivity, NO_ACTIVITY } from '../src/preflight.js';
 import { closeRun, readState, recordTask, startRun, statePathOf } from '../src/run-state.js';
@@ -40,9 +41,11 @@ const COMMANDS = {
   activity: {
     argCount: 1,
     options: {},
-    run: ([repoPath]) => (
-      existsSync(statePathOf(repoPath)) ? lastActivity(repoPath, Object.keys(readState(repoPath).tasks)) : NO_ACTIVITY
-    ),
+    run: ([repoPath]) => {
+      if (!existsSync(statePathOf(repoPath))) return NO_ACTIVITY;
+      const state = readState(repoPath);
+      return lastActivity(repoPath, Object.keys(state.tasks), { lightBranch: isLight(state) ? state.integrationBranch : null });
+    },
   },
 };
 

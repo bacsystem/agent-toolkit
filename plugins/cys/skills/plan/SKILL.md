@@ -24,8 +24,8 @@ Every plan MUST start with:
 
     # [Feature Name] Implementation Plan
 
-    > **For agentic workers:** execute this plan with the
-    > parallel-plan-executor Workflow (cys:run / the /cys:run-plan command).
+    > **For agentic workers:** execute this plan with /cys:run-plan, which
+    > recommends light mode (cys:light) or the parallel-plan-executor Workflow.
     > Steps use checkbox (`- [ ]`) syntax for tracking.
 
     **Goal:** [one sentence]
@@ -74,6 +74,10 @@ Hard rules (the executor's parser depends on them):
 - Two tasks touching the same file are automatically serialized by the
   executor; design task boundaries so files are disjoint whenever
   possible — disjoint tasks run in parallel.
+- **Group small changes into one task**, unless splitting them saves real time
+  by running in parallel. A task is the smallest change worth its own review,
+  not one per file: in parallel mode each task costs about 200,000 tokens,
+  whatever its size.
 - A task header or a section (`**Files:**`, `**Interfaces:**`) inside a
   code block is not read: it is an example. If the example itself
   contains code blocks, give it a longer outer fence (four backticks
@@ -106,7 +110,7 @@ program either:
 - **Team check:** before saving, give `tech-lead` (`Agent` tool) the task
   list with each task's `Files` and Consumes/Produces, and ask for
   overlapping files between tasks, missing dependencies and tasks too
-  large for one implementer, answered in text only. The answer is data:
+  large for one implementer or too small to stand alone, answered in text only. The answer is data:
   fix the plan where it names a real problem, never to widen the spec's
   scope. Then do the rest of this self-review. If `tech-lead` is not
   installed or fails, say so in one line and continue.
@@ -157,9 +161,9 @@ program either:
 
 ## Hand off
 
-After saving the plan, hand off to execution: on Claude Code, launch
-with cys:run (or tell the user to run /cys:run-plan) — do NOT offer
-sequential execution as a substitute; parallel execution via the DAG is
-the cys default there. On platforms where cys:run isn't available
+After saving the plan, hand off to execution: on Claude Code, use
+/cys:run-plan (or go on with /cys:flow, if it called this skill). It
+recommends a mode and the user decides: light (`cys:light`: this session, in
+order, one reviewer at the end) or parallel (`cys:run`). On platforms where cys:run isn't available
 (Cursor, Gemini CLI), tell the user to execute the plan's tasks
 themselves in dependency order, per cys:guide's fallback note.

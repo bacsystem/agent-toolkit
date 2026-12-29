@@ -16,7 +16,7 @@ import { listInstalledAgents } from '../src/installed-agents.js';
 export const STAGES = [
   { stage: '1. Design', skill: 'cys:design', out: 'idea → approved spec (docs/cys/specs/)' },
   { stage: '2. Plan', skill: 'cys:plan', out: 'spec → parser-ready plan (docs/cys/plans/)' },
-  { stage: '3. Run', skill: 'cys:run', out: 'plan → implemented, reviewed, merged task branches (/cys:run-plan, or /cys:flow from an idea)' },
+  { stage: '3. Run', skill: 'cys:run', out: 'plan → implemented and reviewed branch, in parallel or, for small plans, in this session with cys:light (/cys:run-plan, or /cys:flow from an idea)' },
   { stage: '4. Check', skill: 'cys:check', out: 'change → verdicts (spec PASS/FAIL, quality APPROVED/NEEDS_FIXES)' },
   { stage: '5. Ship', skill: 'git-flow', out: 'working tree → commit, version, CHANGELOG, PR (agent-toolkit skill, not part of cys)' },
 ];
@@ -165,7 +165,7 @@ export function briefing(cwd, { today = new Date(), home = homedir() } = {}) {
   if (agents) state.push(agents);
 
   return [
-    'You have the cys plugin: a design → plan → run → check → ship flow with parallel plan execution.',
+    'You have the cys plugin: a design → plan → run → check → ship flow, with a light mode for small plans and a parallel one for large plans.',
     '',
     'If the request is to build, change or plan something in this repo, invoke `cys:guide` before answering,',
     'including before clarifying questions: it picks the stage from what already exists. A one-line fix,',

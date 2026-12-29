@@ -5,6 +5,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { recommendMode } from '../src/run-mode.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -40,6 +41,11 @@ test('el JSON incluye parallelWidth, para que los comandos decidan si vale la pe
   // fixtures/sample-plan.md: tasks 1 y 2 son independientes (capa 0, ancho 2), la tarea
   // 3 depende de ambas (capa 1, ancho 1) — el ancho máximo del plan es 2.
   assert.equal(parsed.parallelWidth, 2);
+});
+
+test('the JSON recommends a mode for the tasks and the width of that plan', () => {
+  const parsed = JSON.parse(execFileSync('node', [cliPath, fixturePath], { encoding: 'utf8' }));
+  assert.deepEqual(parsed.recommendation, recommendMode({ taskCount: 3, parallelWidth: 2 }));
 });
 
 test('el comando publicado en examples/README.md imprime el grafo que ese README promete', () => {

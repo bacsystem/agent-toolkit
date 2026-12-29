@@ -54,7 +54,7 @@ rama_paso="$(paso plugins/cys/commands/run-plan.md "Create the integration branc
 grep -qF 'cat-file -e' <<<"$rama_paso" || fallo "run-plan.md no comprueba que el plan exista en la rama de integración antes de cambiar"
 grep -q 'remaining' <<<"$reanudar" || fallo "run-plan.md no filtra byTask a las tareas que quedan al reanudar"
 
-for s in design plan check guide; do
+for s in design plan light check guide; do
   [ -f "plugins/cys/skills/$s/SKILL.md" ] || fallo "falta la skill cys:$s"
 done
 [ ! -e plugins/cys/skills/ship ] || fallo "plugins/cys/skills/ship sigue existiendo: la etapa de envío es git-flow"

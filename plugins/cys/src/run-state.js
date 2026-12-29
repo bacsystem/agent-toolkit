@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { branchRef, git } from './git.js';
+import { assertAllCommitted, assertGivenBase, doneLine, finishedTaskSha, isLight, MODES, modeOf } from './light-run.js';
 import { findTaskBranches } from './preflight.js';
 import { formatDuration, hhmmssToSeconds } from './time.js';
 
@@ -9,6 +10,7 @@ const SHA_RE = /^[0-9a-f]{7,64}$/;
 
 export const statePathOf = (repoPath) => path.join(repoPath, '.cys', 'state.json');
 const ledgerPathOf = (repoPath) => path.join(repoPath, '.cys', 'progress.md');
+const lightReviewPathOf = (repoPath) => path.join(repoPath, '.cys', 'light-review.md');
 
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -82,23 +84,32 @@ function assertRunInput(input) {
     assertField(isText(input[name]), name, 'a non-empty string', input[name]);
   }
   const { taskIds, parallelWidth, maxConcurrency, agents } = input;
+  assertField(MODES.includes(modeOf(input)), 'mode', '"light" or "parallel"', input.mode);
   assertField(Array.isArray(taskIds) && taskIds.length > 0 && taskIds.every(isTaskId), 'taskIds', 'a non-empty array of positive integers', taskIds);
   assertField(isTaskId(parallelWidth), 'parallelWidth', 'a positive integer', parallelWidth);
   assertField((maxConcurrency ?? null) === null || isTaskId(maxConcurrency), 'maxConcurrency', 'a positive integer or null', maxConcurrency);
   assertField((agents ?? null) === null || isObject(agents.byTask), 'agents', 'null or { byTask, reviewer }', agents);
 }
 
-function runStartedLine({ planPath, integrationBranch, agents, parallelWidth, maxConcurrency }, pendingIds) {
+function runStartedLine(input, pendingIds) {
+  const { planPath, integrationBranch, agents, parallelWidth, maxConcurrency } = input;
+  const work = `${pendingIds.length} task(s) from ${planPath} into ${integrationBranch}`;
+  if (isLight(input)) return `Run started in light mode: ${work}`;
   const assignedCount = pendingIds.filter((id) => agents?.byTask[id]).length;
   const cap = maxConcurrency ? `, capped at ${maxConcurrency}` : '';
-  return `Run started: ${pendingIds.length} task(s) from ${planPath} into ${integrationBranch} ` +
+  return `Run started: ${work} ` +
     `(parallel width ${parallelWidth}${cap}, agents: ${assignedCount} of ${pendingIds.length} tasks, reviewer ${agents?.reviewer ?? 'generic'})`;
 }
 
-function readResumableState({ repoPath, integrationBranch }) {
+function readResumableState(input) {
+  const { repoPath, integrationBranch } = input;
   const state = readState(repoPath);
   if (state.integrationBranch !== integrationBranch) {
     throw new Error(`the run to resume merges into ${state.integrationBranch}, not ${integrationBranch}`);
+  }
+  // Parallel to light would ignore unmerged task branches; light to parallel, commits that nobody reviewed.
+  if (modeOf(state) !== modeOf(input)) {
+    throw new Error(`the run to resume started in ${modeOf(state)} mode, not ${modeOf(input)}`);
   }
   return state;
 }
@@ -125,45 +136,50 @@ export function startRun(input, { resume = false, now = localTime() } = {}) {
     throw new Error(`${statePath} already exists: resume that run with --resume, or delete the file to start over`);
   }
   const branchTip = resolveBranch(repoPath, integrationBranch);
-  if (!resume) assertNoTaskBranches(repoPath, taskIds);
-  const previous = resume ? readResumableState(input) : { baseSha: branchTip, tasks: {} };
+  if (!resume && !isLight(input)) assertNoTaskBranches(repoPath, taskIds);
+  if (!resume && input.baseSha !== undefined) assertGivenBase(input);
+  const previous = resume ? readResumableState(input) : { baseSha: input.baseSha ?? branchTip, checkpointSha: branchTip, tasks: {} };
 
   const isDone = (id) => previous.tasks[id]?.status === 'done';
   const pendingIds = taskIds.filter((id) => !isDone(id));
   const doneTasks = Object.fromEntries(Object.entries(previous.tasks).filter(([id]) => isDone(id)));
   const { baseSha } = previous; // Undefined in a state from 0.7.8 or earlier: today's tip is not where that run began.
 
+  // The findings of an earlier run would pass for those of this one.
+  if (!resume) rmSync(lightReviewPathOf(repoPath), { force: true });
   appendLedgerLines(repoPath, [runStartedLine(input, pendingIds)]);
   writeStateFile(statePath, {
+    mode: modeOf(input),
     planPath,
     repoPath,
     integrationBranch,
     updatedAt: now,
     baseSha,
+    checkpointSha: isLight(input) ? previous.checkpointSha : undefined,
     agents: agents ?? null,
     tasks: { ...Object.fromEntries(pendingIds.map((id) => [id, pendingEntryOf(previous.tasks[id])])), ...doneTasks },
   });
   return { started: true, baseSha };
 }
 
-function assertRecord(record, tasks) {
+function assertOutcome(record, tasks) {
   assertField(isObject(record), 'the record', 'an object', record);
-  const { taskId, status, headSha, branch, concerns, reason, ledgerLines, completion } = record;
+  const { taskId, status, concerns, reason } = record;
   if (!isTaskId(taskId) || !Object.hasOwn(tasks, taskId)) {
     throw new Error(`task ${JSON.stringify(taskId)} is not part of this run`);
   }
   assertField(['done', 'failed'].includes(status), 'status', '"done" or "failed"', status);
+  assertField(concerns === undefined || typeof concerns === 'string', 'concerns', 'a string when present', concerns);
+  if (status === 'failed') assertField(isText(reason), 'reason', 'a non-empty string', reason);
+}
+
+function assertEngineRecord({ status, headSha, branch, ledgerLines, completion }) {
   assertField(Array.isArray(ledgerLines) && ledgerLines.every((line) => typeof line === 'string'), 'ledgerLines', 'an array of strings', ledgerLines);
-  for (const [name, value] of Object.entries({ branch, concerns })) {
-    assertField(value === undefined || typeof value === 'string', name, 'a string when present', value);
-  }
+  assertField(branch === undefined || typeof branch === 'string', 'branch', 'a string when present', branch);
   if (status === 'done' || headSha !== undefined) {
     assertField(typeof headSha === 'string' && SHA_RE.test(headSha), 'headSha', 'a commit hash of 7 to 64 hex digits', headSha);
   }
-  if (status === 'failed') {
-    assertField(isText(reason), 'reason', 'a non-empty string', reason);
-    return;
-  }
+  if (status === 'failed') return;
   const hasCompletion = typeof completion?.before === 'string' && typeof completion?.after === 'string';
   assertField(hasCompletion, 'completion', '{ before, after } with two strings', completion);
 }
@@ -178,23 +194,48 @@ function stateEntryOf({ status, branch, headSha, concerns, reason }) {
   return Object.fromEntries(fields.filter(([, value]) => value !== undefined));
 }
 
+// What a parallel run records: the engine sends the commit and the texts of the ledger.
+function engineResult(repoPath, record, { integrationBranch }, mergedAt) {
+  assertEngineRecord(record);
+  if (record.status === 'failed') return { entry: stateEntryOf(record), lines: record.ledgerLines };
+  assertMerged(repoPath, record.headSha, integrationBranch);
+  return { entry: stateEntryOf(record), lines: [...record.ledgerLines, completionLine(record, mergedAt)] };
+}
+
+// What a light run records: the session only says how the task ended, and git gives the rest.
+function lightResult(repoPath, { taskId, status, concerns, reason }, state) {
+  if (status === 'failed') {
+    return { entry: stateEntryOf({ status, concerns, reason }), lines: [`Task ${taskId}: FAILED — ${reason}`] };
+  }
+  const headSha = finishedTaskSha(repoPath, state);
+  return {
+    entry: stateEntryOf({ status, headSha, concerns }),
+    lines: [doneLine(taskId, state.checkpointSha, headSha)],
+    checkpointSha: headSha,
+  };
+}
+
 export function recordTask(repoPath, record, { mergedAt, now = localTime() } = {}) {
   const state = readState(repoPath);
-  assertRecord(record, state.tasks);
+  assertOutcome(record, state.tasks);
   assertField(mergedAt === undefined || hhmmssToSeconds(mergedAt) !== null, 'mergedAt', 'a time as HH:MM:SS', mergedAt);
-  const isDone = record.status === 'done';
-  if (isDone) assertMerged(repoPath, record.headSha, state.integrationBranch);
-
+  const unchanged = { recorded: true, changed: false };
   const previous = state.tasks[record.taskId];
-  const entry = stateEntryOf(record);
+  // In light mode the branch tip already belongs to a later task.
+  if (isLight(state) && previous.status === 'done') return unchanged;
+
+  const { entry, lines, checkpointSha = state.checkpointSha } = isLight(state)
+    ? lightResult(repoPath, record, state)
+    : engineResult(repoPath, record, state, mergedAt);
   // A merge is final: a late failure must not send a merged task to be implemented again.
-  if (previous.status === 'done' || isDeepStrictEqual(previous, entry)) return { recorded: true, changed: false };
+  if (previous.status === 'done' || isDeepStrictEqual(previous, entry)) return unchanged;
 
   // Ledger first: a cut between the two writes can repeat a line, but never lose one.
-  appendLedgerLines(repoPath, isDone ? [...record.ledgerLines, completionLine(record, mergedAt)] : record.ledgerLines);
+  appendLedgerLines(repoPath, lines);
   writeStateFile(statePathOf(repoPath), {
     ...state,
     updatedAt: now,
+    checkpointSha,
     tasks: { ...state.tasks, [record.taskId]: entry },
   });
   return { recorded: true, changed: true };
@@ -203,10 +244,12 @@ export function recordTask(repoPath, record, { mergedAt, now = localTime() } = {
 export function closeRun(repoPath) {
   const statePath = statePathOf(repoPath);
   if (!existsSync(statePath)) return { closed: true, left: [] };
-  const left = Object.entries(readState(repoPath).tasks)
+  const state = readState(repoPath);
+  const left = Object.entries(state.tasks)
     .filter(([, { status }]) => status !== 'done')
     .map(([id]) => Number(id));
   if (left.length > 0) return { closed: false, left };
+  if (isLight(state)) assertAllCommitted(repoPath);
   rmSync(statePath);
   return { closed: true, left };
 }

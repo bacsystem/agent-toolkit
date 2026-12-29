@@ -116,6 +116,25 @@ function listWorktreeFiles(repoPath, folder) {
   return [...list('--cached', '--recurse-submodules'), ...list('--others', '--exclude-standard')];
 }
 
+/** Every file of the main tree that is not as in the last commit, new ones included. */
+export function changedFiles(repoPath) {
+  // `git()` trims its output, and the first status can start with a space: the line of
+  // `--branch` goes before it. The user's config decides about submodules.
+  const [, ...entries] = git(
+    repoPath, '--no-optional-locks', 'status', '--porcelain', '--branch', '--no-renames', '--untracked-files=all', '-z'
+  ).split('\0');
+  return entries.filter((entry) => entry !== '').map((entry) => entry.slice('XY '.length));
+}
+
+// Without a date when the branch does not exist: for-each-ref also exits 0 then.
+function lastCommitOf(repoPath, branch) {
+  const ref = branchRef(branch);
+  // The pattern also matches the branches nested under that name.
+  const line = linesOf(git(repoPath, 'for-each-ref', '--format=%(refname) %(committerdate:unix)', ref))
+    .find((entry) => entry.startsWith(`${ref} `));
+  return line === undefined ? null : { path: ref, modifiedAt: Number(line.slice(ref.length + 1)) * 1000 };
+}
+
 function modifiedAtOf(filePath) {
   try {
     const stats = lstatSync(filePath);
@@ -136,12 +155,38 @@ function newestOf(repoPath, files) {
   return newest;
 }
 
-/** When and where a run last changed a file: a run in another session leaves no other trace. */
-export function lastActivity(repoPath, taskIds, { now = new Date() } = {}) {
+// git reports a changed submodule as one folder, and a folder has no useful date. Without its own
+// .git, the folder could carry a planted git config: see `taskWorktreeFolders`. An untracked
+// repository ends in a slash, and git does not enter it either.
+const isSubmodule = (repoPath, name) => !name.endsWith('/') && isLinkedWorktree(path.join(repoPath, name));
+
+function changedFilesWithSubmodules(repoPath) {
+  return changedFiles(repoPath).flatMap((name) => (
+    isSubmodule(repoPath, name)
+      ? changedFilesWithSubmodules(path.join(repoPath, name)).map((file) => `${name}/${file}`)
+      : [name]
+  ));
+}
+
+// A light run works in the main tree, and between two tasks only its commits are recent.
+function lightActivity(repoPath, branch) {
+  const files = changedFilesWithSubmodules(repoPath);
+  return [newestOf(repoPath, files), lastCommitOf(repoPath, branch)];
+}
+
+/**
+ * When and where a run last changed something: a run in another session leaves no other trace.
+ * `lightBranch` is the branch of a run in light mode, and null in parallel mode.
+ */
+export function lastActivity(repoPath, taskIds, { now = new Date(), lightBranch = null } = {}) {
   const isRecent = ({ modifiedAt }) => now.getTime() - modifiedAt < INACTIVITY_LIMIT_MS;
   // Always the worktrees too: the commands compare `latestAt` with an earlier one to notice a change.
   const worktreeFiles = taskWorktreeFolders(repoPath, taskIds).flatMap((folder) => listWorktreeFiles(repoPath, folder));
-  const newest = newestOf(repoPath, [...listRunFiles(repoPath), ...worktreeFiles]);
+  const changes = [
+    newestOf(repoPath, [...listRunFiles(repoPath), ...worktreeFiles]),
+    ...(lightBranch === null ? [] : lightActivity(repoPath, lightBranch)),
+  ].filter((change) => change !== null);
+  const newest = changes.reduce((latest, change) => (latest === null || change.modifiedAt > latest.modifiedAt ? change : latest), null);
   if (newest === null) return NO_ACTIVITY;
   return {
     active: isRecent(newest),
