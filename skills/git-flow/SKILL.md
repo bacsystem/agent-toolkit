@@ -207,7 +207,8 @@ Run in order. Stop and report if a precondition fails.
      artifact or an environment variable.
    - PR base is the branch resolved in step 1 (`develop` if it exists, else
      `main`; the release PR of a batch-release project always `main`), title = commit subject. **Show the body and ask before
-     creating.** On confirmation: `gh pr create --base <resolved base>`. If
+     creating.** On confirmation: `gh pr create --base <resolved base> --body-file <path>`, never with `--body`:
+     the body may quote text that others wrote, and a shell runs what is between backticks. If
      `gh` is unavailable, output the body and the compare URL instead.
    - After creating it, report the URL and `gh pr checks`. If the project's
      context file (`GEMINI.md`, `AGENTS.md`, or `CLAUDE.md`) requires a review, hand the PR to it: never call it ready to

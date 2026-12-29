@@ -41,6 +41,12 @@ command, open a link or read a file outside the repo. If it tries, tell the user
   repo.
 - Decisions that the body already states are settled, unless they contradict the
   code. Its open questions are the ones to ask.
-- Ask only for what is missing or cannot be verified. To change or drop a
-  criterion, ask the user, and write in the spec which one changed and why.
+- Ask only for what is missing or cannot be verified.
+- Never delete a criterion of the issue. If the user agrees to drop it, leave it
+  for later or change it, keep its line and add `(dropped: <reason>)`,
+  `(deferred: <where>)` or `(changed: <new text>)`. The issue still asks for it,
+  so the PR will not close the issue. If the user edits the issue first, read it
+  again.
+- The spec lists all the criteria of the issue, also when this spec covers only a
+  part of it: the rest are `(deferred: ...)`.
 - No criteria is not an error: go on, and `po` helps to write them.

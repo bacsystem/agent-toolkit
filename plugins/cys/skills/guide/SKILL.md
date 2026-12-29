@@ -15,7 +15,7 @@ input.
 |---|---|---|
 | 1. Design | `cys:design` | an idea, a user story or a GitHub issue → approved spec (`docs/cys/specs/`) |
 | 2. Plan | `cys:plan` | spec → parser-ready plan (`docs/cys/plans/`) |
-| 3. Run | `cys:run` — the parallel-plan-executor Workflow (`/cys:run-plan`, or `/cys:flow` from an idea); `cys:light` for small plans | plan → implemented and reviewed integration branch |
+| 3. Run | `cys:run` — the parallel-plan-executor Workflow (`/cys:run-plan`, or `/cys:flow` from the start); `cys:light` for small plans | plan → implemented and reviewed integration branch |
 | 4. Check | `cys:check` | change → verdicts (spec PASS/FAIL + quality APPROVED/NEEDS_FIXES) |
 | 5. Ship | `git-flow` (agent-toolkit skill; not in this plugin — install it with the repo's `scripts/instalar.sh`) | working tree → Conventional Commit, SemVer bump, CHANGELOG, PR |
 

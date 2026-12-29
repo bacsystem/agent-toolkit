@@ -54,8 +54,8 @@ Java/Spring Boot projects, nothing in the design is tied to a specific language.
 | `cys:guide` | index — which skill to use when |
 
 `/cys:flow` (solo en Claude Code) es la entrada para todo: le das un repo y una idea, una
-historia o un issue ([Desde dónde empezar](#desde-dónde-empezar)), y recorre el flujo completo (design → plan → run) pidiendo tu aprobación en cada etapa. Si ya tienes un plan
-aprobado, usa `/cys:run-plan`.
+historia o un issue ([Desde dónde empezar](#desde-dónde-empezar)), y recorre el flujo completo
+(design → plan → run) pidiendo tu aprobación en cada etapa. Si ya tienes un plan aprobado, usa `/cys:run-plan`.
 
 Design spec: `../../docs/cys/specs/2026-07-04-parallel-plan-executor-design.md`.
 
@@ -593,7 +593,8 @@ sin el comando, por ejemplo «implementa el issue 67»:
 
 **Cuándo se cierra el issue.** La revisión final comprueba cada criterio y lo marca `met`, `not met` o
 `not verified`. El PR dice `Closes #67` solo si todos están en `met`; si no, dice `Refs #67` con la
-lista de lo que falta, y el issue sigue abierto. Si el PR va a una rama que no es la principal, como
+lista de lo que falta, y el issue sigue abierto. Un criterio que decides quitar, cambiar o dejar para
+después cuenta como abierto, porque el issue lo sigue pidiendo: si ya no vale, edita el issue antes. Si el PR va a una rama que no es la principal, como
 `develop`, GitHub no cierra el issue al mergear: ciérralo tú.
 
 ### Handoff phase

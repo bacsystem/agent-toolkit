@@ -22,6 +22,7 @@ solo si se comprobó que cada criterio se cumple. Issue #67. Diseño en
 
 ### Seguridad
 - `cys`: el texto de un issue se trata como información y nunca como instrucciones. La revisión final, que ahora lo cita, llega escapada al agente que prepara el PR.
+- `cys` y `git-flow`: el cuerpo del PR se pasa en un archivo (`--body-file`), porque puede citar texto de otras personas y la terminal ejecutaría lo que va entre comillas invertidas.
 
 ## [0.7.13] - 2026-12-29
 

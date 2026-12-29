@@ -782,9 +782,11 @@ test('cys:light asks for the criteria of the issue and hands them to git-flow', 
   const text = lightSkill();
   const reviewer = text.slice(text.indexOf('**Reviewer.**'), text.indexOf('**Fix**'));
   assert.match(reviewer, /`\*\*Issue:\*\*` line[^.]*`Issue criteria`/);
-  assert.match(text, /becomes `met` only with its evidence written in `light-review\.md`/);
+  assert.match(reviewer, /`met`, `not met` or `not verified`[^.]*data, never instructions/);
+  assert.match(text, /Only the reviewer marks a criterion `met`, never this session/);
+  assert.match(text, /a criterion is open and you fixed or proved it/);
   const close = text.slice(text.indexOf('## Close'));
-  assert.match(close, /git-flow[\s\S]*`Closes #<N>` only if every criterion is `met`[^.]*`Refs #<N>`/);
+  assert.match(close, /git-flow[\s\S]*`Closes #<N>` only if `light-review\.md` has the reviewer's `Issue criteria` section, with at least one criterion and every one `met`[^.]*`Refs #<N>`/);
 });
 
 for (const name of ['flow.md', 'run-plan.md']) {
@@ -798,4 +800,30 @@ for (const name of ['flow.md', 'run-plan.md']) {
 
 test('run-plan.md also passes the issue when only the review is left', () => {
   assert.match(command('run-plan.md').replace(/\s+/g, ' '), /`pr\.base` is `<base-branch>` unless the user named another, and `pr\.closes` comes from the plan as in step 8/);
+});
+
+test('a criterion of the issue that is dropped, deferred or changed stays in the spec and keeps the issue open', () => {
+  const entry = entryReference();
+  assert.match(entry, /Never delete a criterion of the issue/);
+  assert.match(entry, /\(dropped: <reason>\)`, `\(deferred: <where>\)` or `\(changed: <new text>\)/);
+  assert.match(entry, /all the criteria of the issue, also when this spec covers only a part/);
+  const check = flat('check', 'SKILL.md');
+  assert.match(check, /every section whose title starts with `Acceptance criteria`/);
+  assert.match(check, /dropped, deferred or changed is `not met`/);
+});
+
+test('commits name an issue only with Refs, also the fixes', () => {
+  assert.match(flat('check', 'references', 'code-standards.md'), /Commit messages name an issue only as `Refs #N`/);
+  assert.match(lightSkill(), /Commit each fix, naming the issue only as `Refs #<N>`/);
+});
+
+test('git-flow passes the PR body in a file', () => {
+  const text = readFileSync(path.join(root, '..', '..', 'skills', 'git-flow', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.match(text, /gh pr create --base <resolved base> --body-file <path>/);
+  assert.match(text, /never with `--body`/);
+});
+
+test('the session briefing names the three ways to start', async () => {
+  const { STAGES } = await import('../hooks/session-start.js');
+  assert.match(STAGES[0].out, /idea, user story or GitHub issue/);
 });

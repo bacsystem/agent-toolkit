@@ -41,8 +41,8 @@ issue only when every criterion was checked and met.
 5. **What the spec takes.** A line `**Issue:** #67` under the title, only when the
    entry is an issue. The criteria go into `## Acceptance criteria`, word for word
    and in their order. The questions cover only what is missing or cannot be
-   verified. A changed or dropped criterion needs the user's yes, and the spec
-   says so.
+   verified. A criterion that the user drops, defers or changes keeps
+   its line with that mark, and counts as `not met`: the issue still asks for it.
 6. **`po` only when it is needed.** It is not opened when the entry already has
    criteria that can be verified. Otherwise it works as today, and gets the entry.
 7. **The plan carries the issue.** `**Issue:** #67` in its header, copied from the
@@ -56,6 +56,8 @@ issue only when every criterion was checked and met.
    section exists and every criterion is `met`. Otherwise it says `Refs #67` and
    lists what is open.
    - Parallel: the handoff writes it in `handoff.md` and, with `openPr`, in the PR.
+   - The body travels in a file (`--body-file`), because it quotes text of the issue.
+   - In light mode only the reviewer marks a criterion `met`.
    - Light: the last step gives `git-flow` the issue and the result of each
      criterion. `git-flow` already has the same rule.
    - `pr.closes` stays, and now means "the issue of this run": the rule applies to
@@ -94,7 +96,7 @@ error: it goes on as a story without criteria.
 - Jira, Linear or other trackers, and issues of another repo.
 - Splitting a large issue into several. `cys:design` already says when a request
   is more than one project.
-- The session-start hook: `cys:guide` is what it points to, and that text changes.
+- New behavior in the session-start hook: only its texts change.
 
 ## Acceptance criteria
 

@@ -27,8 +27,8 @@ This applies to every project, no matter how simple it looks.
    | Anything else, also when it only mentions an issue in passing | idea |
 
    For an issue or a story, read `references/entry.md` before you run `gh`, ask
-   or write anything: it has the exact command and the cases that stop. Two or more issues: ask which one goes first; one spec per
-   issue. If `/cys:flow` already read the issue, do not read it again.
+   or write anything: it has the exact command and the cases that stop.
+   Two or more issues: ask which one goes first; one spec per issue. If `/cys:flow` already read the issue, do not read it again.
 1. **Explore context** — read the relevant files, docs and recent commits
    of the target repo before asking anything.
 2. **Scope check** — if the request spans multiple independent subsystems,
