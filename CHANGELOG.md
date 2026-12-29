@@ -5,6 +5,31 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.11] - 2026-12-29
+
+`cys` lee el plan sin perder ni inventar tareas, da cifras correctas y, al reanudar, conserva las notas
+de las tareas ya terminadas (issues #56 y #62). Diseño en
+`docs/cys/specs/2026-12-29-cys-engine-findings-design.md` y plan en
+`docs/cys/plans/2026-12-29-cys-engine-findings.md`.
+
+### Corregido
+- `cys`: un `### Task N:` dentro de un bloque de código contaba como tarea: el plan podía fallar con `Duplicate task id`, y las instrucciones de la tarea se cortaban en esa línea. Ahora se ignora, con un aviso que da su línea. Tampoco se leen las secciones `**Files:**` e `**Interfaces:**` de un ejemplo. Si aun así hay dos tareas con el mismo número, el error da las dos líneas y la causa probable.
+- `cys`: `./src/a.js` y `src/a.js` contaban como dos archivos, así que dos tareas que tocaban el mismo podían correr en paralelo. Ahora son uno.
+- `cys`: un plan sin tareas se daba por terminado al reanudar, y en una ejecución nueva daba un grafo vacío. Ahora es un error, y no se toca el estado.
+- `cys`: una tarea reanudada no sabía de los reportes de las dependencias terminadas en una ejecución anterior. Ahora los encuentra en `.cys/task-<id>-deps.md`, que `bin/task-brief.js` escribe a partir del plan completo.
+- `cys`: al reanudar, el handoff solo revisaba los reportes de las tareas de esa ejecución, y lo que habían dejado abierto las anteriores se perdía. Ahora revisa los de todas las tareas del plan, sin repetir lo que ya está en `.cys/pending.md`.
+- `cys`: el ancho paralelo podía salir menor que el real. Ahora es el número máximo de tareas que pueden correr a la vez, así que la pregunta por `maxConcurrency` puede aparecer más a menudo.
+- `cys`: una cadena de unas 3.000 tareas agotaba la pila y la ejecución terminaba con tareas sin hacer.
+- `cys`: el tiempo total salía mal si la ejecución cruzaba la medianoche, y una hora inválida contaba como 0. Ahora se muestra como un mínimo (`at least`), porque las horas no llevan fecha, y las tareas con una hora inválida no se cuentan. Si hubo una ronda de corrección, la duración de la tarea va desde el inicio de la implementación hasta el final de la corrección.
+- `cys`: el workflow rechaza un grafo mal formado, como una lista de dependencias escrita como texto, antes de abrir agentes.
+
+### Cambiado
+- **Termina las ejecuciones en curso antes de actualizar**: los scripts del motor cambian.
+- **Un plan que escribe un mismo archivo de dos formas puede dar ahora `Cycle detected`** al lanzarlo o reanudarlo. Antes el ciclo pasaba sin verse; hay que corregir el plan.
+- `bin/review-package.js` ya no acepta `HEAD` ni nombres de rama: solo SHA de 7 a 64 caracteres hexadecimales en minúscula. Así, un valor que empiece con un guion no llega a git como opción.
+- `cys:plan`: nueva regla para los ejemplos dentro de un plan. Si un ejemplo contiene bloques de código, el bloque exterior lleva más comillas invertidas.
+- Los planes y `.cys/state.json` no necesitan cambios de formato.
+
 ## [0.7.10] - 2026-12-28
 
 `cys` no confunde las ramas `task-N` de un plan anterior con las suyas, y la rutina de reintento no
