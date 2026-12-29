@@ -74,6 +74,11 @@ Hard rules (the executor's parser depends on them):
 - Two tasks touching the same file are automatically serialized by the
   executor; design task boundaries so files are disjoint whenever
   possible — disjoint tasks run in parallel.
+- A task header or a section (`**Files:**`, `**Interfaces:**`) inside a
+  code block is not read: it is an example. If the example itself
+  contains code blocks, give it a longer outer fence (four backticks
+  around three) — with the same length, the inner block closes the outer
+  one, and the parser can take examples for tasks or skip real ones.
 
 ## Steps within a task
 
