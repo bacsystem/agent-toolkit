@@ -34,10 +34,10 @@ the first turn, cached or not.
    because `Write` refuses to replace a file that was not read, and a resumed run
    can find an old record file. Its file declares no model: the model comes from
    `step-models.js`.
-3. **Fallback.** If the merger cannot be launched (`agent()` throws), the same
+3. **Fallback.** If the merger does not exist (`agent()` throws that it was not found), the same
    step runs once in a generic agent, with the same prompt and model, and the
    rest of the run goes straight to the generic one. If the agent starts and
-   returns nothing (`null`), there is no second try: the user may have skipped it
+   returns nothing (`null`), or fails with another error, there is no second try: the user may have skipped it
    or refused the merge. The task fails as today, and `/cys:run-plan` retries it.
    A second launch after an error is safe, because the prompt checks first
    whether the branch is already merged.
@@ -47,7 +47,10 @@ the first turn, cached or not.
 5. **The handoff prompt gives the `- [ ]` box of a pending item.** The trial showed
    that Sonnet leaves it out, while Opus added it unasked. The session briefing
    counts only the lines that have it.
-6. **Nothing else changes:** the other prompts, the merge permissions, the behavior on
+6. **A merge that did not happen fails its task.** The merger can report
+   `NOT_MERGED`, and a `MERGED` that the record script denies counts as the same.
+   Before, such a task ended as done and the tasks that need it started.
+7. **Nothing else changes:** the other prompts, the merge permissions, the behavior on
    a conflict, and the models of the team agents.
 
 ## Error handling
@@ -62,9 +65,9 @@ the first turn, cached or not.
 - The models of merge, record and handoff match `step-models.js`, and no other
   step carries a `model`.
 - Merge and record use `cys:merger`; the handoff and the final review do not.
-- When launching the merger throws: one generic launch with the same model and
-  prompt, and later steps skip the merger. When it returns `null`: no second
-  launch.
+- When the merger does not exist: one generic launch with the same model and
+  prompt, and later steps skip the merger. When it returns `null` or
+  fails with another error: no second launch.
 - `agents/merger.md` declares exactly those three tools and no model.
 - `test-cys-plugin.sh` requires the agent file.
 

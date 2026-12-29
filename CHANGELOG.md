@@ -13,10 +13,11 @@ Haiku, y el PR se prepara con Sonnet. Con el mismo plan de 3 tareas, los merges 
 plan en `docs/cys/plans/2026-12-29-cys-cheaper-steps.md`.
 
 ### Agregado
-- `cys`: agente `cys:merger`, que viene con el plugin. Hace los merges y registra las tareas que fallan, solo con `Bash`, `Read` y `Write`: empieza con unos 6.200 tokens de contexto, y el genérico con 24.200. Si no se puede abrir, un agente genérico hace sus pasos con el mismo modelo.
+- `cys`: agente `cys:merger`, que viene con el plugin. Hace los merges y registra las tareas que fallan o ya estaban mergeadas, solo con `Bash`, `Read` y `Write`: empieza con unos 6.200 tokens de contexto, y el genérico con 24.200. Si no se puede abrir, un agente genérico hace sus pasos con el mismo modelo.
 
 ### Cambiado
 - `cys`: los merges y los registros usan Haiku, y la preparación del PR, Sonnet; antes usaban el modelo de la sesión. Los modelos están en un solo archivo, `src/step-models.js`. La revisión final sigue con el de la sesión.
+- `cys`: si un merge no ocurrió, por ejemplo porque se rechazó el permiso, la tarea queda como fallida y las que dependen de ella no empiezan. Antes podía darse por terminada.
 - `cys`: al preparar el PR, la instrucción pide la casilla `- [ ]` de cada pendiente. En la prueba, Sonnet no la ponía, y sin ella el resumen de inicio de sesión no los cuenta.
 
 ## [0.7.12] - 2026-12-29

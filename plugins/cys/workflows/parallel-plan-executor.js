@@ -546,15 +546,17 @@ async function launchWithFallback({ taskId, type, buildPrompt, opts, onFallback 
 
 // The plugin ships this agent. Commands copied by hand, without the plugin, do not have it.
 const MERGE_AGENT = 'cys:merger';
+const MISSING_AGENT_RE = /agent type .* not found|could not be loaded from its plugin/i;
 let mergeAgentIsMissing = false;
 
-// A second launch only when the first one threw. After a null there is none: the user may have
-// skipped the agent or refused the merge.
+// A second launch only when the agent does not exist. After a null or another error there is
+// none: the agent may have run, and the user may have skipped it or refused the merge.
 async function launchMerger(prompt, opts) {
   if (!mergeAgentIsMissing) {
     try {
       return await agent(prompt, { ...opts, agentType: MERGE_AGENT });
     } catch (error) {
+      if (!MISSING_AGENT_RE.test(error?.message)) throw error;
       mergeAgentIsMissing = true;
       log(`${MERGE_AGENT} failed to launch, so a generic agent does its steps: ${error?.message ?? error}`);
     }
@@ -609,10 +611,13 @@ const RECORD_SCHEMA = {
   required: ['recorded'],
 };
 
+// What `assertMerged` of run-state.js says.
+const NOT_MERGED_RE = /commit [0-9a-f]+ is not merged into /;
+
 const MERGE_SCHEMA = {
   type: 'object',
   properties: {
-    mergeStatus: { enum: ['MERGED', 'CONFLICT'] },
+    mergeStatus: { enum: ['MERGED', 'CONFLICT', 'NOT_MERGED'] },
     detail: { type: 'string' },
     mergedAt: { type: 'string', description: 'HH:MM:SS wall-clock time right after the merge (from `date +%H:%M:%S`)' },
     ...RECORD_PROPERTIES,
@@ -1150,7 +1155,8 @@ async function executeTask(taskId) {
         `after the merge as mergedAt. If there is a real merge conflict, do ` +
         `not resolve it automatically: note the conflicting files and why they conflict, run ` +
         `\`git -C ${repoPath} merge --abort\` so that the next task finds a clean repo, and ` +
-        `report mergeStatus CONFLICT with those notes in "detail".` +
+        `report mergeStatus CONFLICT with those notes in "detail". If the merge did not happen for any ` +
+        `other reason, such as a refused command, report mergeStatus NOT_MERGED with the error in "detail".` +
         (mergeAuthorization
           // Piloto 2026-07-16, hallazgo F8: sin esto, el agente de merge no tiene forma de
           // saber que el usuario ya autorizó el run — algunos se autobloqueaban leyendo la
@@ -1172,7 +1178,7 @@ async function executeTask(taskId) {
         `same value you report as mergedAt; if it was already integrated, run it without that ` +
         `option. Report recorded: true if the command succeeded. If it fails, report recorded: ` +
         `false with its error as recordError, and still report mergeStatus MERGED: the merge is done.\n` +
-        `On CONFLICT, do not record.`,
+        `On CONFLICT or NOT_MERGED, do not record.`,
         { label: `merge-${taskId}`, phase: 'Merge', model: STEP_MODELS.merge, schema: MERGE_SCHEMA }
       )
     ),
@@ -1187,6 +1193,18 @@ async function executeTask(taskId) {
       ledgerLine: `Task ${taskId}: merge CONFLICT — ${detail}`,
     });
     throw new Error(`Task ${taskId} merge CONFLICT: ${detail}`);
+  }
+
+  // The record script asks git, so its answer wins over a MERGED that did not happen.
+  const deniedByGit = !mergeResult.recorded && NOT_MERGED_RE.test(mergeResult.recordError);
+  if (mergeResult.mergeStatus === 'NOT_MERGED' || deniedByGit) {
+    const detail = detailOf(deniedByGit ? mergeResult.recordError : mergeResult.detail);
+    await failTask(taskId, {
+      label: 'FAILED (not merged)',
+      reason: detail,
+      ledgerLine: `Task ${taskId}: NOT merged — ${detail}`,
+    });
+    throw new Error(`Task ${taskId} was not merged: ${detail}`);
   }
 
   if (!mergeResult.recorded) {

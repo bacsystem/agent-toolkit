@@ -640,7 +640,7 @@ archivo, `src/step-models.js`; si lo cambias, regenera el workflow con `npm run 
 
 | Paso | Agente | Modelo |
 |---|---|---|
-| Merge de cada tarea, y registro de las que fallan | `cys:merger` | Haiku |
+| Merge de cada tarea, y registro de las que fallan o ya estaban mergeadas | `cys:merger` | Haiku |
 | Preparar el PR al final (`handoff`) | genérico | Sonnet |
 | Implementar, corregir y revisar | el del equipo, o genérico | el que declara el agente; el genérico, el de la sesión |
 | Revisión final de la rama | genérico | el de la sesión |
@@ -663,8 +663,9 @@ cada versión:
 | Sesión que lanza la corrida | Opus, 49.100, 10 | Opus, 132.300, 13 |
 
 El agente de merge empieza con unos 6.200 tokens de contexto; el genérico empezaba con 24.200. Preparar
-el PR gasta los mismos tokens, pero en un modelo más barato. El gasto de la sesión no depende de este
-cambio y varió mucho entre las dos corridas: con ella, el total subió de 383.700 a 414.500.
+el PR gasta los mismos tokens, pero en un modelo más barato. Con la sesión,
+el total subió de 383.700 a 414.500, por algo ajeno a este cambio: Claude Code rechazó la ruta del
+`Workflow`, y la sesión volvió a escribir el script entero para lanzarlo.
 
 ### How a task gets its agent
 

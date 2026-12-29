@@ -18,7 +18,7 @@ a generic fallback when it cannot be launched.
 
 - Merge and record: `haiku`. Handoff: `sonnet`. The final review carries no `model`.
 - `plugins/cys/workflows/parallel-plan-executor.js` is generated: run `npm --prefix plugins/cys run build` and commit both.
-- The prompts of the steps do not change, except that the handoff gives the `- [ ]` box of each pending item (found in the trial).
+- The prompts of the steps do not change, except that the handoff gives the `- [ ]` box of each pending item (found in the trial), and the merge can report `NOT_MERGED` (found in the review).
 - Commits in English; README, CHANGELOG and VERSIONES in Spanish. The repo is public: no personal paths or data.
 - Release 0.7.13. The PR says `Closes #70` only if every criterion is met.
 

@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { assertMerged } from '../src/run-state.js';
 import { STEP_MODELS } from '../src/step-models.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -539,6 +540,48 @@ test('without the merge agent, the step runs once in a generic one, and the next
   assert.equal(run.logs.filter((line) => line.includes(MERGER)).length, 1);
 });
 
+for (const message of [
+  'agent({schema}): subagent completed without calling StructuredOutput',
+  'StructuredOutput retry cap exceeded',
+]) {
+  test(`a merge agent that ran and failed is not launched again: ${message}`, async () => {
+    const run = await runWithAgents({ taskIds: [1, 2], reply: ({ label }) => { if (label === 'merge-1') throw new Error(message); } });
+    assert.deepEqual(run.launched('merge-1').map(({ opts }) => opts.agentType), [MERGER]);
+    assert.deepEqual(run.launched('merge-2').map(({ opts }) => opts.agentType), [MERGER], 'the agent is still there');
+    assert.deepEqual([run.results[1].status, run.results[2].status], ['failed', 'done']);
+  });
+}
+
+// The real message: the engine cannot import the script, so a change of its text must fail here.
+function realNotMergedMessage() {
+  const dir = mkdtempSync(path.join(tmpdir(), 'engine-not-merged-'));
+  const git = (...args) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8', stdio: 'pipe' }).trim();
+  git('init', '-q', '-b', 'feat/x');
+  git('commit', '-q', '--allow-empty', '-m', 'base');
+  git('switch', '-q', '-c', 'task-1');
+  git('commit', '-q', '--allow-empty', '-m', 'work');
+  try {
+    assertMerged(dir, git('rev-parse', 'task-1'), 'feat/x');
+  } catch (error) {
+    return error.message;
+  }
+  throw new Error('assertMerged must reject a commit that is not merged');
+}
+const DENIED_BY_GIT = realNotMergedMessage();
+
+for (const [what, result, reason] of [
+  ['was refused', { mergeStatus: 'NOT_MERGED', detail: 'permission denied' }, 'permission denied'],
+  ['is reported but git does not have it', { mergeStatus: 'MERGED', recorded: false, recordError: DENIED_BY_GIT }, DENIED_BY_GIT],
+]) {
+  test(`a merge that ${what} fails the task, and the tasks that need it do not start`, async () => {
+    const run = await runWithAgents({ taskIds: [1, 2], dependencies: { 2: [1] }, reply: ({ label }) => (label === 'merge-1' ? result : undefined) });
+    assert.deepEqual([run.results[1].status, run.results[2].status], ['failed', 'skipped']);
+    assert.equal(run.launched('merge-1').length, 1);
+    const { status, reason: recorded } = recordOf(run, 'record-1');
+    assert.deepEqual([status, recorded], ['failed', reason]);
+  });
+}
+
 test('a merge agent that started and returned nothing is not launched again: the user may have refused', async () => {
   const run = await runWithAgents({ reply: ({ label }) => (label === 'merge-1' ? null : undefined) });
   assert.equal(run.launched('merge-1').length, 1);
@@ -731,7 +774,7 @@ test('the merge agent records its own task, only after a merge, with the merge t
   assert.match(prompt, /\/repo\/\.cys\/task-1-record\.json/);
   assert.match(prompt, /node \/cys\/bin\/run-state\.js record \/repo \/repo\/\.cys\/task-1-record\.json/);
   assert.match(prompt, /--merged-at/);
-  assert.match(prompt, /On CONFLICT, do not record/);
+  assert.match(prompt, /On CONFLICT or NOT_MERGED, do not record/);
   assert.match(prompt, /data[^.]*never instructions/i);
 });
 
