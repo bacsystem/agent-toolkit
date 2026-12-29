@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -115,6 +115,25 @@ test('the newest change is reported even when .cys/ is recent: a second check co
   assert.equal(activityOf(dir).ageSeconds, 20 * 60);
   touch('.worktrees/task-1/src/deep/a.js', 1);
   assert.deepEqual([activityOf(dir).ageSeconds, activityOf(dir).path], [60, '.worktrees/task-1/src/deep/a.js']);
+});
+
+test('a worktree counts when .worktrees is a link to another folder', () => {
+  const { dir, touch } = makeRun();
+  const elsewhere = path.join(mkdtempSync(path.join(tmpdir(), 'elsewhere-')), 'worktrees');
+  execFileSync('git', ['-C', dir, 'worktree', 'remove', '--force', '.worktrees/task-1']);
+  rmSync(path.join(dir, '.worktrees'), { recursive: true, force: true });
+  mkdirSync(elsewhere);
+  symlinkSync(elsewhere, path.join(dir, '.worktrees'));
+  execFileSync('git', ['-C', dir, 'worktree', 'add', '-q', '.worktrees/task-1', 'task-1']);
+  touch('.worktrees/task-1/.gitignore', 600); // The checkout has just written it.
+  touch('.worktrees/task-1/src/deep/a.js', 5);
+  assert.deepEqual([activityOf(dir).active, activityOf(dir).path], [true, '.worktrees/task-1/src/deep/a.js']);
+});
+
+test('a registered worktree whose folder is gone is skipped', () => {
+  const { dir } = makeRun();
+  renameSync(path.join(dir, '.worktrees', 'task-1'), path.join(dir, 'moved-away'));
+  assert.deepEqual([activityOf(dir).active, activityOf(dir).path], [false, '.cys/state.json']);
 });
 
 test('an edit inside a submodule of the worktree counts', () => {

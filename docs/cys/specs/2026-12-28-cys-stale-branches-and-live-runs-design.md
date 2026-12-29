@@ -136,9 +136,10 @@ calls `branches`. Without clashes there is no question. Otherwise:
 3. Just before acting, call `branches` again and act only on the branches that
    are still at the commit the user saw.
 4. Renaming moves the worktree, with its ignored files and uncommitted changes.
-   To delete, a clean worktree is removed without `--force`, also when its folder is gone:
-   `git worktree prune` would act on worktrees that nobody confirmed. One with uncommitted changes is never removed until the user has
-   said what to do with them.
+   Deleting removes it, also when its folder is gone: `git worktree prune` would
+   act on worktrees that nobody confirmed. With uncommitted changes, the user is
+   told that they would be lost and offered to rename instead; `--force` is used
+   only after confirming that loss.
 5. Call `branches` once more. If a clash remains, or the user declined, do not
    launch and do not write the state.
 

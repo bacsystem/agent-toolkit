@@ -495,8 +495,8 @@ groups:
 | Unmerged | Everything else. A squash-merged branch can land here too, because git cannot recognize it | For each one, delete it or rename it to `old-<slug>-task-<id>` |
 
 Nothing is deleted or renamed without your confirmation. Deleting a branch also removes its
-worktree, with the files that git ignores there, such as a `.env`; if it has uncommitted changes,
-you are asked first whether to commit or discard them. Renaming a branch moves its worktree to
+worktree, with the files that git ignores there, such as a `.env`. If it has uncommitted changes,
+you are told that they would be lost, and renaming is offered instead. Renaming a branch moves its worktree to
 `.worktrees/old-<slug>-task-<id>` with everything in it. If you decline, nothing launches.
 
 `bin/run-state.js start` checks again by itself: while one of those branches remains, it refuses
@@ -795,6 +795,10 @@ Source: [`diagrams/engine.mmd`](diagrams/engine.mmd) · rendered: [`diagrams/eng
   task that is sent again is done again.
 - A `task-<id>` branch in the middle of a rebase is shown without its worktree. Git refuses to
   delete it, so nothing is lost: finish or abort the rebase first.
+- Git refuses to move a worktree with submodules, and to delete one without `--force`. The
+  commands show the error and leave that branch to you.
+- A change hidden with `git update-index --skip-worktree` or `--assume-unchanged` is not seen as
+  an uncommitted change, and a new untracked file inside a submodule does not count as activity.
 
 ## Reporting bugs & contributing
 

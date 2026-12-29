@@ -167,6 +167,12 @@ test('a setting that hides the changes of a submodule does not make the worktree
   assert.equal(only(dir).worktree.dirty, true);
 });
 
+test('a branch that differs only in case clashes: on macOS and Windows git takes it as the same one', () => {
+  const { dir, git } = makeRepo();
+  git('branch', 'Task-1');
+  assert.equal(only(dir).branch, 'Task-1');
+});
+
 test('the copy of the branch in a remote whose name has a slash does not count either', () => {
   const { dir, git, commitOn } = makeRepo();
   git('update-ref', 'refs/remotes/team/origin/task-1', commitOn('task-1'));

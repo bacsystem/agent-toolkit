@@ -2,11 +2,12 @@ import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { branchRef, git } from './git.js';
 
-const LOCAL_TASK_REF_RE = /^refs\/heads\/task-(\d+)(?:\/|$)/;
+// Any letter case: on macOS and Windows git takes `Task-1` and `task-1` as the same branch.
+const LOCAL_TASK_REF_RE = /^refs\/heads\/task-(\d+)(?:\/|$)/i;
 // The task branches of any run may be deleted, and a remote's HEAD is only an alias of
 // another ref: none of them proves that the work is kept somewhere else. The name of a remote
 // can have slashes, so any remote ref that ends like a task branch is taken as one.
-const NOT_A_HOLDER_RE = /^refs\/(?:heads|remotes\/.+)\/task-\d+(?:\/|$)|^refs\/remotes\/.+\/HEAD$/;
+const NOT_A_HOLDER_RE = /^refs\/(?:heads|remotes\/.+)\/task-\d+(?:\/|$)|^refs\/remotes\/.+\/HEAD$/i;
 
 const INACTIVITY_LIMIT_MS = 2 * 60 * 60 * 1000;
 // The session that prepares a launch writes these two, so they do not show that a run is alive.
@@ -68,15 +69,25 @@ function listRunFiles(repoPath) {
     .map((name) => `.cys/${name}`);
 }
 
+function realPathOf(folder) {
+  try {
+    // The native version also gives the real letter case, which macOS and Windows do not require.
+    return realpathSync.native(folder);
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+    throw error;
+  }
+}
+
 // Only the worktrees that git has registered. A cloned repo can carry a `state.json` and a folder
 // with its own git config, and running git inside that folder could execute a command from it.
+// Real paths, because `.worktrees` can be a link and git registers where it leads.
 function taskWorktreeFolders(repoPath, taskIds) {
-  const folders = new Set(taskIds.map((id) => `.worktrees/task-${id}`));
-  const root = realpathSync(repoPath);
-  return listWorktrees(repoPath)
-    .filter((worktree) => isLinkedWorktree(worktree.path))
-    .map((worktree) => path.relative(root, worktree.path).split(path.sep).join('/'))
-    .filter((folder) => folders.has(folder));
+  const registered = new Set(listWorktrees(repoPath).map((worktree) => realPathOf(worktree.path)));
+  registered.delete(null);
+  return taskIds
+    .map((id) => `.worktrees/task-${id}`)
+    .filter((folder) => registered.has(realPathOf(path.join(repoPath, folder))));
 }
 
 function listWorktreeFiles(repoPath, folder) {

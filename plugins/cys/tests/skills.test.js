@@ -465,13 +465,15 @@ test('the block of old task branches confirms by group, rechecks, and never forc
   assert.match(block, /squash/);
   assert.match(block, /same `headSha`/);
   assert.match(block, /If one changed, show it again and ask again/);
-  assert.match(block, /commit or discard them/);
-  assert.match(block, /worktree remove <path>` without `--force`/);
   assert.doesNotMatch(block, /worktree prune/, 'it would also drop the missing worktrees that nobody confirmed');
   const deletion = block.slice(block.indexOf('**To delete**'), block.indexOf('**To rename**'));
   assert.match(deletion, /files that git ignores.*worktree remove <path>/);
+  assert.match(deletion, /`dirty` is `true`[^.]*lost too/);
+  assert.match(deletion, /offer to rename it instead/);
+  assert.match(deletion, /Only if the user confirms that loss, add `--force`/);
+  assert.doesNotMatch(deletion, /commit or discard/, 'a commit made just before `branch -D` would be lost');
   const rename = block.slice(block.indexOf('**To rename**'));
-  assert.match(rename, /worktree move <path> <repo-path>\/\.worktrees\/<new-name>/);
+  assert.match(rename, /worktree move <path> \.worktrees\/<new-name>/);
   assert.match(rename, /keeps? [^.]*uncommitted changes/);
   assert.doesNotMatch(block, /loses nothing/);
   assert.match(block, /If git refuses a command below, show its error and leave that branch to the user/);
