@@ -241,3 +241,52 @@ test('the activity command takes exactly one argument', () => {
     assert.match(stderr, /run-state\.js activity <repo-path>/);
   }
 });
+
+// The same repo after its commit got old, with a state in the given mode.
+function makeModeRun(mode, minutesSinceCommit = 600) {
+  const { dir, touch } = makeRun();
+  const date = new Date(NOW.getTime() - minutesSinceCommit * MINUTE).toISOString();
+  execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false',
+    'commit', '-q', '--amend', '-m', 'base'], { env: { ...process.env, GIT_COMMITTER_DATE: date } });
+  const lightBranch = mode === 'light' ? 'feat/x' : null;
+  return { dir, touch, activity: () => lastActivity(dir, [1, 2], { now: NOW, lightBranch }) };
+}
+
+for (const [what, file] of [['a modified', 'src/deep/a.js'], ['a new', ' new file.js']]) {
+  test(`${what} file of the main tree counts in light mode only`, () => {
+    for (const [mode, expected] of [['light', file], ['parallel', '.cys/state.json']]) {
+      const { touch, activity } = makeModeRun(mode);
+      touch(file, 5, 'changed');
+      assert.equal(activity().path, expected);
+      assert.equal(activity().active, mode === 'light');
+    }
+  });
+}
+
+test('light: the date of the last commit of the branch counts', () => {
+  const { active, path: where, ageSeconds } = makeModeRun('light', 30).activity();
+  assert.deepEqual([active, where, ageSeconds], [true, 'refs/heads/feat/x', 1800]);
+  assert.equal(makeModeRun('light', 300).activity().active, false);
+});
+
+test('light: ignored files and unchanged files do not count', () => {
+  const { touch, activity } = makeModeRun('light');
+  touch('node_modules/x.js', 1);
+  touch('src/deep/a.js', 1);
+  assert.equal(activity().active, false);
+});
+
+test('light: a branch that no longer exists is not an error', () => {
+  const { dir } = makeModeRun('light');
+  assert.equal(lastActivity(dir, [1], { now: NOW, lightBranch: 'gone' }).path, '.cys/state.json');
+  assert.equal(lastActivity(dir, [1], { now: NOW, lightBranch: 'feat' }).path, '.cys/state.json', 'feat/x is another branch');
+});
+
+test('the activity command looks at the main tree when the state is light', () => {
+  const { dir, touch } = makeRun();
+  for (const [mode, expected] of [['light', 'src/deep/a.js'], [undefined, '.cys/state.json']]) {
+    touch('.cys/state.json', 600, JSON.stringify({ mode, integrationBranch: 'gone', tasks: {} }));
+    touch('src/deep/a.js', 5, 'changed');
+    assert.equal(JSON.parse(run(dir).stdout).path, expected);
+  }
+});
