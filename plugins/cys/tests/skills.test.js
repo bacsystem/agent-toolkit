@@ -44,7 +44,7 @@ test('marketplace.json de la raíz de agent-toolkit publica cys desde plugins/cy
 });
 
 test('el set de skills v1 del plugin está completo', () => {
-  const expected = ['check', 'design', 'guide', 'plan'];
+  const expected = ['check', 'design', 'guide', 'light', 'plan'];
   const actual = readdirSync(skillsDir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name)
@@ -307,15 +307,15 @@ test('built workflow no serializa el fix con los merges: trabaja en su propio wo
 });
 
 
-test('los comandos comprueban remoto y gh al inicio cuando se quiere PR, y sugieren project-context sin archivo de contexto (#63)', () => {
+test('los comandos comprueban remoto y gh antes de lanzar cuando se quiere PR, y sugieren project-context sin archivo de contexto (#63)', () => {
   for (const cmd of ['flow.md', 'run-plan.md']) {
     const text = readFileSync(path.join(root, 'commands', cmd), 'utf8');
     assert.match(text, /git -C <repo-path> remote/, `${cmd} comprueba el remoto`);
     assert.match(text, /gh auth status/, `${cmd} comprueba gh`);
     assert.match(text, /`project-context`/, `${cmd} sugiere project-context`);
     const preflight = text.indexOf('gh auth status');
-    const design = text.indexOf(cmd === 'flow.md' ? '**Design**' : '**Parse the plan**');
-    assert.ok(preflight > 0 && preflight < design, `${cmd}: el chequeo va antes de diseñar/parsear`);
+    // Solo el modo paralelo abre el PR: se pregunta después de elegir el modo y antes de lanzar.
+    assert.ok(preflight > text.indexOf('**Choose the mode**') && preflight < text.indexOf('scriptPath'), `${cmd}: el chequeo va antes de lanzar`);
   }
 });
 
@@ -484,7 +484,7 @@ test('the block of old task branches confirms by group, rechecks, and never forc
 });
 
 test('run-plan.md checks the branches only for a new run', () => {
-  assert.match(command('run-plan.md'), /\*\*Task branches of an earlier plan\*\* \(new runs only: skip this when resuming/);
+  assert.match(command('run-plan.md'), /\*\*Task branches of an earlier plan\*\* \(new runs in parallel mode only: skip this when resuming/);
 });
 
 for (const [name, before] of [['run-plan.md', 'bin/plan-remainder.js <plan-path>'], ['flow.md', 'Handle that first']]) {
@@ -515,7 +515,7 @@ test('run-plan.md also marks the state as resumed when only the final review is 
   const text = command('run-plan.md');
   assert.doesNotMatch(text, /Skip this step if `allDone` was `true`/);
   assert.match(text, /If `allDone` was `true`, run `start` with `--resume` too/);
-  assert.match(text, /skip steps 5, 6 and 7 below/);
+  assert.match(text, /skip steps 6, 7 and 8 below/);
   assert.doesNotMatch(text, /no new state/);
 });
 
@@ -555,3 +555,85 @@ for (const name of ['flow.md', 'run-plan.md']) {
     assert.ok(advice >= 0 && advice < text.indexOf('**Task branches of an earlier plan**'));
   });
 }
+
+const modeBlock = (name) => sliceOf(command(name), '**Choose the mode**', 'before the answer.');
+
+test('both commands offer the two modes with the same words, before anything runs', () => {
+  const block = modeBlock('run-plan.md');
+  assert.equal(modeBlock('flow.md'), block);
+  for (const text of ['`recommendation`', '`reason`', '`estimatedTokens`', 'estimates', '`cys:light`', 'the user decides']) {
+    assert.ok(block.includes(text), text);
+  }
+  for (const name of ['flow.md', 'run-plan.md']) {
+    const text = command(name);
+    const choice = text.indexOf('**Choose the mode**');
+    assert.ok(choice > text.indexOf('bin/parse-plan.js <plan-path>'), name);
+    for (const later of ['**Assign the team agents**', '**Their explicit merge authorization**', 'run-state.js start <repo-path>', 'scriptPath']) {
+      assert.ok(choice < text.indexOf(later), `${name}: ${later}`);
+    }
+  }
+});
+
+for (const name of ['flow.md', 'run-plan.md']) {
+  test(`${name} stores the mode and hands a light run to the skill, without the parallel questions`, () => {
+    const text = command(name);
+    assert.match(text, /"mode": "parallel"/);
+    assert.match(text, /\*\*Assign the team agents\*\*,? \(parallel mode only/);
+    assert.match(text, /\*\*Ask what's still missing\*\*,? \(parallel mode only/);
+    const launch = text.slice(text.indexOf('**Launch**'));
+    assert.match(launch, /In light mode, invoke the `cys:light` skill[^.]*and end here/);
+    assert.ok(launch.indexOf('`cys:light`') < launch.indexOf('scriptPath'));
+  });
+}
+
+test('run-plan.md resumes a light run in its own mode, and shows its uncommitted files before going on', () => {
+  const text = command('run-plan.md');
+  assert.match(text, /keeps the `mode` of its `state\.json`/);
+  const files = text.indexOf('`interrupted.dirtyFiles`');
+  assert.ok(files >= 0 && files < text.indexOf('run-state.js start <repo-path>'));
+  assert.match(text, /never discard or stash them/);
+});
+
+test('no command or skill forbids running the tasks in order', () => {
+  const texts = [
+    ...['flow.md', 'run-plan.md'].map(command),
+    ...['plan', 'guide'].map((name) => readFileSync(path.join(skillsDir, name, 'SKILL.md'), 'utf8').replace(/\s+/g, ' ')),
+  ];
+  for (const text of texts) {
+    assert.doesNotMatch(text, /never offer sequential|do NOT offer sequential|No sequential plan execution mode/i);
+  }
+});
+
+const lightSkill = () => readFileSync(path.join(skillsDir, 'light', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+
+test('cys:light goes through its scripts in order: next task, brief, record, review, close, ship', () => {
+  const text = lightSkill();
+  const steps = [
+    'bin/plan-remainder.js', 'bin/task-brief.js', 'run-state.js record', '.cys/light-review.md',
+    'bin/review-package.js', '.cys/pending.md', 'run-state.js close', 'Offer `git-flow`',
+  ].map((step) => [step, text.indexOf(step)]);
+  for (const [step, at] of steps) assert.ok(at >= 0, step);
+  assert.deepEqual([...steps].sort((a, b) => a[1] - b[1]), steps);
+});
+
+test('cys:light keeps the rules that protect the work and the cost', () => {
+  const text = lightSkill();
+  for (const rule of [
+    /never push/i,
+    /never discard or stash/i,
+    /exactly one agent/,
+    /only the fix commits, once/,
+    /only Minor/,
+    /stop the run/i,
+    /not say that the branch was reviewed/,
+    /Do not merge the base branch/,
+    /before fixing anything/,
+  ]) assert.match(text, rule);
+});
+
+test('cys:plan groups small changes and asks tech-lead for tasks that are too small', () => {
+  const text = readFileSync(path.join(skillsDir, 'plan', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.match(text, /Group small changes into one task/);
+  assert.match(text, /too large for one implementer or too small/);
+  assert.match(text, /`cys:light`/);
+});

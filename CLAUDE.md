@@ -11,7 +11,7 @@ Skills, agentes y hooks genéricos para Claude Code y Gemini / Antigravity. El r
 - `scripts/`: instaladores. Los de skills y agentes tienen versión bash y PowerShell; el de hooks,
   solo bash (macOS y Linux). Las pruebas van en `scripts/tests/`, salvo las de
   `git-flow` y `ui-ux-scout`, que están junto a su script.
-- `plugins/cys/`: el plugin `cys` (skills `design`, `plan`, `check`, `guide`, comandos `/cys:flow` y
+- `plugins/cys/`: el plugin `cys` (skills `design`, `plan`, `light`, `check`, `guide`, comandos `/cys:flow` y
   `/cys:run-plan`, y el motor de ejecución paralela en Node ≥ 20, sin dependencias). `bin/` y `src/`
   son la preparación local, probada con `node --test`; `workflows/parallel-plan-executor.js` es
   **generado** desde `workflows-src/` y `src/` con `npm run build`: nunca se edita a mano, y tras

@@ -80,9 +80,10 @@ instala aparte, con `./scripts/instalar-hooks.sh`.
 
 ## cys
 
-Un flujo completo para construir algo a partir de una idea, con la ejecución en paralelo como
-diferencia: las tareas independientes del plan corren a la vez, cada una en su worktree, con revisión
-y merge en orden. Se usa desde Claude Code con `/cys:flow <ruta-del-repo> "<idea>"`, o
+Un flujo completo para construir algo a partir de una idea. Un plan pequeño corre en la misma sesión,
+con un solo revisor al final (modo ligero, el de por defecto). En un plan grande, las tareas
+independientes corren a la vez, cada una en su worktree, con revisión y merge en orden (modo
+paralelo). `cys` recomienda uno, con su gasto estimado, y tú decides. Se usa desde Claude Code con `/cys:flow <ruta-del-repo> "<idea>"`, o
 `/cys:run-plan` si ya hay un plan aprobado. El detalle está en
 [`plugins/cys/README.md`](./plugins/cys/README.md) (en inglés).
 
@@ -90,7 +91,7 @@ y merge en orden. Se usa desde Claude Code con `/cys:flow <ruta-del-repo> "<idea
 |---|---|---|
 | 1. Diseño | `cys:design` | especificación aprobada |
 | 2. Plan | `cys:plan` | plan con tareas que el motor puede repartir |
-| 3. Ejecución | `cys:run` (`/cys:run-plan`, `/cys:flow`) | ramas implementadas, revisadas y mergeadas |
+| 3. Ejecución | `cys:light` o `cys:run` (`/cys:run-plan`, `/cys:flow`) | rama de integración implementada y revisada |
 | 4. Revisión | `cys:check` | veredictos de cada tarea |
 | 5. Envío | `git-flow` (de este repo) | commit, versión y PR |
 
@@ -158,7 +159,7 @@ Para probar `cys` en un proyecto, desde cero, como usuario:
    proyecto.
 2. **Prepara el repo.** Un repo git con al menos un commit y el árbol limpio. Si quieres que abra el
    PR al final, el repo necesita un remoto en GitHub y `gh auth status` en verde; `cys` lo comprueba
-   antes de empezar. Si tiene rama `develop`, `cys` la usa de base; si no, te preguntará cuál
+   antes de lanzar. Si tiene rama `develop`, `cys` la usa de base; si no, te preguntará cuál
    (normalmente `main`). Si el repo no tiene
    `CLAUDE.md`, abre una sesión en él y pide `project-context`: así los agentes conocen el stack,
    los comandos de prueba y las reglas.
@@ -173,12 +174,12 @@ Para probar `cys` en un proyecto, desde cero, como usuario:
 
    `cys` te hará preguntas de una en una: primero el nombre de la rama de integración (la crea y se
    cambia a ella, así la especificación y el plan quedan en el PR), luego escribe la especificación y
-   espera tu aprobación, luego el plan. Antes de lanzar te pregunta si quieres abrir PR y te pide tu
-   autorización para los merges nombrando las ramas. Después lanza la ejecución en paralelo.
-5. **Mientras corre.** Pregunta "¿cómo va el workflow?" o abre `/workflows`. Cada tarea trabaja en su
+   espera tu aprobación, luego el plan. Después te recomienda un modo y tú eliges. En paralelo, además,
+   te pregunta si quieres abrir PR y te pide tu autorización para los merges nombrando las ramas.
+5. **Mientras corre en paralelo.** Pregunta "¿cómo va el workflow?" o abre `/workflows`. Cada tarea trabaja en su
    propio worktree bajo `.worktrees/`; los reportes quedan en `.cys/`. Si se corta, vuelve a entrar con
    `/cys:run-plan` y el mismo plan: retoma lo que faltaba.
-6. **Al terminar.** Con `openPr` activo tendrás un PR abierto contra la rama base; el merge es tuyo.
+6. **Al terminar en paralelo.** Con `openPr` activo tendrás un PR abierto contra la rama base; el merge es tuyo.
    Si quedaron hallazgos, estarán en `.cys/pending.md`; la revisión final completa, en
    `.cys/final-review.md`; la salida de las pruebas de cada tarea, en `.cys/task-N-tests.log`. Para
    cerrar con CHANGELOG y versión, usa `git-flow` en la rama del PR.

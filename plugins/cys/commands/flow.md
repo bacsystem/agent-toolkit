@@ -1,14 +1,14 @@
 ---
-description: Run the full cys flow end to end — take an idea for a target repo through cys:design and cys:plan, then launch the parallel-plan-executor Workflow. The all-in-one entry point; use /cys:run-plan instead when an approved plan already exists.
+description: Run the full cys flow end to end — take an idea for a target repo through cys:design and cys:plan, then run it in light mode (this session) or in parallel (the parallel-plan-executor Workflow). The all-in-one entry point; use /cys:run-plan instead when an approved plan already exists.
 argument-hint: [repo-path] [idea...]
 ---
 
 ## What this command does
 
-Takes an idea from zero to a running parallel execution: design spec →
-implementation plan → parallel-plan-executor Workflow, with the user's
-approval gates at every stage. Invoking /cys:flow IS the choice of
-parallel execution — never offer sequential alternatives.
+Takes an idea from zero to a running plan: design spec → implementation
+plan → run, with the user's approval gates at every stage. The run is light
+(this session, one branch) or parallel (the parallel-plan-executor
+Workflow): step 8 recommends one and the user decides.
 
 REPO = `${CLAUDE_PLUGIN_ROOT}`
 
@@ -37,17 +37,11 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      starts from and the eventual PR targets. It is `develop` when that
      branch exists (`git -C <repo-path> show-ref --verify --quiet
      refs/heads/develop`); otherwise ask the user which branch to use
-     (usually `main`). Keep that name: steps 4, 9 and 10 use it.
+     (usually `main`). Keep that name: steps 4, 10 and 11 use it.
    - If the repo has no context file (`CLAUDE.md`, `AGENTS.md` or
      `GEMINI.md`), say so once and suggest running the `project-context`
      skill first, so the agents know the stack, the test commands and the
      rules; the user may continue without it.
-   - Ask now whether they will want a PR at the end (`openPr`, step 9). If
-     yes, check `git -C <repo-path> remote` prints at least one remote and
-     `gh auth status` succeeds. If either fails, say so now and have them
-     fix it or run without `openPr`: the run's last step cannot push to a
-     remote that is not there, and finding that out after the run wastes
-     it.
 
 3. **Check for leftover state from an earlier run**: check whether
    `<repo-path>/.cys/state.json` exists (a run leaves it when it was cut
@@ -64,7 +58,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      pointed at that `planPath` to resume it before starting a new idea.
    - **Discard it and continue**: proceed with this new idea. Do not delete
      the file yet: tell them it will be deleted when this run writes its own
-     state (step 12). Ask them to disable the auto-retry routine of that run
+     state (step 13). Ask them to disable the auto-retry routine of that run
      if it has one: it could resume the run during the design.
 
 4. **Create the integration branch and switch to it, before designing**:
@@ -106,7 +100,18 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    never match an older `state.json`'s `planPath`; resuming belongs to
    `/cys:run-plan`, not here.)
 
-   **Task branches of an earlier plan** (new runs only: skip this when resuming, those
+8. **Choose the mode**: show the `recommendation` of the plan's JSON: its `mode`, its
+   `reason`, and the `estimatedTokens` of both modes, saying that they are estimates (`null`
+   means that nobody has measured it yet). Say what each mode does:
+   - **light:** this session implements the tasks in order on the integration branch, and one
+     agent reviews the whole branch at the end (`cys:light`).
+   - **parallel:** each task gets its own branch, implementer and reviewer, and independent
+     tasks run at the same time.
+
+   Then ask which one to use: cys recommends, the user decides. Implement nothing and write no
+   state before the answer.
+
+   **Task branches of an earlier plan** (new runs in parallel mode only: skip this when resuming, those
    branches belong to the run). Run
    `node REPO/bin/run-state.js branches <plan-path> <repo-path>`. If it fails, show its
    error and stop. If `clashes` is empty, go on without mentioning it. Otherwise nothing
@@ -140,7 +145,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    - **Run `branches` once more.** If a clash remains or the user declined, do not launch and
      do not write the state.
 
-8. **Assign the team agents** that will implement and review each task:
+9. **Assign the team agents** (parallel mode only) that will implement and review each task:
    - **Run the assigner**: `node REPO/bin/assign-agents.js <plan-path>
      <repo-path>`. It finds the installed agents itself, in
      `~/.claude/agents/` and `<repo-path>/.claude/agents/`; never put file
@@ -159,13 +164,17 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`), suggest running
      `project-context` first, once; the user may continue without it.
    - Pass the final object (`{ byTask, reviewer }`) as `args.agents` in
-     step 13.
+     step 14.
 
-9. **Ask what's still missing**, one question at a time:
+10. **Ask what's still missing** (parallel mode only), one question at a time:
    - Whether to push and open a PR at the end (`openPr`), and if so
      `pr.base` (default `<base-branch>`; always pass it explicitly, the
      engine otherwise assumes `develop`) and optional fields
-     (`assignees`, `labels`, `milestone`, `closes`).
+     (`assignees`, `labels`, `milestone`, `closes`). If yes, check that
+     `git -C <repo-path> remote` prints at least one remote and that
+     `gh auth status` succeeds. If either fails, say so now and have them
+     fix it or run without `openPr`: the run's last step cannot push to a
+     remote that is not there.
    - **Their explicit merge authorization**, naming the branches (e.g.
      "I authorize merging task-1 through task-N into feature/x"). Never
      fabricate it; a bare "yes" is not enough — they name the branches.
@@ -177,14 +186,15 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      default). Don't ask for narrower plans; a low `parallelWidth` never
      benefits from capping.
 
-10. **Summarize and confirm**: plan path, repo, task count, parallelism
-   the graph shows, base branch, integration branch, PR settings,
-   `maxConcurrency` if set, authorization text. Re-check the working tree
+11. **Summarize and confirm**: mode, plan path, repo, task count, base
+   branch and integration branch; in parallel mode also the parallelism
+   the graph shows, PR settings, `maxConcurrency` if set and authorization
+   text. Re-check the working tree
    is still clean and that `<repo-path>` is still on
    `<integration-branch>` (`git -C <repo-path> branch --show-current`);
    if not, switch back to it before launching.
 
-11. **Ensure `.cys/` and `.worktrees/` are gitignored**: check whether
+12. **Ensure `.cys/` and `.worktrees/` are gitignored**: check whether
     `<repo-path>/.gitignore` already covers `.cys/` and `.worktrees/` (a
     line matching each name, with or without the slash, or a broader
     pattern). Append whichever is missing (create the file if it doesn't
@@ -195,21 +205,22 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
     by a real user who found 21 untracked `.cys/*` files sitting in a
     project that had never had this checked.
 
-12. **Write the initial run state**: with a file tool, never by building
+13. **Write the initial run state**: with a file tool, never by building
     the JSON in a shell command, write `<repo-path>/.cys/run-start.json`:
 
     ```json
-    { "planPath": "/p/plan.md", "repoPath": "/repo", "integrationBranch": "feat/x",
+    { "mode": "parallel", "planPath": "/p/plan.md", "repoPath": "/repo", "integrationBranch": "feat/x",
       "agents": { "byTask": { "1": "go-dev", "2": null }, "reviewer": "qa" },
       "taskIds": [1, 2], "parallelWidth": 2, "maxConcurrency": null }
     ```
 
+    - `mode`: `"light"` or `"parallel"`, as chosen in step 8.
     - `planPath`, `repoPath` and `integrationBranch`: the same values that
-      step 13 passes to the Workflow.
-    - `agents`: the final object of step 8.
+      step 14 passes to the Workflow.
+    - `agents`: the final object of step 9, or `null` in light mode.
     - `taskIds` and `parallelWidth`: the ids of `tasks`, and the width, from
       step 7's JSON.
-    - `maxConcurrency`: the cap chosen in step 9, or `null` without one.
+    - `maxConcurrency`: the cap chosen in step 10, or `null` without one.
 
     If the user chose in step 3 to discard a leftover `state.json`,
     first run `node REPO/bin/run-state.js activity <repo-path>` once more. If it
@@ -219,21 +230,24 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
     `node REPO/bin/run-state.js start <repo-path>/.cys/run-start.json`.
     If `start` fails, show its error and do not launch.
 
-13. **Launch** the `Workflow` tool with:
+14. **Launch**. In light mode, invoke the `cys:light` skill with the plan
+    path, `<repo-path>` and `<integration-branch>`, and end here: the rest
+    of this command is for parallel mode. In parallel mode, call the
+    `Workflow` tool with:
    - `scriptPath`: `REPO/workflows/parallel-plan-executor.js`
    - `args`: `{ tasks, graph, planPath, repoPath, integrationBranch,
      executorPath: REPO, openPr, pr, mergeAuthorization, maxConcurrency, agents }`
      (omit the optional ones not provided).
 
-    If the launch is rejected, delete `<repo-path>/.cys/state.json`: step 12
+    If the launch is rejected, delete `<repo-path>/.cys/state.json`: step 13
     has just created it, and no task ran.
 
-14. **After launching**: tell the user it runs in the background, that
+15. **After launching**: tell the user it runs in the background, that
    they can ask "how's the workflow going?" or open `/workflows`, and
    that merges may pause for their permission dialog — a click there is
    expected, not a failure.
 
-15. **Offer the manual retry guide**: ask one question, in plain
+16. **Offer the manual retry guide**: ask one question, in plain
     language — whether they want the copy-paste text for a Claude Code
     Desktop Local Routine that resumes this run unattended if it gets cut
     short. On "no", stop here. On "yes", print this block, filling in

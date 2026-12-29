@@ -5,8 +5,9 @@ description: Use when starting work with the cys plugin or unsure which cys skil
 
 # cys:guide
 
-cys is a development methodology with parallel execution at its core.
-Five stages, five skills — each stage's output is the next stage's input.
+cys is a development methodology: small plans run in the session, large
+ones in parallel. Five stages — each stage's output is the next stage's
+input.
 
 ## The flow
 
@@ -14,7 +15,7 @@ Five stages, five skills — each stage's output is the next stage's input.
 |---|---|---|
 | 1. Design | `cys:design` | idea → approved spec (`docs/cys/specs/`) |
 | 2. Plan | `cys:plan` | spec → parser-ready plan (`docs/cys/plans/`) |
-| 3. Run | `cys:run` — the parallel-plan-executor Workflow (`/cys:run-plan`, or `/cys:flow` from an idea) | plan → implemented, reviewed, merged task branches |
+| 3. Run | `cys:run` — the parallel-plan-executor Workflow (`/cys:run-plan`, or `/cys:flow` from an idea); `cys:light` for small plans | plan → implemented and reviewed integration branch |
 | 4. Check | `cys:check` | change → verdicts (spec PASS/FAIL + quality APPROVED/NEEDS_FIXES) |
 | 5. Ship | `git-flow` (agent-toolkit skill; not in this plugin — install it with the repo's `scripts/instalar.sh`) | working tree → Conventional Commit, SemVer bump, CHANGELOG, PR |
 
@@ -23,9 +24,18 @@ as a diagram, with each stage's artifact and the two human gates (spec
 approval, PR merge), and `diagrams/engine.mmd` for what stage 3 does per
 task.
 
-Stage 3 is what makes cys different: independent plan tasks execute in
-PARALLEL via a dependency DAG inferred from each task's Consumes/Produces
-block — not one at a time. Stage 4 runs automatically inside stage 3 for
+**Stage 3 has two modes.** The commands recommend one, with its reason and
+an estimated cost, and the user decides:
+
+| Mode | Recommended when | How it works |
+|---|---|---|
+| light (`cys:light`) | by default | this session does the tasks in order on the integration branch, tests first; one agent reviews the whole branch at the end |
+| parallel (`cys:run`) | 5 or more tasks, and at least 2 can run at the same time | each task gets its own branch, implementer and reviewer |
+
+A run resumes in the mode it started in. The rest of this section is about
+parallel mode, where independent plan tasks execute in PARALLEL via a
+dependency DAG inferred from each task's Consumes/Produces block — not one
+at a time. Stage 4 runs automatically inside stage 3 for
 every task (adversarial review, one fix round); invoke it standalone for
 ad-hoc reviews. Stage 5's PR merge is always a human gate — agents never
 merge PRs.
@@ -130,17 +140,15 @@ review finding is left unresolved — see `cys:check`.
 
 ## What cys does not do
 
-- No sequential plan execution mode — the executor's DAG already
-  serializes what must be serial (shared files, Consumes/Produces
-  dependencies) and parallelizes the rest.
+- No change of mode in the middle of a run.
 - No agent-performed PR merges, ever.
 
 ## When cys is overhead
 
-The full flow — worktrees, adversarial review, serialized merge — earns
-its keep when a change has several tasks, non-trivial dependencies, or
+Parallel mode — worktrees, adversarial review, serialized merge — earns
+its keep when a change has many tasks, non-trivial dependencies, or
 where inferred parallelism actually saves wall-clock time. It's real
 overhead for a one-line fix, a trivial exploration, or anything you'd
-finish faster just doing it by hand. Use your judgment; cys respecting
+finish faster just doing it by hand. Light mode costs much less, but still needs a spec and a plan. Use your judgment; cys respecting
 your time includes not routing small changes through the whole flow
 just because the tool exists.
