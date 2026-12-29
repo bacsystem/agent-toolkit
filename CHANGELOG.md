@@ -14,8 +14,8 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 ## [0.7.7] - 2026-12-28
 
 ### Añadido
-- Agente `security-reviewer`: audita el sistema completo antes de una versión importante (autenticación y permisos, dependencias, secretos, datos expuestos y configuración). Es de solo lectura y entrega hallazgos con `archivo:línea`, consecuencia y severidad, clasificados con referencias públicas (OWASP ASVS y Top 10, CWE, OSV, CIS). Los cambios de un PR los sigue revisando `pr-review`. Para usarlo hay que volver a correr `scripts/instalar-agentes.sh`.
-- `tech-lead` propone esa auditoría antes de una versión importante.
+- Agente `security-reviewer`: audita el sistema completo antes de una versión importante (autenticación y permisos, dependencias, secretos, datos expuestos y configuración). Es de solo lectura y entrega hallazgos con `archivo:línea`, consecuencia y severidad, clasificados con referencias públicas (OWASP ASVS y Top 10, CWE, OSV, CIS). Los cambios de un PR los sigue revisando `pr-review`. Si no te aparece, vuelve a correr el instalador: `scripts/instalar-agentes.sh` en macOS y Linux, `scripts/instalar-agentes.ps1` en Windows.
+- `tech-lead` propone esa auditoría antes de una versión importante. `tech-lead`, `po` y `security-reviewer` tienen prohibido publicar una vulnerabilidad sin corregir en un repo público.
 
 ### Cambiado
 - `cys`: el registro de agentes tiene el papel `security`, que no implementa ni revisa tareas; esa revisión sigue siendo de `qa`. El hook de arranque cuenta ahora 9 agentes.
