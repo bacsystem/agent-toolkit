@@ -15,7 +15,7 @@ export function validateWorkflowArgs({ tasks, graph, integrationBranch, executor
     // Final review, hallazgo Important #2.
     throw new Error('args.tasks must be a non-empty array (unless args.finishOnly is true)');
   }
-  if (!graph || typeof graph !== 'object') {
+  if (!isPlainObject(graph)) {
     throw new Error('args.graph must be an object');
   }
   if (typeof integrationBranch !== 'string' || integrationBranch.trim() === '') {
@@ -64,6 +64,9 @@ export function validateWorkflowArgs({ tasks, graph, integrationBranch, executor
     const id = Number(key);
     if (!taskIds.has(id)) {
       throw new Error(`Graph references task ${id}, which is not present in tasks`);
+    }
+    if (!Array.isArray(graph[key])) {
+      throw new Error(`args.graph[${key}] must be an array of task ids`);
     }
     for (const dep of graph[key]) {
       if (!taskIds.has(dep)) {

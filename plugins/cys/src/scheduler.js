@@ -18,6 +18,9 @@ export async function runDag(graph, taskFn, options = {}) {
     if (started.has(taskId)) return started.get(taskId);
 
     const promise = (async () => {
+      // Yield before visiting the dependencies: each one then starts on a fresh call stack,
+      // so a chain of thousands of tasks cannot overflow it.
+      await null;
       const deps = graph[taskId] ?? [];
       const depOutcomes = await Promise.allSettled(deps.map(run));
       const blockedIndex = depOutcomes.findIndex((outcome) => outcome.status === 'rejected');
