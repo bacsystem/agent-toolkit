@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { parsePlanWithDiagnostics } from '../src/plan-parser.js';
 import { buildGraphWithDiagnostics, computeParallelWidth } from '../src/graph-builder.js';
+import { recommendMode } from '../src/run-mode.js';
 
 const [, , planPath] = process.argv;
 if (!planPath) {
@@ -24,4 +25,6 @@ if (tasks.length === 0) {
   process.exit(1);
 }
 
-console.log(JSON.stringify({ tasks, graph, warnings, parallelWidth: computeParallelWidth(graph) }, null, 2));
+const parallelWidth = computeParallelWidth(graph);
+const recommendation = recommendMode({ taskCount: tasks.length, parallelWidth });
+console.log(JSON.stringify({ tasks, graph, warnings, parallelWidth, recommendation }, null, 2));
