@@ -461,6 +461,7 @@ async function fix(task, impl, findings) {
   const body =
     `Fix these review findings for Task ${task.id}, on its existing branch task-${task.id} ` +
     `in repo ${repoPath}: ${findings}\n\n` +
+    `Your commit messages name an issue only as \`Refs #N\`, never with Closes, Fixes or Resolves.\n\n` +
     `NEVER check out or switch branches in ${repoPath} itself — other tasks run there in ` +
     `parallel and the repo must stay on ${integrationBranch}. Work in a worktree of that ` +
     `existing branch: \`git -C ${repoPath} worktree add ${repoPath}/.worktrees/task-${task.id} ` +

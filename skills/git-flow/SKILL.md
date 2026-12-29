@@ -190,8 +190,8 @@ Run in order. Stop and report if a precondition fails.
    see *After a review*) and verify again before the PR, so the reviewer is not
    handed a diff that is about to change. Then:
    - **A PR may already exist.** If `gh pr list --head <branch>` returns one,
-     do not create another: push, and update that PR's body wherever a number
-     or claim changed.
+     do not create another: push, and update that PR's body (`gh pr edit <n>
+     --body-file <path>`) wherever a number or claim changed.
    - **A branch in a stack** (`gh stack view` lists it) goes up with
      `gh stack submit`, which pushes every layer and sets each base; don't
      `gh pr create` it by hand. The rest of this step still applies: show the

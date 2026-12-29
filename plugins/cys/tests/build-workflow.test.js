@@ -1334,3 +1334,8 @@ test('the final review keeps a criterion open when it was dropped, deferred or c
   assert.match(prompt, /every section of the spec whose title starts with "Acceptance criteria"/);
   assert.match(prompt, /marked in the spec as dropped, deferred or changed is `not met`/);
 });
+
+test('the fix agent names an issue in its commits only with Refs', async () => {
+  const run = await runWithAgents({ reply: ({ label }) => (label === 'review-1' ? NEEDS_FIXES : undefined) });
+  assert.match(run.launched('fix-1')[0].prompt, /commit messages name an issue only as `Refs #N`/);
+});

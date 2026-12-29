@@ -827,3 +827,15 @@ test('the session briefing names the three ways to start', async () => {
   const { STAGES } = await import('../hooks/session-start.js');
   assert.match(STAGES[0].out, /idea, user story or GitHub issue/);
 });
+
+test('cys:light settles the criteria after both looks', () => {
+  const text = lightSkill();
+  assert.match(text, /dropped, deferred or changed is `not met`/);
+  assert.match(text, /If there were only Minor ones and no criterion to check again/);
+  assert.match(text, /each criterion takes its latest result, and the ones that the second look does not name keep the first/);
+});
+
+test('git-flow also updates the body of an existing PR from a file', () => {
+  const text = readFileSync(path.join(root, '..', '..', 'skills', 'git-flow', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.match(text, /update that PR's body \(`gh pr edit <n> --body-file <path>`\)/);
+});
