@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { parsePlan, parsePlanWithDiagnostics } from '../src/plan-parser.js';
+import { parsePlan, parsePlanWithDiagnostics, extractTaskBlock } from '../src/plan-parser.js';
+import { buildGraph } from '../src/graph-builder.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const samplePlan = readFileSync(path.join(here, 'fixtures/sample-plan.md'), 'utf8');
@@ -381,4 +382,122 @@ test('parses a plan with CRLF line endings identically to LF', () => {
 
   assert.equal(crlfTasks.length, 3);
   assert.deepEqual(crlfTasks, lfTasks);
+});
+
+const taskLines = (id, file, extra = []) => [
+  `### Task ${id}: T${id}`, '', '**Files:**', `- Create: \`${file}\``, '',
+  '**Interfaces:**', '- Consumes: None', '- Produces: None', '', ...extra, '',
+];
+const idsOf = (lines) => parsePlan(lines.join('\n')).map((t) => t.id);
+const EXAMPLE = '### Task 9: Example';
+
+for (const [name, open, inner, close] of [
+  ['backticks', '```markdown', [], '```'],
+  ['tildes', '~~~', [], '~~~'],
+  ['a longer outer fence', '````markdown', ['```js', 'x', '```'], '````'],
+  ['3 spaces of indent', '   ```', [], '   ```'],
+  ['a closing fence longer than the opening one', '```', [], '`````'],
+  ['spaces and tabs after the closing fence', '```', [], '``` \t'],
+]) {
+  test(`a task header inside a code block is ignored, with a warning that gives its line: ${name}`, () => {
+    const lines = [...taskLines(1, 'a.js', [open, ...inner, EXAMPLE, close]), ...taskLines(2, 'b.js')];
+    for (const eol of ['\n', '\r\n']) {
+      const { tasks, warnings } = parsePlanWithDiagnostics(lines.join(eol));
+      assert.deepEqual(tasks.map((t) => t.id), [1, 2]);
+      assert.deepEqual(warnings, [
+        `line ${lines.indexOf(EXAMPLE) + 1}: "${EXAMPLE}" is inside a code block and was ignored`,
+      ]);
+    }
+  });
+}
+
+test('lines that only look like a fence do not open a code block', () => {
+  for (const line of ['    ```', '``', '```js `x`', '~~']) {
+    const { tasks, warnings } = parsePlanWithDiagnostics([...taskLines(1, 'a.js', [line]), ...taskLines(2, 'b.js')].join('\n'));
+    assert.deepEqual(tasks.map((t) => t.id), [1, 2], line);
+    assert.deepEqual(warnings, [], line); // an unclosed block loses no task: only its warning gives it away
+  }
+});
+
+test('a shorter fence, another character, 4 spaces of indent or a fence with text does not close the block', () => {
+  for (const line of ['```', '~~~~', '    ````', '````js']) {
+    const lines = [...taskLines(1, 'a.js', ['````', line, EXAMPLE, '````']), ...taskLines(2, 'b.js')];
+    assert.deepEqual(idsOf(lines), [1, 2], line);
+  }
+});
+
+test('an unclosed fence loses no task: it warns and the scan goes on after its line', () => {
+  const lines = [
+    ...taskLines(1, 'a.js', ['````js']),
+    ...taskLines(2, 'b.js', ['```', EXAMPLE, '```']),
+  ];
+  const { tasks, warnings } = parsePlanWithDiagnostics(lines.join('\n'));
+  assert.deepEqual(tasks.map((t) => t.id), [1, 2]);
+  assert.deepEqual(warnings, [
+    `line ${lines.indexOf('````js') + 1}: code block is never closed; the lines after it are read as normal text`,
+    `line ${lines.indexOf(EXAMPLE) + 1}: "${EXAMPLE}" is inside a code block and was ignored`,
+  ]);
+});
+
+test('the Files and Interfaces sections are not read from a code block', () => {
+  const [task] = parsePlan([
+    '### Task 1: T1', '', '```markdown', '**Files:**', '- Create: `example.js`', '',
+    '**Interfaces:**', '- Produces: `example()`', '```', '',
+    '**Files:**', '- Create: `real.js`', '', '**Interfaces:**', '- Produces: `real()`', '',
+  ].join('\n'));
+  assert.deepEqual(task.files.create, ['real.js']);
+  assert.deepEqual(task.interfaces.produces, ['real']);
+});
+
+test('the brief keeps the code block whole and ends at the next real task', () => {
+  const lines = [...taskLines(1, 'a.js', ['```markdown', EXAMPLE, '```', 'After the example.']), '---', '', ...taskLines(2, 'b.js')];
+  const block = extractTaskBlock(lines.join('\n'), 1);
+  assert.ok(block.includes(`\`\`\`markdown\n${EXAMPLE}\n\`\`\`\nAfter the example.`));
+  assert.ok(!block.includes('### Task 2'));
+  assert.equal(extractTaskBlock(lines.join('\n'), 9), null);
+});
+
+test('two tasks with one id fail with both lines and the likely cause', () => {
+  const lines = [...taskLines(1, 'a.js'), ...taskLines(2, 'b.js'), ...taskLines(2, 'c.js')];
+  const first = lines.indexOf('### Task 2: T2') + 1;
+  const second = lines.lastIndexOf('### Task 2: T2') + 1;
+  assert.throws(() => parsePlan(lines.join('\n')), {
+    message: `Duplicate task id 2 (lines ${first} and ${second}) — if one is an example, ` +
+      'its code block may be closed too early: use a longer outer fence',
+  });
+});
+
+test('the two old plans of this repo: one parses, the badly nested one gives both lines', () => {
+  const read = (name) => readFileSync(path.join(here, '../../../docs/cys/plans', name), 'utf8');
+  const { tasks, warnings } = parsePlanWithDiagnostics(read('2026-07-04-parallel-plan-executor.md'));
+  assert.deepEqual(tasks.map((t) => t.id), [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(warnings.filter((w) => w.includes('is inside a code block and was ignored')).length, 3);
+  assert.throws(() => parsePlan(read('2026-07-19-onboarding.md')), /Duplicate task id 2 \(lines 110 and 335\)/);
+});
+
+test('the spellings of one path are one file, and one symbol', () => {
+  const plan = (create, produces) => [
+    '### Task 1: T1', '', '**Files:**', `- Modify: \`${create}\``, '', '**Interfaces:**', `- Produces: \`${produces}\``, '',
+  ].join('\n');
+  for (const spelling of ['src/a.js', './src/a.js', 'src/./a.js', '././src/a.js', './src/a.js:12-20']) {
+    assert.deepEqual(parsePlan(plan(spelling, 'x1'))[0].files.modify, ['src/a.js'], spelling);
+  }
+  for (const spelling of ['src/a.js', './src/a.js', 'src/./a.js']) {
+    assert.deepEqual(parsePlan(plan('b.js', spelling))[0].interfaces.produces, ['src/a.js'], spelling);
+  }
+  for (const root of ['./', '././']) {
+    assert.deepEqual(parsePlan(plan('b.js', root))[0].interfaces.produces, ['./'], root);
+  }
+  for (const untouched of ['https://example.com/x', '../a.js', 'src/../a.js', 'src//a.js']) {
+    assert.deepEqual(parsePlan(plan('b.js', untouched))[0].interfaces.produces, [untouched]);
+  }
+});
+
+test('two tasks that spell one file in two ways are serialized, and a hidden cycle shows up', () => {
+  const plan = (firstConsumes) => [
+    '### Task 1: T1', '', '**Files:**', '- Create: `./a.js`', '', '**Interfaces:**', `- Consumes: ${firstConsumes}`, '',
+    '### Task 2: T2', '', '**Files:**', '- Modify: `a.js`', '', '**Interfaces:**', '- Consumes: None', '- Produces: `two()`', '',
+  ].join('\n');
+  assert.deepEqual(buildGraph(parsePlan(plan('None'))), { 1: [], 2: [1] });
+  assert.throws(() => buildGraph(parsePlan(plan('`two()`'))), /Cycle detected/);
 });

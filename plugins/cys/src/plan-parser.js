@@ -1,25 +1,79 @@
-import { assertUniqueTaskIds } from './graph-builder.js';
+const TASK_HEADER_RE = /^### Task (\d+): (.+)$/;
+const FENCE_OPEN_RE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;
 
-const TASK_HEADER_RE = /^### Task (\d+): (.+)$/m;
+// Returns the index of the line that closes the code block opened at `start`: `start`
+// itself when that line opens nothing, or null when the block is never closed.
+function findFenceEnd(lines, start) {
+  const fence = lines[start].match(FENCE_OPEN_RE)?.[1];
+  if (!fence) return start;
+  const closeRe = new RegExp(`^ {0,3}${fence[0]}{${fence.length},}[ \\t]*$`);
+  const end = lines.findIndex((line, i) => i > start && closeRe.test(line));
+  return end === -1 ? null : end;
+}
 
-export function parsePlanWithDiagnostics(planText) {
-  planText = planText.replace(/\r\n/g, '\n');
-  const parts = planText.split(TASK_HEADER_RE);
-  const tasks = [];
+// Splits the plan into its real tasks: a header inside a code block is an example, not a
+// task. `block` is the original text, header included; `maskedBody` is its body with the
+// code blocks emptied, so the sections are not read from an example either.
+function splitTasks(planText) {
+  const lines = planText.replace(/\r\n/g, '\n').split('\n');
+  const maskedLines = [...lines];
+  const headers = [];
   const warnings = [];
-  // parts = [preamble, id1, title1, body1, id2, title2, body2, ...]
-  for (let i = 1; i < parts.length; i += 3) {
-    const id = Number(parts[i]);
-    const title = parts[i + 1].trim();
-    const body = parts[i + 2];
-    tasks.push({
+  for (let i = 0; i < lines.length; i++) {
+    const fenceEnd = findFenceEnd(lines, i);
+    if (fenceEnd === null) {
+      // Hiding everything up to the end of the plan would lose real tasks in silence.
+      warnings.push(`line ${i + 1}: code block is never closed; the lines after it are read as normal text`);
+      continue;
+    }
+    if (fenceEnd > i) {
+      for (let j = i; j <= fenceEnd; j++) {
+        if (TASK_HEADER_RE.test(lines[j])) {
+          warnings.push(`line ${j + 1}: "${lines[j]}" is inside a code block and was ignored`);
+        }
+        maskedLines[j] = '';
+      }
+      i = fenceEnd;
+      continue;
+    }
+    const header = lines[i].match(TASK_HEADER_RE);
+    if (header) headers.push({ id: Number(header[1]), title: header[2].trim(), index: i });
+  }
+  const tasks = headers.map(({ id, title, index }, position) => {
+    const end = headers[position + 1]?.index ?? lines.length;
+    return {
       id,
       title,
-      files: parseFiles(body, id, warnings),
-      interfaces: parseInterfaces(body, id, warnings),
-    });
+      line: index + 1,
+      block: lines.slice(index, end).join('\n'),
+      maskedBody: maskedLines.slice(index + 1, end).join('\n'),
+    };
+  });
+  return { tasks, warnings };
+}
+
+function assertUniqueHeaders(tasks) {
+  const lineById = new Map();
+  for (const { id, line } of tasks) {
+    if (lineById.has(id)) {
+      throw new Error(
+        `Duplicate task id ${id} (lines ${lineById.get(id)} and ${line}) — if one is an example, ` +
+        'its code block may be closed too early: use a longer outer fence'
+      );
+    }
+    lineById.set(id, line);
   }
-  assertUniqueTaskIds(tasks);
+}
+
+export function parsePlanWithDiagnostics(planText) {
+  const { tasks: sections, warnings } = splitTasks(planText);
+  assertUniqueHeaders(sections);
+  const tasks = sections.map(({ id, title, maskedBody }) => ({
+    id,
+    title,
+    files: parseFiles(maskedBody, id, warnings),
+    interfaces: parseInterfaces(maskedBody, id, warnings),
+  }));
   return { tasks, warnings };
 }
 
@@ -41,6 +95,12 @@ const INTERFACES_SECTION_RE = new RegExp(`\\*\\*Interfaces:\\*\\*\\n([\\s\\S]*?)
 function extractOptionalSection(body, sectionRe) {
   const match = body.match(sectionRe);
   return match ? match[1] : null;
+}
+
+// Two spellings of one path must be one file: otherwise its tasks are not serialized.
+function normalizePath(value) {
+  // The root itself (`./`) would be left empty.
+  return value.replace(/(^|\/)(?:\.\/)+/g, '$1') || './';
 }
 
 function parseFiles(body, taskId, warnings) {
@@ -67,7 +127,7 @@ function parseFiles(body, taskId, warnings) {
     // Quita solo un sufijo de rangos de líneas (":123", ":123-145" o ":10-20,40-55")
     // al final; un split por ":" truncaba rutas absolutas de Windows ("C:/app.py").
     const filePath = m[2].replace(/:\d+(?:-\d+)?(?:,\s*\d+(?:-\d+)?)*$/, '');
-    files[kind].push(filePath);
+    files[kind].push(normalizePath(filePath));
   }
   return files;
 }
@@ -93,7 +153,7 @@ function extractSymbols(line) {
     if (/[\\/]/.test(span)) {
       // Una ruta entre backticks es UN símbolo (la ruta completa): fragmentarla
       // convertía "src" en un símbolo compartido por medio plan.
-      symbols.push(span);
+      symbols.push(normalizePath(span));
       continue;
     }
     for (const [identifier] of span.matchAll(IDENTIFIER_RE)) {
@@ -180,14 +240,8 @@ function parseInterfaces(body, taskId, warnings) {
 // próximo header de tarea o EOF), o null si el id no existe. Es la fuente del
 // task-brief: el implementador lee SOLO su tarea, nunca el plan entero.
 export function extractTaskBlock(planText, taskId) {
-  planText = planText.replace(/\r\n/g, '\n');
-  const parts = planText.split(TASK_HEADER_RE);
-  // parts = [preámbulo, id1, título1, cuerpo1, id2, título2, cuerpo2, ...]
-  for (let i = 1; i < parts.length; i += 3) {
-    if (Number(parts[i]) !== taskId) continue;
-    // El separador "---" entre tareas pertenece al plan, no a la tarea.
-    const body = parts[i + 2].replace(/\n---\s*$/, '\n');
-    return `### Task ${parts[i]}: ${parts[i + 1]}${body}`;
-  }
-  return null;
+  const task = splitTasks(planText).tasks.find(({ id }) => id === taskId);
+  if (!task) return null;
+  // El separador "---" entre tareas pertenece al plan, no a la tarea.
+  return task.block.replace(/\n---\s*$/, '\n');
 }
