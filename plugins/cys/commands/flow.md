@@ -89,7 +89,7 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 5. **Design**: invoke the `cys:design` skill, working against
    `repo-path` (explore ITS files, write the spec under ITS
    `docs/cys/specs/`), not against the session's cwd. Give it the entry of
-   step 2: do not read the issue again. The user approving
+   step 2: do not read the issue again, unless the user edits it. The user approving
    the written spec is the gate — if they don't approve, stop; nothing
    launches.
 

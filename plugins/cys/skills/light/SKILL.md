@@ -74,8 +74,9 @@ the user the reason, and which commits and uncommitted files are left.
    branch has commits after the reviewed one that `light-review.md` does not
    name, nobody has seen them: the second look of step 5 is then needed, and
    covers them. If `light-review.md` says that the second look is done, do not
-   ask for another: fix what is still open, run the tests, tell the user about
-   any commit that nobody has seen, and close.
+   ask for another: fix what is still open, run the tests and the evidence of
+   each `met` criterion again, as step 5 says, tell the user about any commit
+   that nobody has seen, and close.
 3. **Package:** `node REPO/bin/review-package.js <repo> <baseSha> <tip> <repo>/.cys`,
    with `baseSha` from `state.json` and the full hash of the branch tip.
 4. **Reviewer.** Open exactly one agent: `qa` if it is installed, otherwise a

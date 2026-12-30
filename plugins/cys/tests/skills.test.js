@@ -848,3 +848,15 @@ test('an issue read before the rules, with another command, is read again with t
 test('cys:light checks the met criteria again when code changed after the review', () => {
   assert.match(lightSkill(), /After the last fix commit, run again the evidence of each `met` criterion and write the result in `light-review\.md`\. If one fails, it is `not met`/);
 });
+
+test('an issue that the user edits during the design is read again', () => {
+  for (const text of [flat('design', 'SKILL.md'), command('flow.md').replace(/\s+/g, ' ')]) {
+    assert.match(text, /do not read (it|the issue) again, unless the user edits it/);
+  }
+});
+
+test('cys:light checks the met criteria again also when it resumes after the second look', () => {
+  const text = lightSkill();
+  const resume = text.slice(text.indexOf('**Findings already saved.**'), text.indexOf('**Package:**'));
+  assert.match(resume, /fix what is still open, run the tests and the evidence of each `met` criterion again, as step 5 says/);
+});
