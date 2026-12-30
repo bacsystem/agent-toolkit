@@ -31,6 +31,18 @@ test('the guide explains what a beginner asked in the reading trial', () => {
   assert.match(guide, /sube este proyecto a GitHub/);
 });
 
+test('the guide says what the first use needs', () => {
+  assert.match(section('Empieza desde cero'), /te ofrecerá prepararla\. Responde «sí»/);
+  assert.match(section('Empieza desde cero'), /Contesta en español/);
+  assert.match(section('Tres formas de empezar'), /`gh auth login`/);
+  const questions = section('Qué te va a preguntar');
+  assert.match(questions, /¿Añadimos otra historia/);
+  assert.match(questions, /¿Está bien este archivo/);
+  assert.match(questions, /Un «sí» no basta/);
+  assert.match(section('Si algo falla'), /Git no sabe quién eres/);
+  assert.match(section('Si algo falla'), /puede seguir vivo/);
+});
+
 test('the glossary has at most 8 words', () => {
   const rows = section('Palabras nuevas').split('\n').filter((l) => l.startsWith('| ')).length - 1;
   assert.ok(rows >= 1 && rows <= 8, String(rows));

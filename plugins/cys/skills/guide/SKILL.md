@@ -104,8 +104,8 @@ stays the full index.
   whether they have an idea, user stories or a GitHub issue, and writes the entry file
   under `docs/cys/ideas/`, `docs/cys/stories/` or `docs/cys/issues/`. Give them that
   command, with the path of their project.
-- When asked what is left, list the stories without a spec: the files of
-  `docs/cys/stories/` that no spec of `docs/cys/specs/` names in its `**Source:**` line.
+- When asked what is left, list the entries without a spec: the files of `docs/cys/ideas/`,
+  `docs/cys/stories/` and `docs/cys/issues/` that no spec of `docs/cys/specs/` names in its `**Source:**` line.
 - To start from an issue, do not read the issue yourself first: `cys:design` has
   the exact command and the cases that stop.
 - If a cys skill applies to what you are about to do, invoke it BEFORE

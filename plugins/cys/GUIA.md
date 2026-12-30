@@ -50,6 +50,8 @@ Escribe `/exit` para cerrar Claude Code, y `claude` para volver a abrirlo.
 /cys:flow
 ```
 
+¿Te habla en inglés? Contesta en español y seguirá en español.
+
 `cys` verá que la carpeta está vacía y te ofrecerá prepararla. Responde «sí». Aparece tu primer
 archivo, `README.md`: es un texto normal con el nombre de tu proyecto.
 
@@ -66,6 +68,9 @@ archivo, `README.md`: es un texto normal con el nombre de tu proyecto.
 GitHub es una página donde se guardan proyectos. Un issue es una tarea apuntada ahí. No es obligatorio
 usar GitHub. Si quieres usarlo, crea una cuenta y di: «sube este proyecto a GitHub y guíame».
 
+Para empezar desde un issue hace falta un programa más, [gh](https://cli.github.com), que conecta tu
+computadora con GitHub. Instálalo y escribe `gh auth login` en la terminal. Solo se hace una vez.
+
 **¿No sabes cuál? Elige una idea.**
 
 Cuando ya le tengas confianza, puedes escribirlo todo de una vez. Hazlo dentro de la carpeta de tu
@@ -81,7 +86,7 @@ proyecto:
 
 Pregunta una cosa cada vez. Si no sabes algo, responde «no lo sé»: también vale.
 
-**Al empezar, sobre tu idea:**
+**Si empiezas con una idea:**
 
 | cys pregunta | Tú respondes, por ejemplo |
 |---|---|
@@ -89,8 +94,24 @@ Pregunta una cosa cada vez. Si no sabes algo, responde «no lo sé»: también v
 | ¿Quién lo usa? | Solo yo, desde el celular |
 | ¿Para qué? | Para no sumar a mano |
 | ¿Qué no incluye? | No imprime boletas |
+
+**Si empiezas con historias:**
+
+| cys pregunta | Tú respondes, por ejemplo |
+|---|---|
+| ¿Quién la usa, qué quiere y para qué? | Como vendedor quiero anotar una venta para saber cuánto vendí |
+| ¿Cómo sabremos que funciona? | Guardo una venta de 20 y aparece en la lista |
+| ¿Añadimos otra historia o empezamos? | «Añade otra: …», una cada vez. Cuando no queden más, «empezamos» |
+
+**Si empiezas con un issue:** solo te pide el número y si quieres añadir una nota.
+
+**Antes de guardar, siempre:**
+
+| cys pregunta | Tú respondes, por ejemplo |
+|---|---|
 | ¿Desde qué rama parto? | La que te sugiera. Casi siempre es `main` |
 | ¿Cómo llamo a la rama? | La que tú sugieres |
+| ¿Está bien este archivo? | «Sí», o qué cambiar |
 
 Una rama es una copia de trabajo: lo que ya funciona no se toca. La principal se llama `main`.
 
@@ -164,6 +185,8 @@ Dilo con tus palabras. No hay que aprender ninguna orden.
 | Qué pasó | Qué hago |
 |---|---|
 | Se cerró todo a la mitad | Abre Claude Code en tu carpeta y escribe `/cys:run-plan`. Si te pregunta qué plan, di «el que se cortó». Lo terminado no se repite |
+| Dice que el trabajo anterior puede seguir vivo | Es porque se cerró hace poco. Si ya no hay nada abierto, di «sigue adelante» |
+| Dice que Git no sabe quién eres | Copia en la terminal las dos órdenes que te muestra, con tu nombre y tu correo, y repite `/cys:flow` |
 | Se cerró antes de empezar a construir | Escribe `/cys:guide ¿qué me falta?` y te dirá cómo seguir |
 | Dice que hay cambios sin guardar | Di «guarda mis cambios con un commit» y repite |
 | Dice que la carpeta tiene archivos, pero no Git | Di «prepara Git en esta carpeta y enséñame qué vas a guardar» |

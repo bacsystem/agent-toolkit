@@ -38,7 +38,7 @@ Without an entry yet, say only in one plain sentence what will happen, and give 
    - **The repo**: if the first whitespace-separated token is an existing folder, that is the repo.
      A word without a slash counts as one only if that folder is the root of a git repo: in
      "docs for the API", `docs` is part of the idea.
-     If it looks like a path (it starts with `/`, `~` or a dot) and does not exist, say so and stop:
+     If it looks like a path (it starts with `/`, `~`, `./` or `../`) and does not exist, say so and stop:
      never take it as an idea. In any other case the repo is the one of the current folder.
      `repo-path` is its absolute path, the root of the repo when there is one. Always say which folder you work in.
    - **The entry**: the rest of the text, which may be an idea, a user story, a GitHub issue (`#67` or
@@ -95,7 +95,15 @@ Without an entry yet, say only in one plain sentence what will happen, and give 
    idea>`, the slug of the first story when there are several, or `feature/<N>-<slug of the title>` for an issue; a slug has only
    lowercase letters `a-z`, digits and hyphens, because the title is outside text;
    if they name `develop`/`main`/`master`, warn that mainline should never take
-   agent merges and confirm). If it does not exist
+   agent merges and confirm).
+   **If the entry is a file**, first check that the new branch will have it:
+   `git -C <repo-path> cat-file -e '<base-branch>:<path of the file>'`. Use the path only if it has
+   nothing but letters, digits, `.`, `_`, `-` and `/`; otherwise ask the user to rename the file.
+   If the file is not in `<base-branch>`, never copy it to another branch:
+   - when the current branch was created for that same entry, offer to continue on it;
+   - otherwise the file travels in a PR that is still open: say that they have to merge that PR first, and stop.
+
+   If the integration branch does not exist
    (`git -C <repo-path> show-ref --verify --quiet
    refs/heads/<integration-branch>` exits non-zero), create it from `<base-branch>`:
    `git -C <repo-path> branch --no-track <integration-branch> <base-branch>`.
@@ -112,6 +120,8 @@ Without an entry yet, say only in one plain sentence what will happen, and give 
    exactly this.
    - **Write the entry file**, as `start.md` says, unless the entry was already a file. The user sees
      the entry file and agrees before its commit on `<integration-branch>`, never on `<base-branch>`.
+     With more than one story, show right after the commit how to go on later: merge the PR of this one first, and then
+     `/cys:flow <repo> docs/cys/stories/<file of the next one>`.
 
 5. **Design**: invoke the `cys:design` skill, working against
    `repo-path` (explore ITS files, write the spec under ITS
@@ -294,8 +304,8 @@ Without an entry yet, say only in one plain sentence what will happen, and give 
 15. **After launching**: tell the user it runs in the background, that
    they can ask "how's the workflow going?" or open `/workflows`, and
    that merges may pause for their permission dialog — a click there is
-   expected, not a failure. If the entry was a story and `docs/cys/stories/` has one with a
-   higher number, say how to go on with the next story once they merge the PR of this one:
+   expected, not a failure. If the entry was a story and `docs/cys/stories/` has the
+   next number, say how to go on with the next story once they merge the PR of this one:
    `/cys:flow <repo> docs/cys/stories/<file>`.
 
 16. **Offer the manual retry guide**: ask one question, in plain

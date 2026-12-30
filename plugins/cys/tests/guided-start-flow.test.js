@@ -26,6 +26,8 @@ test('step 1 resolves the folder and says which one it is', () => {
   assert.match(text, /existing folder[^.]*repo/);
   assert.match(text, /looks like a path.{0,80}does not exist[^.]*stop/);
   assert.match(text, /without a slash[^.]*only if[^.]*root of a git repo/);
+  assert.ok(text.includes('starts with `/`, `~`, `./` or `../`'), '.NET is an idea');
+  assert.ok(text.includes('never take it as an idea'));
   assert.match(text, /current folder/);
   assert.match(text, /say which folder/i);
 });
@@ -65,6 +67,24 @@ test('step 4 names the branch after the first story and commits the file only th
   assert.match(text, /first story/);
   assert.match(text, /entry file[^.]*commit[^.]*<integration-branch>/);
   assert.match(text, /never on `<base-branch>`/);
+  assert.match(text, /sees the entry file and agrees before its commit/);
+});
+
+// In a real run with three stories nobody saw the command of the second one.
+test('step 4 shows how to go on right after it saves several stories', () => {
+  const text = step(4);
+  const saved = text.slice(text.indexOf('**Write the entry file**'));
+  assert.match(saved, /more than one story[^.]*right after the commit[^.]*merge the PR of this one first/);
+  assert.ok(saved.includes('/cys:flow <repo> docs/cys/stories/'));
+});
+
+// In a real run, a story of an unmerged branch was copied to the new one.
+test('step 4 does not start from an entry file that the base branch lacks', () => {
+  const text = step(4);
+  const check = text.indexOf('cat-file -e');
+  assert.ok(check >= 0 && check < text.indexOf('branch --no-track'));
+  assert.match(text, /not in `<base-branch>`[^.]*never copy it/);
+  assert.match(text, /merge that PR first[^.]*stop/);
 });
 
 test('step 5 hands the entry file to the design', () => {
@@ -72,8 +92,10 @@ test('step 5 hands the entry file to the design', () => {
 });
 
 test('both endings name the next story and the merge that it needs', () => {
-  for (const text of [step(15), closeOfLight()]) {
-    assert.match(text, /next story[^.]*merge/);
+  const runPlan = flat('commands/run-plan.md');
+  for (const text of [step(15), closeOfLight(), runPlan]) {
+    assert.match(text, /next number/);
+    assert.match(text, /next story once they merge the PR of this one/);
     assert.ok(text.includes('/cys:flow <repo> docs/cys/stories/'));
   }
 });
@@ -85,8 +107,9 @@ test('cys:light finds the next story from the plan', () => {
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
 });
 
-test('cys:guide lists the stories that nobody designed yet', () => {
+test('cys:guide lists the entries that nobody designed yet', () => {
   const text = flat('skills/guide/SKILL.md');
-  assert.match(text, /stories without a spec/);
+  assert.match(text, /When asked what is left, list the entries without a spec/);
+  for (const folder of ['docs/cys/ideas/', 'docs/cys/stories/', 'docs/cys/issues/']) assert.ok(text.includes(folder), folder);
   assert.match(text, /no spec[^.]*`\*\*Source:\*\*`/);
 });

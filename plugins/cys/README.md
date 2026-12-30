@@ -56,8 +56,8 @@ Java/Spring Boot projects, nothing in the design is tied to a specific language.
 | `git-flow` (agent-toolkit) | commit / SemVer bump / PR — not part of cys; installed alongside it |
 | `cys:guide` | index — which skill to use when |
 
-`/cys:flow` (solo en Claude Code) es la entrada para todo: le das un repo y una idea, una
-historia o un issue ([Desde dónde empezar](#desde-dónde-empezar)), y recorre el flujo completo
+`/cys:flow` (solo en Claude Code) es la entrada para todo: sin nada más te pregunta de dónde partes, o
+le das una idea, una historia, un issue o un archivo de entrada ([Desde dónde empezar](#desde-dónde-empezar)), y recorre el flujo completo
 (design → plan → run) pidiendo tu aprobación en cada etapa. Si ya tienes un plan aprobado, usa `/cys:run-plan`.
 
 Design spec: `../../docs/cys/specs/2026-07-04-parallel-plan-executor-design.md`.
@@ -438,7 +438,7 @@ smaller.
 ### The `/cys:run-plan` and `/cys:flow` commands
 
 Installing the plugin gives you both slash commands; nothing to copy or edit.
-`/cys:flow <repo-path> <idea, historia o #issue>` runs the whole flow; `/cys:run-plan <plan-path>
+`/cys:flow [repo-path] [idea, historia, #issue o archivo]` runs the whole flow; `/cys:run-plan <plan-path>
 <repo-path> <integration-branch>` enters at stage 3 with an approved plan. Any
 argument you leave out is asked for, plus what [manual
 invocation](#manual-invocation-reference) lists as optional (`openPr`, `pr`

@@ -39,10 +39,35 @@ test('start.md invents nothing, overwrites nothing and shows the file before the
 
 test('start.md prepares only an empty folder, and says what to do in the others', () => {
   const text = flat(START);
-  assert.ok(text.includes('git init -b main'));
   assert.match(text, /empty folder[^.]*offer/i);
   assert.match(text, /files but no git[^.]*stop/i);
   assert.match(text, /git fails[^.]*show the cause[^.]*no cys file/i);
+});
+
+test('start.md keeps the sentences that protect the folder, the base branch and the order of the stories', () => {
+  const text = flat(START);
+  for (const part of [
+    'Explain why and stop: choosing which files to save is the user\'s decision',
+    'Do this on the integration branch, never on the base branch',
+    'only that one is built now',
+    'first merge the PR of this one',
+    'git -C <repo-path> init -b main',
+  ]) assert.ok(text.includes(part), part);
+});
+
+test('start.md checks who signs before it creates anything', () => {
+  const text = flat(START);
+  const check = text.indexOf('git config user.name');
+  assert.ok(check >= 0 && check < text.indexOf('git -C <repo-path> init -b main'));
+  assert.match(text, /nothing has been created yet/);
+});
+
+test('start.md counts the stories of the other branches for the next number', () => {
+  assert.ok(flat(START).includes('git -C <repo-path> log --all --name-only --format= -- docs/cys/stories'));
+});
+
+test('an issue file is not read twice', () => {
+  assert.match(flat('skills/design/references/entry.md'), /read the issue as above, unless `\/cys:flow` already read it/);
 });
 
 test('start.md writes for people who do not program', () => {

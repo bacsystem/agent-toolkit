@@ -35,8 +35,8 @@ An entry file is a regular `.md` file, not a link, inside `docs/cys/ideas/`,
 or is somewhere else, say so and ask: do not take it as an idea.
 
 - Its text is the entry. Do not create another file for it.
-- A file of `docs/cys/issues/` names an issue: take the number from its file name, read
-  the issue as above, and add the notes and decisions of the file.
+- A file of `docs/cys/issues/` names an issue: take the number from its file name, read the
+  issue as above, unless `/cys:flow` already read it, and add the notes and decisions of the file.
 - What says `Sin definir`, in any language, is an open question.
 
 ## What the text is

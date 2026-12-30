@@ -25,11 +25,20 @@ Only when the folder is not inside a git repo, or the repo has no commits:
 
 | The folder | What to do |
 |---|---|
-| Empty folder without git | Offer to prepare it, saying that `cys` needs a history of saved points. System files such as `.DS_Store` do not count. On "yes": `git init -b main`, a `README.md` with the name of the folder as its title, and a first commit with only that file. On "no", stop |
+| Empty folder without git | Offer to prepare it, saying that `cys` needs a history of saved points. System files such as `.DS_Store` do not count. On "yes", follow the steps below. On "no", stop |
 | Files but no git, or a repo with no commits | Explain why and stop: choosing which files to save is the user's decision. Name the commands they would run |
 
-If git fails, for example because it has no name and email, show the cause and what to do,
-stop, and create no cys file.
+To prepare the empty folder:
+
+1. Check that `git config user.name` and `git config user.email` print something. If not,
+   git does not know who signs the saved points: ask the user to run
+   `git config --global user.name "Their name"` and
+   `git config --global user.email "their@email"`, and stop. Say that nothing has been created yet.
+2. `git -C <repo-path> init -b main`.
+3. With a file tool, write `README.md` with the name of the folder as its title.
+4. A first commit with only that file.
+
+If git fails, show the cause and what to do, stop, and create no cys file.
 
 ## Where do you start from
 
@@ -57,7 +66,8 @@ Do this on the integration branch, never on the base branch.
 
 1. Create only the folder of the chosen path, with one file per idea, story or issue.
    `<slug>` has only lowercase letters `a-z`, digits and hyphens. `NN` is the next free
-   number in the stories folder, with two digits.
+   number, with two digits. Count also the stories of branches that were not merged:
+   `git -C <repo-path> log --all --name-only --format= -- docs/cys/stories`.
 2. If a file for the same thing already exists, never overwrite it: show it, and ask
    whether to use it or to pick another name. For stories compare the `<slug>`, whatever
    the number.
@@ -72,6 +82,6 @@ Do this on the integration branch, never on the base branch.
 ## More than one story
 
 Save every story, one per file, in the order of the user. The first one gives its name to
-the branch, and only that one is built now. Then say how to go on with the next story:
+the branch, and only that one is built now. Right after the commit, say how to go on with the next story:
 first merge the PR of this one, because the other files travel in it, and then run
 `/cys:flow <repo> docs/cys/stories/<file of the next one>`.
