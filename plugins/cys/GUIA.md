@@ -44,7 +44,7 @@ trabaja.
 | 2. Diseño | Si apruebas la especificación (qué se va a construir) |
 | 3. Plan | Si las tareas te convencen |
 | 4. Modo | Ligero o paralelo |
-| 5. Final | Si se crea el PR. El merge siempre lo haces tú |
+| 5. PR | Si se crea: en paralelo te lo pregunta antes de empezar; en ligero, al final. El merge del PR siempre lo haces tú |
 
 ## ¿Ligero o paralelo?
 
@@ -57,6 +57,10 @@ Se elige después del plan, y `cys` te recomienda uno.
 | Gasto | Menor | Unas 5 veces más por tarea |
 
 **¿Dudas? Elige ligero.** No se puede cambiar a mitad de camino.
+
+**En paralelo te pedirá permiso para unir las ramas.** Un «sí» no basta, tienes que nombrarlas:
+
+> Autorizo mergear de `task-1` a `task-6` en `feature/mi-rama`
 
 ## Revisar y corregir el diseño o el plan
 
