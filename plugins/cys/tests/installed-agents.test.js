@@ -40,3 +40,37 @@ test('follows symlinks, as the installer creates them, and skips broken ones, pi
   if (process.platform !== 'win32') execFileSync('mkfifo', [path.join(folder, 'pipe.md')]);
   assert.deepEqual(listInstalledAgents([base]), ['qa']);
 });
+
+const agentText = (name) => `---\nname: ${name}\n---\n`;
+
+function addAgent(base, relativePath, name) {
+  const file = path.join(base, '.claude', 'agents', relativePath);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, agentText(name));
+}
+
+test('reads the subfolders at any depth, as Claude Code does, and only .md files', (t) => {
+  const base = baseWith(t, { 'top.md': agentText('top') });
+  addAgent(base, 'team/one.md', 'one');
+  addAgent(base, 'team/deep/two.md', 'two');
+  addAgent(base, '.hidden/three.md', 'three');
+  addAgent(base, 'team/upper.MD', 'upper');
+  assert.deepEqual(listInstalledAgents([base]), ['one', 'three', 'top', 'two']);
+});
+
+test('reads a linked folder, and a link to its own parent does not loop', (t) => {
+  const shared = baseWith(t, { 'qa.md': agentText('qa') });
+  const base = baseWith(t, { 'top.md': agentText('top') });
+  const folder = path.join(base, '.claude', 'agents');
+  symlinkSync(path.join(shared, '.claude', 'agents'), path.join(folder, 'shared'), 'junction');
+  symlinkSync(folder, path.join(folder, 'loop'), 'junction');
+  assert.deepEqual(listInstalledAgents([base]), ['qa', 'top']);
+});
+
+test('stops at 200 folders per base, nearest first, because a link may point to a whole disk', (t) => {
+  const base = baseWith(t, { 'top.md': agentText('top') });
+  for (let i = 0; i < 250; i += 1) addAgent(base, `f${String(i).padStart(3, '0')}/deep/a.md`, `deep-${i}`);
+  addAgent(base, 'f000/near.md', 'near');
+  const other = baseWith(t, { 'other.md': agentText('other') });
+  assert.deepEqual(listInstalledAgents([base, other]), ['near', 'other', 'top']);
+});
