@@ -8,8 +8,8 @@ tareas independientes, según el grafo de dependencias que saca de los bloques `
 de cada tarea. Ver
 [Modo ligero y modo paralelo](#modo-ligero-y-modo-paralelo).
 
-**Para usarlo en el día a día**, empieza por la [guía práctica](GUIA.md): comandos, preguntas,
-elección del modo y qué hacer si algo se corta.
+**Para usarlo en el día a día**, empieza por la [guía para principiantes](GUIA.md): un ejemplo de
+principio a fin, sin saber programar.
 
 The **generated code** is technology-agnostic — validated against both Node and
 Java/Spring Boot projects, nothing in the design is tied to a specific language.
@@ -588,7 +588,8 @@ solo reanuda la corrida cuando lleva 2 horas sin actividad. Los límites de esta
 
 ### Desde dónde empezar
 
-`cys` reconoce de dónde partes y te lo dice en una línea. Vale con `/cys:flow` y también si lo pides
+`/cys:flow` sin nada más pregunta de dónde partes. Si ya lo escribes, `cys` lo reconoce y te lo dice en una
+línea. La ruta del repo es opcional: sin ella usa la carpeta actual. Vale con `/cys:flow` y también si lo pides
 sin el comando, por ejemplo «implementa el issue 67»:
 
 | Partes de | Ejemplo |
@@ -596,6 +597,19 @@ sin el comando, por ejemplo «implementa el issue 67»:
 | Una idea | `/cys:flow ~/app "exportar los pedidos a CSV"` |
 | Una historia de usuario | `/cys:flow ~/app "Como vendedor quiero exportar mis pedidos para revisarlos en Excel"` |
 | Un issue de GitHub | `/cys:flow ~/app #67`, o con la URL del issue |
+| Un archivo de entrada | `/cys:flow ~/app docs/cys/stories/02-ver-total.md` |
+
+`/cys:flow` guarda la entrada en un archivo, desde una plantilla de [`templates/`](templates/), y la
+especificación lo enlaza en su línea `**Source:**`:
+
+| Entrada | Archivo |
+|---|---|
+| Idea | `docs/cys/ideas/<nombre>.md` |
+| Historia, una por archivo | `docs/cys/stories/NN-<nombre>.md` |
+| Issue: el enlace y tus notas, sin copiar su texto | `docs/cys/issues/<N>-<nombre>.md` |
+
+Con varias historias se guardan todas y se construye la primera. La siguiente se lanza por su archivo,
+después de mergear el PR de la anterior.
 
 - **Criterios:** los que ya estén escritos pasan a la especificación palabra por palabra, y `cys`
   pregunta solo lo que falta. Si se pueden comprobar, no abre el agente `po`.

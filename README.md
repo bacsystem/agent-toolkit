@@ -81,16 +81,16 @@ instala aparte, con `./scripts/instalar-hooks.sh`.
 
 ## cys
 
+**¿Primera vez?** Sigue la [guía para empezar](./plugins/cys/GUIA.md): un ejemplo de principio a fin, sin
+saber programar. En resumen, abre Claude Code en la carpeta de tu proyecto y escribe `/cys:flow`.
+
 Un flujo completo para construir algo a partir de una idea, una historia de usuario o un issue de
 GitHub. Un plan pequeño corre en la misma sesión,
 con un solo revisor al final (modo ligero, el de por defecto). En un plan grande, las tareas
 independientes corren a la vez, cada una en su worktree, con revisión y merge en orden (modo
 paralelo). `cys` recomienda uno, con su gasto estimado, y tú decides. Se usa desde Claude Code con
-`/cys:flow <ruta-del-repo> "<idea>"` o `/cys:flow <ruta-del-repo> #67`, o `/cys:run-plan` si ya hay un plan aprobado. El detalle está en
+`/cys:flow`, que te pregunta de dónde partes, o `/cys:flow "<idea>"` y `/cys:flow #67` si ya lo sabes, o `/cys:run-plan` si ya hay un plan aprobado. El detalle está en
 [`plugins/cys/README.md`](./plugins/cys/README.md) (parte en inglés).
-
-**¿Primera vez?** La [guía práctica](./plugins/cys/GUIA.md) dice qué comando escribir, qué te va a
-preguntar, cómo elegir el modo y qué hacer si algo se corta.
 
 | Etapa | Skill | Qué produce |
 |---|---|---|
@@ -162,7 +162,8 @@ Para probar `cys` en un proyecto, desde cero, como usuario:
    abra el PR). El plugin `cys` desde el marketplace (arriba) y las skills de este repo con
    `scripts/instalar.sh --all`: `cys` usa `git-flow` para cerrar y `project-context` para preparar el
    proyecto.
-2. **Prepara el repo.** Un repo git con al menos un commit y el árbol limpio. Para abrir el PR al
+2. **Prepara el repo.** Un repo git con al menos un commit y el árbol limpio. Si la carpeta está vacía, `cys` se
+   ofrece a prepararla. Para abrir el PR al
    final, el repo necesita un remoto en GitHub y `gh auth status` en verde. En paralelo, `cys` lo
    comprueba antes de lanzar; en modo ligero no, porque el PR se abre después, con `git-flow`. Si tiene
    rama `develop`, `cys` la usa de base; si no, te preguntará cuál (normalmente `main`). Si el repo
@@ -174,12 +175,14 @@ Para probar `cys` en un proyecto, desde cero, como usuario:
 4. **Arranca.** En una sesión nueva de Claude Code:
 
    ```
-   /cys:flow /ruta/absoluta/al/repo "qué quieres construir, en una o dos frases"
+   /cys:flow
    ```
 
-   Si ya hay un issue en GitHub, usa su número en vez de la frase: `/cys:flow /ruta/absoluta/al/repo #67`.
+   Ábrela en la carpeta del repo, o escribe su ruta después del comando. `cys` te pregunta si partes de
+   una idea, de historias de usuario o de un issue de GitHub. Si ya lo sabes, escríbelo de una vez:
+   `/cys:flow "exportar los pedidos a CSV"` o `/cys:flow #67`.
 
-   `cys` te hará preguntas de una en una: primero el nombre de la rama de integración (la crea y se
+   `cys` te hará preguntas de una en una: primero sobre tu idea, que guarda en un archivo bajo `docs/cys/`; luego el nombre de la rama de integración (la crea y se
    cambia a ella, así la especificación y el plan quedan en el PR), luego escribe la especificación y
    espera tu aprobación, luego el plan. Después te recomienda un modo y tú eliges. En paralelo, además,
    te pregunta si quieres abrir PR y te pide tu autorización para los merges nombrando las ramas.

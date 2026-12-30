@@ -1,0 +1,38 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const guide = readFileSync(new URL('../GUIA.md', import.meta.url), 'utf8');
+const section = (title) => {
+  const start = guide.indexOf(`\n## ${title}`);
+  assert.ok(start >= 0, title);
+  const end = guide.indexOf('\n## ', start + 4);
+  return guide.slice(start, end < 0 ? undefined : end);
+};
+const SECTIONS = [
+  'Qué es cys', 'Empieza desde cero', 'Tres formas de empezar', 'Qué te va a preguntar',
+  'Qué carpetas aparecen', 'Sigue con la segunda historia', 'Corrige algo', 'Si algo falla', 'Palabras nuevas',
+];
+
+test('the guide has its nine parts, in order', () => {
+  const found = [...guide.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(found, SECTIONS);
+});
+
+test('the guide tells one example from start to end', () => {
+  for (const title of SECTIONS.slice(1, 7)) assert.match(section(title), /bodega|venta/i, title);
+});
+
+test('the glossary has at most 8 words', () => {
+  const rows = section('Palabras nuevas').split('\n').filter((l) => l.startsWith('| ')).length - 1;
+  assert.ok(rows >= 1 && rows <= 8, String(rows));
+});
+
+test('the guide shows the three folders, the plain command and the command of the second story', () => {
+  for (const part of ['docs/cys/ideas/', 'docs/cys/stories/', 'docs/cys/issues/']) {
+    assert.ok(section('Qué carpetas aparecen').includes(part), part);
+  }
+  assert.match(section('Empieza desde cero'), /^\s*\/cys:flow\s*$/m);
+  assert.match(section('Sigue con la segunda historia'), /\/cys:flow docs\/cys\/stories\/02-/);
+  assert.match(section('Si algo falla'), /\/cys:run-plan/);
+});

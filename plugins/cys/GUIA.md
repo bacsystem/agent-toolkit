@@ -1,89 +1,176 @@
-# Guía rápida de cys
+# Guía de cys para empezar
 
-`cys` te ayuda a construir algo por pasos: **diseño → plan → código → revisión**. Tú apruebas y él
-trabaja.
+No necesitas saber programar para seguir esta guía. Vamos a hacer juntos un ejemplo: **una bodega que
+quiere anotar sus ventas**. Cambia la bodega por tu idea y sigue los mismos pasos.
 
-## Empieza aquí
+## Qué es cys
 
-1. Instala el plugin y abre una sesión nueva de Claude Code:
+`cys` es un ayudante que construye programas contigo, dentro de Claude Code. Funciona así:
 
-   ```
-   /plugin marketplace add bacsystem/agent-toolkit
-   /plugin install cys@bacsystem
-   ```
+1. **Te pregunta** qué quieres.
+2. **Escribe lo que entendió** y te lo enseña.
+3. **Lo construye** cuando tú dices que sí.
+4. **Lo revisa** y te cuenta qué hizo.
 
-2. Guarda tus cambios con un commit. `cys` no empieza si hay cambios sin guardar.
-3. Escribe qué quieres:
+Tú decides. Él trabaja.
 
-   ```
-   /cys:flow /ruta/al/repo "exportar los pedidos a CSV"
-   ```
+## Empieza desde cero
 
-4. Responde a sus preguntas, de una en una. Es todo lo que necesitas para empezar.
+**1. Prepara tu computadora** (solo la primera vez). Necesitas [Claude Code](https://claude.com/claude-code),
+[Node](https://nodejs.org) 20 o más nuevo y [Git](https://git-scm.com). Git es el programa que guarda la
+historia de tu proyecto.
 
-## Qué comando uso
+**2. Crea una carpeta** para tu proyecto y ábrela con Claude Code. En la terminal, la ventana donde se
+escriben órdenes, son estas tres líneas:
 
-| Quiero… | Comando |
-|---|---|
-| Construir algo desde cero | `/cys:flow /ruta/al/repo "mi idea"` |
-| Resolver un issue de GitHub | `/cys:flow /ruta/al/repo #67` |
-| Ejecutar un plan que ya aprobé | `/cys:run-plan <plan> /ruta/al/repo feature/mi-rama` |
-| Seguir algo que se cortó | `/cys:run-plan`, con el mismo plan, repo y rama |
-| Saber por dónde voy | `/cys:guide ¿qué me falta?` |
-| Revisar código ya escrito | `/cys:check revisa los cambios de esta rama` |
-| Crear la versión y el PR | `/git-flow` (se instala [aparte](../../README.md#primeros-pasos-con-cys)) |
-| Arreglar una línea o preguntar algo | Ninguno: pídelo directamente |
+```
+mkdir bodega
+cd bodega
+claude
+```
 
-`<plan>` es la ruta de un archivo de `docs/cys/plans/`.
+**3. Instala `cys`** (solo la primera vez). Escribe esto en Claude Code, línea por línea:
 
-## Qué me va a preguntar
+```
+/plugin marketplace add bacsystem/agent-toolkit
+/plugin install cys@bacsystem
+```
 
-| Paso | Tú decides |
-|---|---|
-| 1. Inicio | El nombre de la rama de trabajo |
-| 2. Diseño | Si apruebas la especificación (qué se va a construir) |
-| 3. Plan | Si las tareas te convencen |
-| 4. Modo | Ligero o paralelo |
-| 5. PR | Si se crea: en paralelo te lo pregunta antes de empezar; en ligero, al final. El merge del PR siempre lo haces tú |
+Cierra Claude Code y vuelve a abrirlo en la misma carpeta.
 
-## ¿Ligero o paralelo?
+**4. Escribe esto y nada más:**
 
-Se elige después del plan, y `cys` te recomienda uno.
+```
+/cys:flow
+```
 
-| | Ligero | Paralelo |
+`cys` verá que la carpeta está vacía y te ofrecerá prepararla. Responde «sí». Aparece tu primer
+archivo, `README.md`, con el nombre de tu proyecto.
+
+## Tres formas de empezar
+
+`cys` te preguntará de dónde partes. Elige una:
+
+| Tienes… | Elige | Ejemplo de la bodega |
 |---|---|---|
-| Úsalo con | Menos de 5 tareas | 5 tareas o más, si algunas pueden ir a la vez |
-| Quién trabaja | Tu sesión, tarea por tarea | Varios agentes a la vez |
-| Gasto | Menor | Unas 5 veces más por tarea |
+| Algo en la cabeza | **Una idea** | «Quiero anotar las ventas y ver el total del día» |
+| Una lista de cosas que la gente necesita | **Historias de usuario** | «Como vendedor quiero anotar una venta para saber cuánto vendí» |
+| Una tarea ya escrita en GitHub | **Un issue** | `#67` |
 
-**¿Dudas? Elige ligero.** No se puede cambiar a mitad de camino.
+GitHub es una página donde se guardan proyectos. Un issue es una tarea apuntada ahí.
 
-**En paralelo te pedirá permiso para unir las ramas.** Un «sí» no basta, tienes que nombrarlas:
+**¿No sabes cuál? Elige una idea.**
 
-> Autorizo mergear de `task-1` a `task-6` en `feature/mi-rama`
+Cuando ya le tengas confianza, puedes escribirlo todo de una vez. Hazlo dentro de la carpeta de tu
+proyecto:
 
-## Revisar y corregir el diseño o el plan
+```
+/cys:flow quiero anotar las ventas de mi bodega y ver el total del día
+/cys:flow Como vendedor quiero anotar una venta para saber cuánto vendí
+/cys:flow #67
+```
 
-No hay un comando especial: pídelo con tus palabras.
+## Qué te va a preguntar
+
+Pregunta una cosa cada vez. Si no sabes algo, responde «no lo sé»: también vale.
+
+**Al empezar, sobre tu idea:**
+
+| cys pregunta | Tú respondes, por ejemplo |
+|---|---|
+| ¿Qué hace? | Anota cada venta de la bodega y suma el total del día |
+| ¿Quién lo usa? | Solo yo, desde el celular |
+| ¿Para qué? | Para no sumar a mano |
+| ¿Qué no incluye? | No imprime boletas |
+| ¿Desde qué rama parto? | `main` |
+| ¿Cómo llamo a la rama? | La que tú sugieres |
+
+Una rama es una copia de trabajo: lo que ya funciona no se toca. La principal se llama `main`.
+
+**Después, para construirlo:**
+
+1. **El diseño.** `cys` escribe qué va a construir. Léelo con calma: todo lo demás sale de ahí. Si está
+   bien, responde «apruebo». Si no, di qué cambiar.
+2. **El plan.** Es la lista de tareas. Responde igual.
+3. **El modo.** Es la forma de trabajar:
+
+   | Modo | Cuándo | Qué pasa |
+   |---|---|---|
+   | **Ligero** | Casi siempre. Si dudas, elige este | Trabaja paso a paso, delante de ti |
+   | **Paralelo** | Trabajos grandes, de 5 tareas o más | Varios ayudantes a la vez. Gasta unas 5 veces más por tarea |
+
+   No se puede cambiar a mitad del trabajo.
+4. **Solo en paralelo: permiso para unir el trabajo.** Un «sí» no basta. Copia esta frase y cambia los
+   nombres por los que te muestre `cys`:
+
+   > Autorizo mergear de `task-1` a `task-6` en `feature/registrar-venta`
+
+**Al terminar,** `cys` te cuenta qué hizo, qué probó y qué quedó pendiente.
+
+## Qué carpetas aparecen
+
+`cys` guarda lo que hablaron en archivos de texto dentro de tu proyecto. Puedes abrirlos cuando quieras.
+
+| Carpeta | Qué guarda | Ejemplo |
+|---|---|---|
+| `docs/cys/ideas/` | Tu idea, con tus respuestas | `ventas-de-la-bodega.md` |
+| `docs/cys/stories/` | Tus historias, una por archivo | `01-registrar-venta.md` |
+| `docs/cys/issues/` | El enlace al issue y tus notas | `67-total-del-dia.md` |
+| `docs/cys/specs/` | El diseño que aprobaste | |
+| `docs/cys/plans/` | La lista de tareas | |
+| `.cys/` | Notas de trabajo de `cys`. Lo pendiente está en `pending.md` | |
+
+De las tres primeras solo aparece la que usas.
+
+## Sigue con la segunda historia
+
+Imagina que diste dos historias: «anotar una venta» y «ver el total del día». `cys` guarda las dos y
+construye **solo la primera**. Para seguir con la segunda:
+
+1. **Une la primera a tu proyecto.** Si usas GitHub, pide «crea el PR»: es la propuesta con los cambios.
+   Entra en la página del PR y pulsa **Merge**, que significa unir. Después di: «cambia a main y actualiza».
+   Si no usas GitHub, di: «une esta rama a main y cámbiate a main».
+2. **Empieza la segunda:**
+
+   ```
+   /cys:flow docs/cys/stories/02-ver-total-del-dia.md
+   ```
+
+¿No recuerdas cuál sigue? Escribe `/cys:guide ¿qué me falta?`
+
+## Corrige algo
+
+Dilo con tus palabras. No hay que aprender ninguna orden.
 
 | Quiero… | Escribo |
 |---|---|
-| Revisar el diseño | «Revisa `docs/cys/specs/<archivo>`: dime qué falta o no está claro. No cambies nada» |
-| Revisar el plan | «Revisa `docs/cys/plans/<archivo>` contra su especificación. No cambies nada» |
-| Corregir un error | «Corrige esto en ese mismo archivo y haz commit: …» |
+| Cambiar el diseño antes de construir | «En el diseño, la venta también debe guardar la hora» |
+| Que revise el diseño o el plan | «Revisa el diseño: dime qué falta o no está claro. No cambies nada» |
+| Cambiar algo mientras construye | «Para. Quiero cambiar esto en el plan: …» y después `/cys:run-plan` |
+| Cambiar algo ya terminado | `/cys:flow quiero que cada venta guarde la hora` |
 
-- **¿El error está en el diseño?** Corrige primero el diseño y después el plan.
-- **¿Ya empezó a programar?** Detenlo, corrige el plan sin cambiar los números de las tareas y sigue
-  con `/cys:run-plan`. Las tareas terminadas no se repiten: para cambiar una, añade otra al final.
+## Si algo falla
 
-## Algo salió mal
-
-| Pasó esto | Haz esto |
+| Qué pasó | Qué hago |
 |---|---|
-| Se cerró la sesión | `/cys:run-plan`, con el mismo plan, repo y rama. No pierdes lo terminado |
-| Una tarea falló | Pregunta «¿por qué falló?», corrige la causa y vuelve a lanzar `/cys:run-plan` |
-| «Hay cambios sin guardar» | Haz commit y repite el comando |
-| Pide permiso para `git merge` | Es normal en paralelo: acéptalo si quieres que siga |
-| Quedaron cosas pendientes | Están en `.cys/pending.md`. `/cys:guide` te las recuerda |
+| Se cerró todo a la mitad | Abre Claude Code en tu carpeta y escribe `/cys:run-plan`. Si te pregunta qué plan, di «el que se cortó». Lo terminado no se repite |
+| Se cerró antes de empezar a construir | Escribe `/cys:guide ¿qué me falta?` y te dirá cómo seguir |
+| Dice que hay cambios sin guardar | Di «guarda mis cambios con un commit» y repite |
+| Dice que la carpeta tiene archivos, pero no Git | Di «prepara Git en esta carpeta y enséñame qué vas a guardar» |
+| Una tarea falló | Pregunta «¿por qué falló y qué hago?» |
+| Te pide permiso para algo que no entiendes | Pregunta «¿qué es esto y qué pasa si digo que no?» |
+| Estoy perdido | Escribe `/cys:guide ¿qué hago ahora?` |
 
-¿Necesitas más detalle? Está en el [README](README.md).
+## Palabras nuevas
+
+| Palabra | Qué significa |
+|---|---|
+| Rama | Una copia de trabajo. Lo que ya funciona no se toca |
+| Commit | Un punto guardado al que puedes volver |
+| Issue | Una tarea apuntada en GitHub |
+| PR | Una propuesta: «estos son mis cambios, ¿los unimos?» |
+| Merge | Unir los cambios a tu proyecto. Siempre lo decides tú |
+| Historia de usuario | Quién necesita algo, qué necesita y para qué |
+| Agente | Un ayudante que hace una tarea |
+
+¿Quieres todos los detalles técnicos? Están en el [README](README.md).
