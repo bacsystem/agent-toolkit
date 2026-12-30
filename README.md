@@ -89,6 +89,9 @@ paralelo). `cys` recomienda uno, con su gasto estimado, y tú decides. Se usa de
 `/cys:flow <ruta-del-repo> "<idea>"` o `/cys:flow <ruta-del-repo> #67`, o `/cys:run-plan` si ya hay un plan aprobado. El detalle está en
 [`plugins/cys/README.md`](./plugins/cys/README.md) (parte en inglés).
 
+**¿Primera vez?** La [guía práctica](./plugins/cys/GUIA.md) dice qué comando escribir, qué te va a
+preguntar, cómo elegir el modo y qué hacer si algo se corta.
+
 | Etapa | Skill | Qué produce |
 |---|---|---|
 | 1. Diseño | `cys:design` | especificación aprobada |

@@ -173,6 +173,17 @@ program either:
 After saving the plan, hand off to execution: on Claude Code, use
 /cys:run-plan (or go on with /cys:flow, if it called this skill). It
 recommends a mode and the user decides: light (`cys:light`: this session, in
-order, one reviewer at the end) or parallel (`cys:run`). On platforms where cys:run isn't available
+order, one reviewer at the end) or parallel (`cys:run`).
+
+On Claude Code, if `/cys:flow` did not call this skill, do not end with only the
+path of the plan. Run `node <plugin>/bin/parse-plan.js <plan>`, both as absolute paths
+(`<plugin>` is two levels above this skill's folder), and tell the user the two
+modes, the `recommendation` of its JSON with its reason, and the exact command
+that comes next, with its real values:
+`/cys:run-plan <plan> <repo> <integration-branch>`. If no integration branch was chosen
+yet, propose `feature/<slug>`, never the base branch. That command asks for the
+mode: do not ask here too.
+
+On platforms where cys:run isn't available
 (Cursor, Gemini CLI), tell the user to execute the plan's tasks
 themselves in dependency order, per cys:guide's fallback note.

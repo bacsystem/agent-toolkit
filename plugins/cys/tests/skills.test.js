@@ -796,6 +796,29 @@ for (const file of ['flow.md', 'run-plan.md']) {
   });
 }
 
+test('/cys:flow says in its first answer that there are two modes and when the user chooses', () => {
+  const text = command('flow.md').replace(/\s+/g, ' ');
+  const rule = text.indexOf('**Say the route in your first answer**');
+  assert.ok(rule > text.indexOf('## Steps') && rule < text.indexOf('1. **Parse'));
+  const route = text.slice(rule, text.indexOf('1. **Parse'));
+  assert.match(route, /light[^.]*parallel/);
+  assert.match(route, /after the plan \(step 8\)/);
+  assert.match(route, /not a question/);
+  assert.match(route, /already named a mode[^.]*step 8[^.]*confirm/);
+});
+
+test('cys:design and cys:plan name the two modes when they run without /cys:flow', () => {
+  const design = flat('design', 'SKILL.md');
+  assert.match(design, /Say when the mode is chosen[^|]*light[^|]*parallel[^|]*`\/cys:flow` already said it/);
+  const plan = flat('plan', 'SKILL.md');
+  const handoff = plan.slice(plan.indexOf('## Hand off'));
+  assert.match(handoff, /On Claude Code, if `\/cys:flow` did not call this skill/);
+  assert.match(handoff, /`node <plugin>\/bin\/parse-plan\.js <plan>`[^.]*absolute paths/);
+  assert.match(handoff, /`recommendation`/);
+  assert.match(handoff, /no integration branch was chosen[^.]*`feature\/<slug>`[^.]*never the base branch/);
+  assert.match(handoff, /`\/cys:run-plan <plan> <repo> <integration-branch>`/);
+});
+
 test('cys:guide names the three ways to start', () => {
   assert.match(flat('guide', 'SKILL.md'), /an idea, a user story or a GitHub issue/);
 });

@@ -8,6 +8,9 @@ tareas independientes, según el grafo de dependencias que saca de los bloques `
 de cada tarea. Ver
 [Modo ligero y modo paralelo](#modo-ligero-y-modo-paralelo).
 
+**Para usarlo en el día a día**, empieza por la [guía práctica](GUIA.md): comandos, preguntas,
+elección del modo y qué hacer si algo se corta.
+
 The **generated code** is technology-agnostic — validated against both Node and
 Java/Spring Boot projects, nothing in the design is tied to a specific language.
 

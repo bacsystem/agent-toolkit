@@ -25,6 +25,14 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 **One question per message, in every step.** Wait for the answer before the next one: the
 base branch and the name of the integration branch, for example, are two messages.
 
+**Say the route in your first answer**, in the user's language, before the first question and
+after the line about orders if there is one. In three or four lines: design, plan, choice of mode,
+implementation; that the implementation can be light (this session, one task after another, one
+reviewer at the end) or parallel (one agent per task, independent tasks at the same time); and that
+the user chooses after the plan (step 8), with a recommendation, because it depends on how many
+tasks the plan has. This is information, not a question: do not ask for the mode yet. If the user
+already named a mode, say that you noted it, and in step 8 show the recommendation and ask them to confirm it.
+
 1. **Parse `$ARGUMENTS`**: the first whitespace-separated token is
    `repo-path` (absolute path of the target repo); everything after it is
    the `idea`: free text, a user story, or a GitHub issue (`#67` or its URL). Ask for whichever is missing — never guess.
