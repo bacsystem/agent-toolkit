@@ -158,3 +158,11 @@ test('rejects a graph that is an array, and a dependency list that is not one', 
     );
   }
 });
+
+test('pr.closes must be an issue number, because it goes into the agents\' prompts', () => {
+  const check = (closes) => () => validateWorkflowArgs({ tasks: [{ id: 1, title: 'A' }], graph: { 1: [] }, ...BRANCH, pr: { closes } });
+  for (const valid of [42, '42', undefined, null]) assert.doesNotThrow(check(valid), String(valid));
+  for (const invalid of ['#42', '42; rm -rf /', '', 0, -1, 1.5, true, [42], {}]) {
+    assert.throws(check(invalid), /args\.pr\.closes/, JSON.stringify(invalid));
+  }
+});

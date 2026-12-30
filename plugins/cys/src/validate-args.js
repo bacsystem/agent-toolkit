@@ -37,6 +37,11 @@ export function validateWorkflowArgs({ tasks, graph, integrationBranch, executor
   if (pr !== undefined && (pr === null || typeof pr !== 'object' || Array.isArray(pr))) {
     throw new Error('args.pr must be an object ({ base, assignees, labels, milestone, closes }) when present');
   }
+  const closes = pr?.closes ?? null;
+  if (closes !== null && !(['number', 'string'].includes(typeof closes) && /^[1-9]\d*$/.test(String(closes)))) {
+    // The number goes into the prompts of the final review and the handoff.
+    throw new Error('args.pr.closes must be an issue number, digits only (e.g. 42), when present');
+  }
   if (mergeAuthorization !== undefined && typeof mergeAuthorization !== 'string') {
     // Piloto 2026-07-16, hallazgo F8: sin este campo, el agente de merge no tiene forma
     // de saber que el usuario ya autorizó el run — y a veces se autobloquea leyendo la

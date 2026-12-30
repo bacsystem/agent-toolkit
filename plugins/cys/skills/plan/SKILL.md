@@ -28,11 +28,15 @@ Every plan MUST start with:
     > recommends light mode (cys:light) or the parallel-plan-executor Workflow.
     > Steps use checkbox (`- [ ]`) syntax for tracking.
 
+    **Issue:** #<N>
+
     **Goal:** [one sentence]
 
     **Architecture:** [2-3 sentences]
 
     **Tech Stack:** [key technologies]
+
+    **Spec:** `docs/cys/specs/<file>`
 
     ## Global Constraints
 
@@ -40,6 +44,11 @@ Every plan MUST start with:
     verbatim from the spec. Every task implicitly includes this section.]
 
     ---
+
+Write the `**Issue:**` line only when the spec has it, copied exactly: the
+review and the PR look for it. With an issue, the commit messages of the plan
+end with `Refs #<N>`, and never `Closes`, `Fixes` or `Resolves`: in a commit those
+close the issue on merge, even with criteria still open.
 
 ## Task format — the parser contract
 

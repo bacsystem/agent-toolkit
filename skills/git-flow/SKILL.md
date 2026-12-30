@@ -190,8 +190,8 @@ Run in order. Stop and report if a precondition fails.
    see *After a review*) and verify again before the PR, so the reviewer is not
    handed a diff that is about to change. Then:
    - **A PR may already exist.** If `gh pr list --head <branch>` returns one,
-     do not create another: push, and update that PR's body wherever a number
-     or claim changed.
+     do not create another: push, and update that PR's body (`gh pr edit <n>
+     --body-file <path>`) wherever a number or claim changed.
    - **A branch in a stack** (`gh stack view` lists it) goes up with
      `gh stack submit`, which pushes every layer and sets each base; don't
      `gh pr create` it by hand. The rest of this step still applies: show the
@@ -207,7 +207,8 @@ Run in order. Stop and report if a precondition fails.
      artifact or an environment variable.
    - PR base is the branch resolved in step 1 (`develop` if it exists, else
      `main`; the release PR of a batch-release project always `main`), title = commit subject. **Show the body and ask before
-     creating.** On confirmation: `gh pr create --base <resolved base>`. If
+     creating.** On confirmation: `gh pr create --base <resolved base> --body-file <path>`, never with `--body`:
+     the body may quote text that others wrote, and a shell runs what is between backticks. If
      `gh` is unavailable, output the body and the compare URL instead.
    - After creating it, report the URL and `gh pr checks`. If the project's
      context file (`GEMINI.md`, `AGENTS.md`, or `CLAUDE.md`) requires a review, hand the PR to it: never call it ready to

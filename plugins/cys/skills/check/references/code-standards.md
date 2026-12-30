@@ -36,6 +36,8 @@ once before writing code and check against it during self-review.
 
 - No commented-out code, unused imports/variables, or leftover debug
   output in commits.
+- Commit messages name an issue only as `Refs #N`: `Closes`, `Fixes` or `Resolves`
+  there close it on merge, even with criteria open. The PR body decides that.
 - No TODO/FIXME without an issue or a task reference the team can find.
 
 ## Comments

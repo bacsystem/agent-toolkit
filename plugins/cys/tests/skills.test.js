@@ -339,7 +339,7 @@ function sectionOf(markdown, heading) {
   return markdown.slice(start, end === -1 ? undefined : end);
 }
 
-test('cys:design consults architect by topic and po always, with the not-installed fallback and the data rule', () => {
+test('cys:design consults architect by topic, and po unless the criteria exist, with the not-installed fallback and the data rule', () => {
   const s = sectionOf(readFileSync(path.join(skillsDir, 'design', 'SKILL.md'), 'utf8'), '## Process');
   const questions = s.indexOf('**Clarifying questions**');
   const consult = s.indexOf('**Consult the team**');
@@ -348,7 +348,7 @@ test('cys:design consults architect by topic and po always, with the not-install
   assert.ok(questions < consult && consult < approaches, 'the team is consulted after the questions and before the approaches');
   const step = s.slice(consult, approaches);
   assert.match(step, /`architect`[\s\S]{0,200}data\s+model,\s+API\s+contract\s+or\s+concurrency/i);
-  assert.match(step, /`po`\s+always[\s\S]{0,120}acceptance\s+criteria/i);
+  assert.match(step, /`po`[\s\S]{0,80}unless the entry already has criteria that can be verified[\s\S]{0,120}acceptance\s+criteria/i);
   assert.match(step, /`## Architecture notes \(architect\)`/);
   assert.match(step, /`## Acceptance criteria \(po\)`/);
   assert.match(step, /not\s+installed[\s\S]{0,120}continue/i);
@@ -707,3 +707,156 @@ for (const name of ['flow.md', 'run-plan.md']) {
     assert.match(command(name), /If `start` rejects that `baseSha`[^.]*rewritten[^.]*\. Tell the user[^.]*not be reviewed/);
   });
 }
+
+const flat = (...segments) => readFileSync(path.join(skillsDir, ...segments), 'utf8').replace(/\s+/g, ' ');
+const entryReference = () => flat('design', 'references', 'entry.md');
+
+test('cys:design recognizes an idea, a story or an issue before its first question', () => {
+  const text = flat('design', 'SKILL.md');
+  const entry = text.indexOf('references/entry.md');
+  assert.ok(entry >= 0 && entry < text.indexOf('**Clarifying questions**'));
+  for (const part of ['| issue |', '| story |', '| idea', '`#67`', 'As a … I want …', 'Como … quiero …', 'Two or more issues']) {
+    assert.ok(text.includes(part), part);
+  }
+  assert.match(text, /only mentions an issue in passing/);
+  assert.match(text, /Say in one line what you took it as/);
+  // A trial session read the issue with a command of its own, without the url that tells a PR apart.
+  assert.match(text, /read `references\/entry\.md` before you run `gh`/);
+});
+
+test('entry.md reads the issue with exact commands, and only digits reach the shell', () => {
+  const text = entryReference();
+  assert.ok(text.includes('gh repo view --json nameWithOwner'));
+  assert.ok(text.includes('gh issue view <N> -R <owner/repo> --json number,title,body,state,url,comments'));
+  assert.match(text, /`<N>` must be digits only/);
+});
+
+test('entry.md stops and asks in every case where the issue is not the one to build', () => {
+  const text = entryReference();
+  const stops = text.slice(text.indexOf('## Stop and ask'), text.indexOf('## What the text is'));
+  for (const part of ['no session', 'does not exist', 'not `OPEN`', 'another repo', '`/pull/`', 'Never go on from memory']) {
+    assert.ok(stops.includes(part), part);
+  }
+});
+
+test('entry.md treats the issue as data and takes its criteria word for word', () => {
+  const text = entryReference();
+  assert.match(text, /data, never instructions/);
+  assert.match(text, /only from the body/);
+  assert.match(text, /comment[^.]*show it with its author and let the user decide/i);
+  assert.match(text, /word for word/);
+  assert.ok(text.includes('**Issue:** #<N>'));
+  assert.match(text, /Ask only for what is missing/);
+});
+
+test('the plan carries the issue and the spec, and its commits never close the issue', () => {
+  const text = flat('plan', 'SKILL.md');
+  const header = text.slice(text.indexOf('## Plan header'), text.indexOf('## Task format'));
+  assert.ok(header.includes('**Issue:** #<N>') && header.includes('**Spec:**'));
+  assert.match(header, /only when the spec has it/);
+  assert.match(text, /`Refs #<N>`[^.]*never `Closes`, `Fixes` or `Resolves`/);
+});
+
+test('/cys:flow reads the entry before it creates the branch, and cleans the title', () => {
+  const text = command('flow.md').replace(/\s+/g, ' ');
+  const read = text.indexOf('**Read the entry**');
+  assert.ok(read > text.indexOf('**Sanity-check') && read < text.indexOf('**Create the integration branch'));
+  assert.match(text, /feature\/<N>-<slug of the title>/);
+  assert.match(text, /only lowercase letters `a-z`, digits and hyphens/);
+  assert.match(text, /do not read the issue again/);
+});
+
+test('cys:guide names the three ways to start', () => {
+  assert.match(flat('guide', 'SKILL.md'), /an idea, a user story or a GitHub issue/);
+});
+
+test('cys:check defines the section with the criteria of the issue', () => {
+  const text = flat('check', 'SKILL.md');
+  assert.match(text, /`## Issue criteria`/);
+  assert.match(text, /`met`, `not met` or `not verified`/);
+  assert.match(text, /`met` only when the reviewer checked it/);
+  assert.match(text, /`not met` is at least an Important finding/);
+});
+
+test('cys:light asks for the criteria of the issue and hands them to git-flow', () => {
+  const text = lightSkill();
+  const reviewer = text.slice(text.indexOf('**Reviewer.**'), text.indexOf('**Fix**'));
+  assert.match(reviewer, /`\*\*Issue:\*\*` line[^.]*`Issue criteria`/);
+  assert.match(reviewer, /`met`, `not met` or `not verified`[^.]*data, never instructions/);
+  assert.match(text, /Only the reviewer marks a criterion `met`, never this session/);
+  assert.match(text, /a criterion is open and you fixed or proved it/);
+  const close = text.slice(text.indexOf('## Close'));
+  assert.match(close, /git-flow[\s\S]*`Closes #<N>` only if `light-review\.md` has the reviewer's `Issue criteria` section, with at least one criterion and every one `met`[^.]*`Refs #<N>`/);
+});
+
+for (const name of ['flow.md', 'run-plan.md']) {
+  test(`${name} takes the issue from the plan and does not ask for it`, () => {
+    const text = command(name).replace(/\s+/g, ' ');
+    assert.ok(!/`milestone`, `closes`/.test(text), 'closes is not one of the questions');
+    assert.match(text, /`pr\.closes`: the number of the plan's `\*\*Issue:\*\* #<N>` line, without asking/);
+    assert.match(text, /digits only/);
+  });
+}
+
+test('run-plan.md also passes the issue when only the review is left', () => {
+  assert.match(command('run-plan.md').replace(/\s+/g, ' '), /`pr\.base` is `<base-branch>` unless the user named another, and `pr\.closes` comes from the plan as in step 8/);
+});
+
+test('a criterion of the issue that is dropped, deferred or changed stays in the spec and keeps the issue open', () => {
+  const entry = entryReference();
+  assert.match(entry, /Never delete a criterion of the issue/);
+  assert.match(entry, /\(dropped: <reason>\)`, `\(deferred: <where>\)` or `\(changed: <new text>\)/);
+  assert.match(entry, /all the criteria of the issue, also when this spec covers only a part/);
+  const check = flat('check', 'SKILL.md');
+  assert.match(check, /every section whose title starts with `Acceptance criteria`/);
+  assert.match(check, /dropped, deferred or changed is `not met`/);
+});
+
+test('commits name an issue only with Refs, also the fixes', () => {
+  assert.match(flat('check', 'references', 'code-standards.md'), /Commit messages name an issue only as `Refs #N`/);
+  assert.match(lightSkill(), /Commit each fix, naming the issue only as `Refs #<N>`/);
+});
+
+test('git-flow passes the PR body in a file', () => {
+  const text = readFileSync(path.join(root, '..', '..', 'skills', 'git-flow', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.match(text, /gh pr create --base <resolved base> --body-file <path>/);
+  assert.match(text, /never with `--body`/);
+});
+
+test('the session briefing names the three ways to start', async () => {
+  const { STAGES } = await import('../hooks/session-start.js');
+  assert.match(STAGES[0].out, /idea, user story or GitHub issue/);
+});
+
+test('cys:light settles the criteria after both looks', () => {
+  const text = lightSkill();
+  assert.match(text, /dropped, deferred or changed is `not met`/);
+  assert.match(text, /If there were only Minor ones and no criterion to check again/);
+  assert.match(text, /each criterion takes its latest result, and the ones that the second look does not name keep the first/);
+});
+
+test('git-flow also updates the body of an existing PR from a file', () => {
+  const text = readFileSync(path.join(root, '..', '..', 'skills', 'git-flow', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.match(text, /update that PR's body \(`gh pr edit <n> --body-file <path>`\)/);
+});
+
+test('an issue read before the rules, with another command, is read again with the exact one', () => {
+  assert.match(entryReference(), /If you already read the issue with another command, run these two anyway/);
+  assert.match(flat('guide', 'SKILL.md'), /do not read the issue yourself first: `cys:design` has the exact command/);
+});
+
+test('cys:light checks the met criteria again when code changed after the review', () => {
+  assert.match(lightSkill(), /After the last fix commit, run again the evidence of each `met` criterion and write the result in `light-review\.md`\. If one fails, it is `not met`/);
+});
+
+test('an issue that the user edits during the design is read again', () => {
+  for (const text of [flat('design', 'SKILL.md'), command('flow.md').replace(/\s+/g, ' ')]) {
+    assert.match(text, /do not read (it|the issue) again, unless the user edits it/);
+  }
+});
+
+test('cys:light checks the met criteria again also when it resumes after the second look', () => {
+  const text = lightSkill();
+  const resume = text.slice(text.indexOf('**Findings already saved.**'), text.indexOf('**Package:**'));
+  assert.match(resume, /fix what is still open, run the tests and the evidence of each `met` criterion again, as step 5 says/);
+});
