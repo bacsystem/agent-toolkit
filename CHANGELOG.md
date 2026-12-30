@@ -5,6 +5,14 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.18] - 2026-12-30
+
+`cys` habla en tu idioma también en el aviso de órdenes, y pregunta las cosas de una en una.
+
+### Corregido
+- `cys:design`: el aviso de órdenes en el texto sale entero en el idioma del usuario. Antes su título salía en inglés.
+- `/cys:flow` y `/cys:run-plan`: hacen una sola pregunta por mensaje en todos los pasos. Antes podían pedir juntas la rama base y la de integración.
+
 ## [0.7.17] - 2026-12-30
 
 `cys` ya no usa informes de otro plan ni da por hecho un merge que git no confirma. Issue #82. Diseño en

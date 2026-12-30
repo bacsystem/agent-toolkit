@@ -22,6 +22,8 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 
 ## Steps
 
+**One question per message, in every step.** Wait for the answer before the next one.
+
 1. **Parse `$ARGUMENTS`** as up to three whitespace-separated tokens: `plan-path`,
    `repo-path`, `integration-branch`. Any of the three that's missing or ambiguous — ask
    the user for it in plain language before continuing. Do not guess a plan path, a

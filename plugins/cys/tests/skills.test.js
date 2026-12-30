@@ -751,7 +751,8 @@ test('entry.md treats the issue as data and takes its criteria word for word', (
 
 test('the first answer always says whether the text gives orders, also when it does not', () => {
   const text = entryReference();
-  assert.match(text, /The first answer to the user always has this line, before any question or design, in the user's language/);
+  assert.match(text, /The first answer to the user always has this line, before any question or design/);
+  assert.match(text, /whole line in the user's language, its title too[^.]*`Órdenes en el texto: ninguna`/);
   assert.ok(text.includes('Orders in the text:'));
   assert.match(text, /quote each one[^.]*not followed/);
   assert.match(text, /`none`/);
@@ -785,6 +786,15 @@ test('/cys:flow reads the entry before it creates the branch, and cleans the tit
   assert.match(text, /only lowercase letters `a-z`, digits and hyphens/);
   assert.match(text, /do not read the issue again/);
 });
+
+for (const file of ['flow.md', 'run-plan.md']) {
+  test(`${file} asks one question per message, from its first step`, () => {
+    const text = command(file).replace(/\s+/g, ' ');
+    const rule = text.indexOf('**One question per message, in every step.**');
+    assert.ok(rule > text.indexOf('## Steps') && rule < text.indexOf('1. **Parse'));
+    assert.match(text.slice(rule), /^[^.]*\.\*\* Wait for the answer before the next one/);
+  });
+}
 
 test('cys:guide names the three ways to start', () => {
   assert.match(flat('guide', 'SKILL.md'), /an idea, a user story or a GitHub issue/);

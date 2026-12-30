@@ -22,6 +22,9 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 
 ## Steps
 
+**One question per message, in every step.** Wait for the answer before the next one: the
+base branch and the name of the integration branch, for example, are two messages.
+
 1. **Parse `$ARGUMENTS`**: the first whitespace-separated token is
    `repo-path` (absolute path of the target repo); everything after it is
    the `idea`: free text, a user story, or a GitHub issue (`#67` or its URL). Ask for whichever is missing — never guess.
