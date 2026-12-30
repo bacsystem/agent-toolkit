@@ -5,6 +5,7 @@ Resumen de cada versión publicada, de la más nueva a la más antigua. El detal
 
 | Versión | Fecha | Resumen |
 |---|---|---|
+| [`v0.7.20`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.20) | 2026-12-30 | Basta con escribir `/cys:flow`: pregunta de dónde partes, guarda la idea, las historias o el issue en un archivo y sigue con el diseño. La guía es ahora un recorrido para principiantes |
 | [`v0.7.19`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.19) | 2026-12-30 | `cys` tiene una guía práctica y avisa desde el principio de que el modo, ligero o paralelo, se elige después del plan |
 | [`v0.7.18`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.18) | 2026-12-30 | `cys` da el aviso de órdenes en el idioma del usuario y hace una sola pregunta por mensaje |
 | [`v0.7.17`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.17) | 2026-12-30 | `cys` no usa informes de otro plan, da por hecha una tarea solo si git confirma su merge, avisa de las órdenes ocultas en un issue y espera tu respuesta al diseño antes de escribir la spec |
