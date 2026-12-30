@@ -97,7 +97,7 @@ Without an entry yet, say only in one plain sentence what will happen, and give 
    if they name `develop`/`main`/`master`, warn that mainline should never take
    agent merges and confirm).
    **If the entry is a file**, first check that the new branch will have it:
-   `git -C <repo-path> cat-file -e '<base-branch>:<path of the file>'`. Use the path only if it has
+   `git -C <repo-path> cat-file -e '<base-branch>:<path of the file, relative to the root of the repo>'`. Use the path only if it has
    nothing but letters, digits, `.`, `_`, `-` and `/`; otherwise ask the user to rename the file.
    If the file is not in `<base-branch>`, never copy it to another branch:
    - when the current branch was created for that same entry, offer to continue on it;

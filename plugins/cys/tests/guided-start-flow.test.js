@@ -83,6 +83,7 @@ test('step 4 does not start from an entry file that the base branch lacks', () =
   const text = step(4);
   const check = text.indexOf('cat-file -e');
   assert.ok(check >= 0 && check < text.indexOf('branch --no-track'));
+  assert.match(text, /path of the file, relative to the root of the repo>/);
   assert.match(text, /not in `<base-branch>`[^.]*never copy it/);
   assert.match(text, /merge that PR first[^.]*stop/);
 });

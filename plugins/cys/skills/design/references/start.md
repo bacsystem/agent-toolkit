@@ -30,7 +30,7 @@ Only when the folder is not inside a git repo, or the repo has no commits:
 
 To prepare the empty folder:
 
-1. Check that `git config user.name` and `git config user.email` print something. If not,
+1. Check that `git -C <repo-path> config user.name` and `git -C <repo-path> config user.email` print something. If not,
    git does not know who signs the saved points: ask the user to run
    `git config --global user.name "Their name"` and
    `git config --global user.email "their@email"`, and stop. Say that nothing has been created yet.

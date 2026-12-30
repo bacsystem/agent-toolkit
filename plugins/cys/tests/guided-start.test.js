@@ -57,9 +57,9 @@ test('start.md keeps the sentences that protect the folder, the base branch and 
 
 test('start.md checks who signs before it creates anything', () => {
   const text = flat(START);
-  const check = text.indexOf('git config user.name');
+  const check = text.indexOf('git -C <repo-path> config user.name');
   assert.ok(check >= 0 && check < text.indexOf('git -C <repo-path> init -b main'));
-  assert.match(text, /nothing has been created yet/);
+  assert.match(text, /and stop\. Say that nothing has been created yet/);
 });
 
 test('start.md counts the stories of the other branches for the next number', () => {
