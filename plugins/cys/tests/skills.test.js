@@ -846,5 +846,5 @@ test('an issue read before the rules, with another command, is read again with t
 });
 
 test('cys:light checks the met criteria again when code changed after the review', () => {
-  assert.match(lightSkill(), /After the last fix commit, run again the evidence of each `met` criterion[^.]*\. If one fails, it is `not met`/);
+  assert.match(lightSkill(), /After the last fix commit, run again the evidence of each `met` criterion and write the result in `light-review\.md`\. If one fails, it is `not met`/);
 });
