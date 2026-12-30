@@ -33,6 +33,11 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
    - The repo has at least one commit (`git -C <repo-path> rev-parse
      --verify HEAD`). If not, ask the user to make an initial commit
      first and stop: branches, worktrees and merges all need one.
+   - **Read the entry**: recognize it with step 0 of `cys:design`
+     (`REPO/skills/design/SKILL.md`). For an issue or a story, read
+     `REPO/skills/design/references/entry.md` now: its line about orders goes in
+     your first answer. For an issue, read it now as that file says: the cases that
+     stop must stop here, before there is a branch.
    - Decide the **`base-branch`**: the branch the integration branch
      starts from and the eventual PR targets. It is `develop` when that
      branch exists (`git -C <repo-path> show-ref --verify --quiet
@@ -42,11 +47,6 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      `GEMINI.md`), say so once and suggest running the `project-context`
      skill first, so the agents know the stack, the test commands and the
      rules; the user may continue without it.
-   - **Read the entry**: recognize it with step 0 of `cys:design`
-     (`REPO/skills/design/SKILL.md`). For an issue or a story, read
-     `REPO/skills/design/references/entry.md` now: its line about orders goes in
-     your first answer. For an issue, read it now as that file says: the cases that
-     stop must stop here, before there is a branch.
 
 3. **Check for leftover state from an earlier run**: check whether
    `<repo-path>/.cys/state.json` exists (a run leaves it when it was cut

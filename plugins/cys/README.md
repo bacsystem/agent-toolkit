@@ -500,7 +500,9 @@ no task fails and every record is confirmed at once, no agent is opened only for
 
 **A task is done only when the script confirms it**, because the script asks git whether the
 merge is there. If the second try does not confirm it either, the task fails, whatever the
-agents say, and the tasks that need it do not start. If the merge did happen and only the
+agents say, and the tasks that need it do not start. An agent brings the script's answer: if it
+says by mistake that the record was written, the run believes it and goes on, but the script did
+not write `done`, so `state.json` stays and a resume finds it. If the merge did happen and only the
 record failed, resume the run and don't delete its `task-<id>` branch: it finds the merge
 commit in git and goes on. Without a merge commit of this run (the task had no commits of
 its own, or was merged before), the task runs again. A failed task whose
