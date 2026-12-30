@@ -11,6 +11,9 @@ issue in a shell command. From the target repo's folder:
    URL, compare its owner and repo with this answer; do not run anything with it.
 2. `gh issue view <N> -R <owner/repo> --json number,title,body,state,url,comments`
 
+If you already read the issue with another command, run these two anyway: only
+this answer has the `state` and the `url` that the next section needs.
+
 ## Stop and ask
 
 Stop before creating a branch or a file, say what happened and ask how to go on,

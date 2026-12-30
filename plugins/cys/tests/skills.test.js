@@ -839,3 +839,8 @@ test('git-flow also updates the body of an existing PR from a file', () => {
   const text = readFileSync(path.join(root, '..', '..', 'skills', 'git-flow', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   assert.match(text, /update that PR's body \(`gh pr edit <n> --body-file <path>`\)/);
 });
+
+test('an issue read before the rules, with another command, is read again with the exact one', () => {
+  assert.match(entryReference(), /If you already read the issue with another command, run these two anyway/);
+  assert.match(flat('guide', 'SKILL.md'), /do not read the issue yourself first: `cys:design` has the exact command/);
+});

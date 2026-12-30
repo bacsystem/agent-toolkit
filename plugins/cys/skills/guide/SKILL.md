@@ -100,6 +100,8 @@ stays the full index.
 - `/cys:flow <repo> <idea, story or #issue>` runs the whole flow end to end; `/cys:run-plan`
   enters at stage 3 with an existing plan. Prefer them over improvising
   the sequence.
+- To start from an issue, do not read the issue yourself first: `cys:design` has
+  the exact command and the cases that stop.
 - If a cys skill applies to what you are about to do, invoke it BEFORE
   responding or acting — including before clarifying questions.
 - Enter the flow at the stage matching what already exists: no spec →
