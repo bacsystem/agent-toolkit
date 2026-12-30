@@ -17,11 +17,14 @@ Tú decides. Él trabaja.
 ## Empieza desde cero
 
 **1. Prepara tu computadora** (solo la primera vez). Necesitas [Claude Code](https://claude.com/claude-code),
-[Node](https://nodejs.org) 20 o más nuevo y [Git](https://git-scm.com). Git es el programa que guarda la
-historia de tu proyecto.
+[Node](https://nodejs.org) 20 o más nuevo y [Git](https://git-scm.com). Descárgalos de su página e
+instálalos como cualquier programa. Node es lo que hace funcionar a `cys`. Git guarda la historia de tu
+proyecto.
 
-**2. Crea una carpeta** para tu proyecto y ábrela con Claude Code. En la terminal, la ventana donde se
-escriben órdenes, son estas tres líneas:
+**2. Abre la terminal.** Es la ventana donde se escriben órdenes. En Mac, busca «Terminal». En Windows,
+busca «PowerShell».
+
+**3. Crea una carpeta** para tu proyecto y abre ahí Claude Code. Escribe estas tres líneas:
 
 ```
 mkdir bodega
@@ -29,23 +32,26 @@ cd bodega
 claude
 ```
 
-**3. Instala `cys`** (solo la primera vez). Escribe esto en Claude Code, línea por línea:
+`mkdir` crea la carpeta, `cd` entra en ella y `claude` abre Claude Code. ¿Ya tienes una carpeta? Escribe
+`cd`, un espacio, arrastra la carpeta a la ventana y pulsa Enter. Después escribe `claude`.
+
+**4. Instala `cys`** (solo la primera vez). Escribe esto en Claude Code, línea por línea:
 
 ```
 /plugin marketplace add bacsystem/agent-toolkit
 /plugin install cys@bacsystem
 ```
 
-Cierra Claude Code y vuelve a abrirlo en la misma carpeta.
+Escribe `/exit` para cerrar Claude Code, y `claude` para volver a abrirlo.
 
-**4. Escribe esto y nada más:**
+**5. Escribe esto y nada más:**
 
 ```
 /cys:flow
 ```
 
 `cys` verá que la carpeta está vacía y te ofrecerá prepararla. Responde «sí». Aparece tu primer
-archivo, `README.md`, con el nombre de tu proyecto.
+archivo, `README.md`: es un texto normal con el nombre de tu proyecto.
 
 ## Tres formas de empezar
 
@@ -57,7 +63,8 @@ archivo, `README.md`, con el nombre de tu proyecto.
 | Una lista de cosas que la gente necesita | **Historias de usuario** | «Como vendedor quiero anotar una venta para saber cuánto vendí» |
 | Una tarea ya escrita en GitHub | **Un issue** | `#67` |
 
-GitHub es una página donde se guardan proyectos. Un issue es una tarea apuntada ahí.
+GitHub es una página donde se guardan proyectos. Un issue es una tarea apuntada ahí. No es obligatorio
+usar GitHub. Si quieres usarlo, crea una cuenta y di: «sube este proyecto a GitHub y guíame».
 
 **¿No sabes cuál? Elige una idea.**
 
@@ -82,7 +89,7 @@ Pregunta una cosa cada vez. Si no sabes algo, responde «no lo sé»: también v
 | ¿Quién lo usa? | Solo yo, desde el celular |
 | ¿Para qué? | Para no sumar a mano |
 | ¿Qué no incluye? | No imprime boletas |
-| ¿Desde qué rama parto? | `main` |
+| ¿Desde qué rama parto? | La que te sugiera. Casi siempre es `main` |
 | ¿Cómo llamo a la rama? | La que tú sugieres |
 
 Una rama es una copia de trabajo: lo que ya funciona no se toca. La principal se llama `main`.
@@ -97,15 +104,17 @@ Una rama es una copia de trabajo: lo que ya funciona no se toca. La principal se
    | Modo | Cuándo | Qué pasa |
    |---|---|---|
    | **Ligero** | Casi siempre. Si dudas, elige este | Trabaja paso a paso, delante de ti |
-   | **Paralelo** | Trabajos grandes, de 5 tareas o más | Varios ayudantes a la vez. Gasta unas 5 veces más por tarea |
+   | **Paralelo** | Trabajos grandes, de 5 tareas o más | Varios ayudantes a la vez. Gasta unas 5 veces más tokens |
 
-   No se puede cambiar a mitad del trabajo.
+   Los tokens son lo que gasta Claude al trabajar, de tu plan o de tu dinero. El modo no se puede cambiar a
+   mitad del trabajo.
 4. **Solo en paralelo: permiso para unir el trabajo.** Un «sí» no basta. Copia esta frase y cambia los
-   nombres por los que te muestre `cys`:
+   nombres de las ramas por los que te muestre `cys`. «Mergear» es unir:
 
    > Autorizo mergear de `task-1` a `task-6` en `feature/registrar-venta`
 
-**Al terminar,** `cys` te cuenta qué hizo, qué probó y qué quedó pendiente.
+**Al terminar,** `cys` te cuenta qué hizo, qué probó y qué quedó pendiente. Para verlo funcionar,
+pregunta: «¿cómo lo abro y lo pruebo?».
 
 ## Qué carpetas aparecen
 
@@ -128,7 +137,8 @@ Imagina que diste dos historias: «anotar una venta» y «ver el total del día�
 construye **solo la primera**. Para seguir con la segunda:
 
 1. **Une la primera a tu proyecto.** Si usas GitHub, pide «crea el PR»: es la propuesta con los cambios.
-   Entra en la página del PR y pulsa **Merge**, que significa unir. Después di: «cambia a main y actualiza».
+   Entra en la página del PR y pulsa **Merge**, que significa unir. Después di: «cambia a main y actualiza»,
+   para traer esos cambios a tu computadora.
    Si no usas GitHub, di: «une esta rama a main y cámbiate a main».
 2. **Empieza la segunda:**
 

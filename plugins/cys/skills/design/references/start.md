@@ -8,7 +8,9 @@ used `cys` from nothing to an entry file, and then the design starts from that f
 
 The person may not know how to program. Until the design starts:
 
-- Speak their language, in short sentences, with one idea in each.
+- Speak their language, in short sentences, with one idea in each. If they have written
+  nothing but the command, take it from their earlier messages, the files of the repo or
+  the variable `LANG`, in that order, and say that they can answer in any language.
 - Explain each technical word the first time, in common words. For example: "a branch is
   a working copy: what already works is not touched"; "a commit is a saved point that you
   can go back to".

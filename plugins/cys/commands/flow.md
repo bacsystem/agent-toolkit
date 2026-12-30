@@ -68,7 +68,7 @@ Without an entry yet, say only in one plain sentence what will happen, and give 
      refs/heads/develop`); otherwise ask the user which branch to use
      (usually `main`). Keep that name: steps 4, 10 and 11 use it.
    - If the repo has no context file (`CLAUDE.md`, `AGENTS.md` or
-     `GEMINI.md`), say so once and suggest running the `project-context`
+     `GEMINI.md`) and it already has code, say so once and suggest running the `project-context`
      skill first, so the agents know the stack, the test commands and the
      rules; the user may continue without it.
 

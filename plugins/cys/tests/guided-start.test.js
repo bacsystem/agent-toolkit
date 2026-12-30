@@ -52,6 +52,13 @@ test('start.md writes for people who do not program', () => {
   assert.match(text, /"I don't know" is always a valid answer/i);
 });
 
+// A real session greeted a Spanish speaker in English: `/cys:flow` alone says nothing about the language.
+test('start.md picks the language when the user has written nothing but the command', () => {
+  const text = flat(START);
+  assert.match(text, /nothing but the command[^.]*earlier messages[^.]*repo[^.]*`LANG`/);
+  assert.match(text, /any language/);
+});
+
 test('cys:design takes an entry file, links it and does not ask again', () => {
   const text = flat('skills/design/SKILL.md');
   assert.match(text, /\| entry file \|/);

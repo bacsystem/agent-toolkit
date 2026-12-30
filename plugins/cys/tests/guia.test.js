@@ -23,6 +23,14 @@ test('the guide tells one example from start to end', () => {
   for (const title of SECTIONS.slice(1, 7)) assert.match(section(title), /bodega|venta/i, title);
 });
 
+test('the guide explains what a beginner asked in the reading trial', () => {
+  const start = section('Empieza desde cero');
+  for (const part of ['Terminal', '`cd`', '`mkdir`', '`/exit`', 'Node es']) assert.ok(start.includes(part), part);
+  assert.match(section('Qué te va a preguntar'), /tokens/);
+  assert.match(guide, /¿cómo lo abro y lo pruebo\?/);
+  assert.match(guide, /sube este proyecto a GitHub/);
+});
+
 test('the glossary has at most 8 words', () => {
   const rows = section('Palabras nuevas').split('\n').filter((l) => l.startsWith('| ')).length - 1;
   assert.ok(rows >= 1 && rows <= 8, String(rows));

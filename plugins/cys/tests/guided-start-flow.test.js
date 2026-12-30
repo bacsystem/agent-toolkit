@@ -56,6 +56,10 @@ test('step 2 helps with unsaved changes and stops without a commit', () => {
   assert.match(noCommit, /stop/);
 });
 
+test('step 2 does not talk about the context file in a repo without code', () => {
+  assert.match(step(2), /no context file \([^)]*\) and it already has code/);
+});
+
 test('step 4 names the branch after the first story and commits the file only there', () => {
   const text = step(4);
   assert.match(text, /first story/);
