@@ -5,6 +5,21 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.16] - 2026-12-29
+
+`cys` reparte mejor las tareas entre los agentes del equipo y se recupera mejor cuando uno falla. Issue #68.
+Diseño en `docs/cys/specs/2026-12-29-cys-agent-team-findings-design.md` y plan en
+`docs/cys/plans/2026-12-29-cys-agent-team-findings.md`.
+
+### Corregido
+- `cys`: encuentra los agentes que están en subcarpetas de `.claude/agents/`, también enlazadas, como hace Claude Code. Antes los daba por no instalados y su tarea corría con el agente genérico.
+- `cys`: dos roles que usan el mismo agente, como `backend-dev` y `backend-dev-2`, suman sus archivos. Antes competían entre sí y podía ganar otro agente con menos archivos.
+- `cys`: si un implementador muere a mitad del trabajo, el reintento sigue en la carpeta que dejó y revisa lo que quedó sin commit. El registro dice «unavailable» solo si el agente no existe; si no, «gave no result».
+
+### Cambiado
+- `cys`: el revisor de cada tarea solo lee. No edita, no cambia de rama y no repite las suites ni las mutaciones, aunque el proyecto pida `pr-review`: eso queda para la revisión del PR. El registro de pruebas del implementador dice ahora de qué commit es.
+- `agents/README.md`: dice que un agente nuevo necesita su entrada en `plugins/cys/agents.json`, y que en un proyecto Go se escribe `go-dev` en vez de `backend-dev`.
+
 ## [0.7.15] - 2026-12-29
 
 Skill nueva para cuando producción falla. Issue #50. Diseño en

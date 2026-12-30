@@ -35,9 +35,9 @@ const tasksWithConcerns = [];
 // fallar con el mismo agente.
 const tasksRunGeneric = new Set();
 
-// Ledger lines about agents that could not start. They wait here for the task's record, so
+// Ledger lines about agents that did not start or gave no result. They wait here for the task's record, so
 // that they cost no agent of their own.
-const unavailableLines = new Map(tasks.map((t) => [t.id, []]));
+const fallbackLines = new Map(tasks.map((t) => [t.id, []]));
 
 function agentTypeFor(taskId) {
   if (tasksRunGeneric.has(taskId)) return null;
@@ -56,6 +56,36 @@ function teamPreamble(type) {
     `and the context file disagree, the plan's Global Constraints win for this run.\n\n`;
 }
 
+function reviewerPreamble(type) {
+  return `You run here as the team's ${type} agent, and your team contract maps to this run as ` +
+    `follows. Your issue is the task brief, and the delivery is the diff package: there is no ` +
+    `pull request and no running environment. The verdicts and findings you report are your ` +
+    `whole answer: send no messages to other agents and post nothing. Your own startup ` +
+    `(context file) still applies. When the project's context file requires its review skill ` +
+    `(\`pr-review\`), use that skill only for its criteria. The rules below also win over your ` +
+    `own contract, wherever it asks you to run or change something. The findings have ` +
+    `no limit of lines: whoever fixes them reads nothing else.\n\n`;
+}
+
+// An agent that died may have left its worktree, and git refuses to add it again.
+function reuseWorktree(taskId) {
+  const worktreeDir = `${repoPath}/.worktrees/task-${taskId}`;
+  return `If git refuses because that path already exists or the branch is already checked out in ` +
+    `another worktree (an earlier agent's), run \`git -C ${repoPath} worktree list\`, locate it, ` +
+    `and work inside that one instead: use its path wherever these instructions say ` +
+    `${worktreeDir}, also to remove it. Its uncommitted changes are unfinished work of that ` +
+    `agent: check them against the brief (${repoPath}/.cys/task-${taskId}-brief.md), never ` +
+    `discard them unread, and commit what is right. ` +
+    `If it is in the list but its folder is gone, run \`git -C ${repoPath} worktree remove ` +
+    `<path>\` with the path that the list shows, and try again. If the one you find is ${repoPath} itself, do not work ` +
+    `there: report BLOCKED. If ${worktreeDir} exists but is not in the list, it is not a ` +
+    `worktree: leave it as it is and report BLOCKED.`;
+}
+
+// The reviewer runs nothing, so a log of an earlier attempt must not pass for this one.
+const logHeader = (taskId) => `The first two lines of that log are the output of ` +
+  `\`git -C ${repoPath} rev-parse task-${taskId}\` and the command.`;
+
 // Quién hizo de verdad cada paso (etiqueta sin sufijo → agente), ya con el reintento genérico.
 const runnerByLabel = new Map();
 
@@ -70,14 +100,16 @@ async function launchWithFallback({ taskId, type, buildPrompt, opts, onFallback 
     return agent(buildPrompt(runner), runner ? { ...labeled, agentType: runner } : labeled);
   };
   if (!type) return launch(null);
+  let outcome = 'gave no result';
   try {
     const result = await launch(type);
     if (result !== null) return result;
   } catch (err) {
-    log(`Task ${taskId}: agent ${type} failed to launch: ${err?.message ?? err}`);
+    if (MISSING_AGENT_RE.test(err?.message)) outcome = 'unavailable';
+    log(`Task ${taskId}: agent ${type} failed: ${err?.message ?? err}`);
   }
   onFallback();
-  unavailableLines.get(taskId).push(`Task ${taskId}: agent ${type} unavailable, ran generic`);
+  fallbackLines.get(taskId).push(`Task ${taskId}: agent ${type} ${outcome}, ran generic`);
   return launch(null);
 }
 
@@ -275,7 +307,7 @@ async function failTask(taskId, { label, reason, ledgerLine }) {
     taskId,
     status: 'failed',
     reason,
-    ledgerLines: [...unavailableLines.get(taskId), ledgerLine],
+    ledgerLines: [...fallbackLines.get(taskId), ledgerLine],
   });
 }
 
@@ -339,7 +371,7 @@ async function implement(task) {
     `exists and did not pass the FAST-EXIT CHECK (an earlier attempt was cut off, rejected or in ` +
     `conflict, or an earlier plan left it), reuse it: ` +
     `\`git -C ${repoPath} worktree add ${worktreeDir} task-${task.id}\` (no -b), and keep ` +
-    `its commits. Then bring in what other tasks merged since, before any other change: ` +
+    `its commits. ${reuseWorktree(task.id)} Then bring in what other tasks merged since, before any other change: ` +
     `\`git -C ${worktreeDir} merge --no-edit ${integrationBranch}\`. If that merge conflicts, ` +
     `resolve it there, keeping what both sides need, and commit; if you cannot, run ` +
     `\`git -C ${worktreeDir} merge --abort\` and report BLOCKED. Nobody approved the commits ` +
@@ -387,9 +419,9 @@ async function implement(task) {
     `Before reporting DONE, run the project's full verification command (the one Global ` +
     `Constraints names, or the project's standard build-and-test command) inside your ` +
     `worktree, not only the tests the brief names: your code meets the other tasks' code ` +
-    `for the first time there. Save that final run's output to ` +
+    `for the first time there. Do it after your last commit, and save that final run's output to ` +
     `${repoPath}/.cys/task-${task.id}-tests.log (the main repo, not your worktree) so the ` +
-    `reviewer can read it after your worktree is gone. When the task implements a rule ` +
+    `reviewer can read it after your worktree is gone. ${logHeader(task.id)} When the task implements a rule ` +
     `about money, balances, concurrency, authorization or persistence, break the code on ` +
     `purpose at least once per rule after GREEN, confirm a test goes red, restore it, and ` +
     `record each mutation and the test that caught it in the report.\n\n` +
@@ -414,12 +446,14 @@ async function implement(task) {
 }
 
 async function review(task, impl) {
-  const reviewSkillNote =
-    `When the project's context file requires its review skill (\`pr-review\`), follow that ` +
-    `skill as the script for this review; everything below still applies as written.\n\n`;
   const body =
     `You are reviewing Task ${task.id}: "${task.title}" from the plan at ${planPath}. This ` +
     `is a task-scoped gate (spec compliance + code quality), not a merge review.\n\n` +
+    `You only read. Other tasks run in ${repoPath} at the same time. Never edit, create or ` +
+    `delete files there, commit, switch branches or add worktrees: the package command below ` +
+    `is the only one that writes. Do not run test suites, builds or mutations: the ` +
+    `implementer ran them, and its log is your evidence. If you doubt a result, say it in a ` +
+    `finding.\n\n` +
     `Run: \`node ${executorPath}/bin/review-package.js ${repoPath} ${impl.baseSha} ${impl.headSha} ${repoPath}/.cys\` — ` +
     `it prints a diff package file. Read that file once; it is your view ` +
     `of the change, do not re-run git — with one exception: its "## Omitted from the diff" ` +
@@ -437,7 +471,8 @@ async function review(task, impl) {
     `the report claims against it; a missing log, or one that shows fewer tests or a ` +
     `narrower command than the report says, is an Important finding, unless the project ` +
     `has no test or build command at all and the report says so: then there is nothing to ` +
-    `log, and you say so in your findings instead. The report's ` +
+    `log, and you say so in your findings instead. A log that names no commit, or one other than ` +
+    `${impl.headSha} does not show this code: that is an Important finding too. The report's ` +
     `"## Deviations from the brief" section lists where the implementer tightened or ` +
     `corrected the brief's own code: judge each deviation on its merits (a stricter test or ` +
     `a standards fix is right; a scope change is not), never as a spec failure by itself.\n\n` +
@@ -452,7 +487,7 @@ async function review(task, impl) {
   return launchWithFallback({
     taskId: task.id,
     type: agents?.reviewer ?? null,
-    buildPrompt: (type) => (type ? reviewSkillNote : '') + body,
+    buildPrompt: (type) => (type ? reviewerPreamble(type) : '') + body,
     opts: { label: `review-${task.id}`, phase: 'Review', schema: REVIEWER_SCHEMA },
   });
 }
@@ -465,14 +500,12 @@ async function fix(task, impl, findings) {
     `NEVER check out or switch branches in ${repoPath} itself — other tasks run there in ` +
     `parallel and the repo must stay on ${integrationBranch}. Work in a worktree of that ` +
     `existing branch: \`git -C ${repoPath} worktree add ${repoPath}/.worktrees/task-${task.id} ` +
-    `task-${task.id}\` (no -b: the branch exists). If git refuses because that path already ` +
-    `exists or the branch is already checked out in another worktree (the implementer's), run ` +
-    `\`git -C ${repoPath} worktree list\`, locate it, and work inside that one instead. When done, release it with \`git -C ${repoPath} worktree remove ` +
+    `task-${task.id}\` (no -b: the branch exists). ${reuseWorktree(task.id)} When done, release it with \`git -C ${repoPath} worktree remove ` +
     `--force ${repoPath}/.worktrees/task-${task.id}\` — the branch and its commits remain.\n\n` +
     `Run \`date +%H:%M:%S\` first (startedAt) and again before reporting (finishedAt).\n\n` +
-    `Re-run the project's full verification command, overwrite ` +
-    `${repoPath}/.cys/task-${task.id}-tests.log with its output and append a summary to ` +
-    `${impl.reportFile}, keeping its sections ${REPORT_SECTIONS} up to date. Report back the new HEAD SHA as headSha; branch and ` +
+    `Re-run the project's full verification command after your last commit, overwrite ` +
+    `${repoPath}/.cys/task-${task.id}-tests.log with its output, and append a summary to ` +
+    `${impl.reportFile}, keeping its sections ${REPORT_SECTIONS} up to date. ${logHeader(task.id)} Report back the new HEAD SHA as headSha; branch and ` +
     `baseSha (${impl.baseSha}) stay the same.`;
 
   return launchWithFallback({
@@ -616,7 +649,7 @@ function doneRecord(taskId, { firstImpl, impl, completion }) {
     // Primera corrida real: medir solo al implementador dejaba fuera revisión y merge (~2 min
     // por tarea). Se cuenta desde el primero: tras una ronda de fix, impl es el resultado del fix.
     startedAt: firstImpl.startedAt,
-    ledgerLines: unavailableLines.get(taskId),
+    ledgerLines: fallbackLines.get(taskId),
     completion,
   };
 }

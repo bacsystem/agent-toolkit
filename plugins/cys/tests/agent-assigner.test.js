@@ -311,3 +311,29 @@ test('byTask and reasons hold every task under its string id, including tasks wi
   assert.deepEqual(byTask, { 3: null, 12: null });
   assert.deepEqual(Object.keys(reasons), ['3', '12']);
 });
+
+test('roles that share an agent add up their files against another agent', () => {
+  const files = ['a/1', 'a/2', 'b/1', 'b/2', 'infra/1', 'infra/2', 'infra/3'];
+  const ownership = ownershipOf('devops → infra', 'backend-dev-2 → b', 'backend-dev → a');
+  assert.deepEqual(assignOne(files, { ownership }), {
+    agent: 'java-dev',
+    reason: 'context file: backend-dev, backend-dev-2 own 4/7 files',
+  });
+  assert.deepEqual(assignOne(files, { ownership, installed: ['devops'] }), {
+    agent: null,
+    reason: 'context file: backend-dev, backend-dev-2 own 4/7 files → not installed',
+  });
+});
+
+test('a file that two roles of one agent own counts once, and a role without files is not named', () => {
+  const ownership = ownershipOf('backend-dev → a', 'backend-dev-2 → a', 'backend-dev-3 → c', 'devops → infra');
+  const { agent, reason } = assignOne(['a/1', 'infra/1', 'infra/2'], { ownership });
+  assert.equal(agent, 'devops');
+  assert.equal(reason, 'context file: devops owns 2/3 files');
+  assert.equal(assignOne(['a/1'], { ownership }).reason, 'context file: backend-dev, backend-dev-2 own 1/1 files');
+});
+
+test('roles outside the registry are not added up', () => {
+  const ownership = ownershipOf('python-dev → a', 'python-dev-2 → b', 'devops → infra');
+  assert.equal(assignOne(['a/1', 'b/1', 'infra/1', 'infra/2'], { ownership }).agent, 'devops');
+});

@@ -5,6 +5,7 @@ Resumen de cada versión publicada, de la más nueva a la más antigua. El detal
 
 | Versión | Fecha | Resumen |
 |---|---|---|
+| [`v0.7.16`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.16) | 2026-12-29 | `cys` encuentra agentes en subcarpetas, suma los archivos de los roles que comparten agente, reintenta sobre el trabajo a medias y su revisor de tareas solo lee |
 | [`v0.7.15`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.15) | 2026-12-29 | Skill nueva `incident-response`: contener primero, pedir confirmación antes de tocar producción, y un informe sin culpables con la causa probada o marcada como no confirmada |
 | [`v0.7.14`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.14) | 2026-12-29 | `cys` empieza desde una idea, una historia de usuario o un issue de GitHub, y el PR cierra el issue solo si cada criterio está comprobado |
 | [`v0.7.13`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.13) | 2026-12-29 | El modo paralelo de `cys` hace los merges en un agente pequeño con Haiku y prepara el PR con Sonnet: los merges gastan un 70 % menos de tokens |
