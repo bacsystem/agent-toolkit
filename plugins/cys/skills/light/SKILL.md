@@ -104,6 +104,9 @@ the user the reason, and which commits and uncommitted files are left.
    - Only the reviewer marks a criterion `met`, never this session. What is
      still open after the second look stays open: each criterion takes its latest
      result, and the ones that the second look does not name keep the first.
+   - After the last fix commit, run again the evidence of each `met` criterion and
+     write the result in `light-review.md`. If one fails, it is `not met`: a fix
+     may have broken what the reviewer saw.
    - If there were only Minor ones and no criterion to check again, the tests are enough: write in
      `light-review.md` that the second look is not needed.
 

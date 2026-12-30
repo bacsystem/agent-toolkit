@@ -844,3 +844,7 @@ test('an issue read before the rules, with another command, is read again with t
   assert.match(entryReference(), /If you already read the issue with another command, run these two anyway/);
   assert.match(flat('guide', 'SKILL.md'), /do not read the issue yourself first: `cys:design` has the exact command/);
 });
+
+test('cys:light checks the met criteria again when code changed after the review', () => {
+  assert.match(lightSkill(), /After the last fix commit, run again the evidence of each `met` criterion[^.]*\. If one fails, it is `not met`/);
+});
