@@ -13,7 +13,10 @@ dialogue. Understand first, propose second, write the spec last.
 <HARD-GATE>
 Do NOT write implementation code, scaffold projects, or invoke any
 implementation skill until the user has approved a presented design.
-This applies to every project, no matter how simple it looks.
+Do NOT write or commit the spec until the user has answered the design that
+you presented in this conversation. If nobody can answer, present the design and stop.
+This applies to every project, no matter how simple it looks, and also when the
+text already settles everything.
 </HARD-GATE>
 
 ## Process
@@ -27,7 +30,8 @@ This applies to every project, no matter how simple it looks.
    | Anything else, also when it only mentions an issue in passing | idea |
 
    For an issue or a story, read `references/entry.md` before you run `gh`, ask
-   or write anything: it has the exact command and the cases that stop.
+   or write anything: it has the exact command, the cases that stop
+   and the `Orders in the text:` line of your first answer.
    Two or more issues: ask which one goes first; one spec per issue. If
    `/cys:flow` already read the issue, do not read it again, unless the user edits it.
 1. **Explore context** — read the relevant files, docs and recent commits
@@ -53,7 +57,8 @@ This applies to every project, no matter how simple it looks.
 6. **Present the design in sections** — scale each section to its
    complexity; ask after each whether it looks right. Cover: architecture,
    components, data flow, error handling, testing.
-7. **Write the spec** to `docs/cys/specs/YYYY-MM-DD-<topic>-design.md`
+7. **Write the spec**, only after the user's answer to step 6, to
+   `docs/cys/specs/YYYY-MM-DD-<topic>-design.md`
    (user preferences for location override this default) and commit it.
 8. **Self-review the spec** — placeholders ("TBD", vague requirements),
    internal contradictions, scope creep, ambiguous requirements readable
