@@ -701,12 +701,15 @@ lo lanzan por su nombre, que no tiene ese problema.
 ### How a task gets its agent
 
 The commands run `bin/assign-agents.js` after parsing the plan. It finds the installed
-agents in `~/.claude/agents/` and the repo's `.claude/agents/`, by the `name` each file declares. For each
+agents in `~/.claude/agents/` and the repo's `.claude/agents/`, by the `name` each file declares. Subfolders
+count too, linked ones included, up to 200 folders in each place. For each
 task, the first rule that matches wins:
 
 1. **Context file.** The "file ownership by role" section of the project's context
    file: the task goes to the role that owns most of its `Files`. The registry's
-   aliases translate role names (`backend-dev-2` → `java-dev`); an installed agent
+   aliases translate role names (`backend-dev-2` → `java-dev`), and roles that share an
+   agent add up their files. `backend-dev*` always means `java-dev`: in a Go project,
+   write `go-dev`. An installed agent
    that is not in the registry can be named directly. A role that does not write code
    (`qa`, `architect`, `po`, `tech-lead`, `security-reviewer`) never implements: its task goes on to rule 2.
 2. **Stack.** The registry's `signals`, matched against the task's `Files` and the
@@ -719,8 +722,14 @@ alphabetical order; the reason says which one decided.
 
 The command prints a task → agent table with the reason for each row and waits: confirm
 it, or change rows in plain language ("task 5 → devops"). Nothing launches before
-that. If the harness cannot open an agent during the run, whether to implement, review or
-fix, that step is retried once with the generic one and `.cys/progress.md` records it.
+that. If an agent cannot be opened during the run or ends without a result, whether to
+implement, review or fix, that step is retried once with the generic one. `.cys/progress.md`
+records it: `unavailable` when the agent does not exist, `gave no result` when it died, was
+skipped or failed. A retried implementer goes on in the worktree that the first one left.
+
+The reviewer of a task only reads: the diff and the implementer's test log. It does not
+change files or branches, and does not repeat the tests, even when the project requires
+`pr-review`; the review of the PR does that.
 
 The confirmed assignment is stored as `agents` in `.cys/state.json`. Resuming a run
 reuses it for the remaining tasks and recomputes only the rows whose agent is no

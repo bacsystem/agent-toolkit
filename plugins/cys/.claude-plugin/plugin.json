@@ -1,6 +1,6 @@
 {
   "name": "cys",
-  "version": "0.7.15",
+  "version": "0.7.16",
   "description": "Development methodology skills: design, plan, run, check. Small plans run in light mode, in one session; bigger ones run their tasks in parallel. Shipping is done by agent-toolkit's git-flow skill. Named after the author's twin daughters, Cielo y Sophia.",
   "author": {
     "name": "Christian Bacilio"

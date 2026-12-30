@@ -28,6 +28,9 @@ dos instancias de `java-dev` con nombres distintos (por ejemplo `backend-dev` y
 No se crea ningún archivo nuevo: un desarrollador más es otra instancia del mismo
 agente, con otro nombre.
 
+Usa el nombre de su tecnología. `cys` lee `backend-dev*` como `java-dev`, así que en un proyecto Go escribe
+`go-dev` (`go-dev-2`, etc.) en la propiedad de archivos.
+
 1. En el archivo de contexto del proyecto (`GEMINI.md`, `AGENTS.md` o `CLAUDE.md`), agrega el nombre a la lista de roles y dale su
    parte en la propiedad de archivos (por ejemplo, `backend-dev-3` →
    `adapters/out-mail` y `adapters/out-pdf`; `go-dev-2` → `internal/carga`). Dos
@@ -42,6 +45,13 @@ agente, con otro nombre.
 El límite real no es el número de agentes sino cuánto trabajo independiente hay:
 si dos tareas tocan el mismo módulo o dependen una de otra, un desarrollador más
 no acelera, solo genera conflictos.
+
+### Agregar un agente nuevo
+
+Un archivo nuevo en esta carpeta necesita también su entrada en
+[`plugins/cys/agents.json`](../plugins/cys/agents.json), con su `role`; `scripts/tests/test-agentes.sh` falla
+si falta. Los campos están en el
+[README de `cys`](../plugins/cys/README.md#adding-an-agent).
 
 ## Contrato con el proyecto
 
