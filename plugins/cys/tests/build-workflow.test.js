@@ -1355,6 +1355,7 @@ test('implement and fix reuse a worktree with the same rules, and never the shar
     const { prompt } = run.launched(label)[0];
     assert.match(prompt, /uncommitted changes[^:]*: check them against the brief[^,]*, never discard them unread/, label);
     assert.match(prompt, /If the one you find is \/repo itself[^.]*report BLOCKED/, label);
+    assert.match(prompt, /work inside that one instead: use its path wherever these instructions say \/repo\/\.worktrees\/task-1, also to remove it/, label);
     assert.match(prompt, /check them against the brief \(\/repo\/\.cys\/task-1-brief\.md\)/, label);
     assert.match(prompt, /in the list but its folder is gone[^.]*worktree remove <path>`[^.]*the path that the list shows[^.]*try again/, label);
     assert.match(prompt, /If \/repo\/\.worktrees\/task-1 exists but is not in the list[^.]*report BLOCKED/, label);

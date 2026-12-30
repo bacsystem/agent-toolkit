@@ -72,7 +72,8 @@ function reuseWorktree(taskId) {
   const worktreeDir = `${repoPath}/.worktrees/task-${taskId}`;
   return `If git refuses because that path already exists or the branch is already checked out in ` +
     `another worktree (an earlier agent's), run \`git -C ${repoPath} worktree list\`, locate it, ` +
-    `and work inside that one instead. Its uncommitted changes are unfinished work of that ` +
+    `and work inside that one instead: use its path wherever these instructions say ` +
+    `${worktreeDir}, also to remove it. Its uncommitted changes are unfinished work of that ` +
     `agent: check them against the brief (${repoPath}/.cys/task-${taskId}-brief.md), never ` +
     `discard them unread, and commit what is right. ` +
     `If it is in the list but its folder is gone, run \`git -C ${repoPath} worktree remove ` +

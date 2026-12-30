@@ -90,3 +90,15 @@ test('reads only the start of each file: the name is in the frontmatter', (t) =>
   });
   assert.deepEqual(listInstalledAgents([base]), ['long']);
 });
+
+test('a line cut by the read limit does not pass for the closing fence', (t) => {
+  const limit = 16 * 1024;
+  const start = '---\nname: cut\n';
+  const upTo = (fence) => `${start}${'#'.repeat(limit - start.length - fence.length)}${fence}`;
+  const base = baseWith(t, {
+    'cut.md': `${upTo('\n---')}not-a-fence\n`,
+    'whole.md': `${upTo('\n---\n').replace('name: cut', 'name: all')}body`,
+    'exact.md': upTo('\n---').replace('name: cut', 'name: end'),
+  });
+  assert.deepEqual(listInstalledAgents([base]), ['all', 'end']);
+});

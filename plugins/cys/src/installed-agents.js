@@ -21,7 +21,9 @@ function readAgentFile(file) {
     if (!stats.isFile() || stats.size > MAX_AGENT_FILE_BYTES) return '';
     fd = openSync(file, 'r');
     const buffer = Buffer.alloc(Math.min(stats.size, MAX_FRONTMATTER_BYTES));
-    return buffer.toString('utf8', 0, readSync(fd, buffer, 0, buffer.length, 0));
+    const text = buffer.toString('utf8', 0, readSync(fd, buffer, 0, buffer.length, 0));
+    // The limit may cut a line, and what is left of it could look like the closing fence.
+    return stats.size > buffer.length ? text.slice(0, text.lastIndexOf('\n') + 1) : text;
   } catch {
     return ''; // A broken link or an unreadable file is not an installed agent.
   } finally {
