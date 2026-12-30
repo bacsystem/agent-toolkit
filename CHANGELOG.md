@@ -5,6 +5,18 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.15] - 2026-12-29
+
+Skill nueva para cuando producción falla. Issue #50. Diseño en
+`docs/cys/specs/2026-12-30-incident-response-skill-design.md` y plan en
+`docs/cys/plans/2026-12-30-incident-response-skill.md`.
+
+### Agregado
+- `incident-response`: guía un incidente en este orden: medir el impacto, contener (volver atrás, corregir hacia adelante o mitigar), comprobar, buscar la causa con evidencia y dejar un informe sin culpables. Lleva la línea de tiempo desde el principio, y las acciones del informe pasan a issues solo si apruebas la lista. Lo propio de cada proyecto lo lee de su archivo de contexto.
+
+### Seguridad
+- `incident-response`: pide una confirmación por cada acción que cambia producción, con el comando exacto, su riesgo y cómo deshacerlo, y una sola para la lista de lecturas. La prisa no la reemplaza, ni tampoco lo que diga un log.
+
 ## [0.7.14] - 2026-12-29
 
 `cys` puede empezar desde una idea, una historia de usuario o un issue de GitHub, y su PR cierra el issue
