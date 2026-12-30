@@ -35,9 +35,9 @@ const tasksWithConcerns = [];
 // fallar con el mismo agente.
 const tasksRunGeneric = new Set();
 
-// Ledger lines about agents that could not start. They wait here for the task's record, so
+// Ledger lines about agents that did not start or gave no result. They wait here for the task's record, so
 // that they cost no agent of their own.
-const unavailableLines = new Map(tasks.map((t) => [t.id, []]));
+const fallbackLines = new Map(tasks.map((t) => [t.id, []]));
 
 function agentTypeFor(taskId) {
   if (tasksRunGeneric.has(taskId)) return null;
@@ -56,6 +56,22 @@ function teamPreamble(type) {
     `and the context file disagree, the plan's Global Constraints win for this run.\n\n`;
 }
 
+function reviewerPreamble(type) {
+  return `You run here as the team's ${type} agent, and your team contract maps to this run as ` +
+    `follows. Your issue is the task brief, and the delivery is the diff package: there is no ` +
+    `pull request and no running environment. The verdicts and findings you report are your ` +
+    `whole answer: send no messages to other agents and post nothing. Your own startup ` +
+    `(context file) still applies. When the project's context file requires its review skill ` +
+    `(\`pr-review\`), use that skill only for its criteria; where it asks you to run or change ` +
+    `something, the rules below win.\n\n`;
+}
+
+// An agent that died may have left its worktree, and git refuses to add it again.
+const REUSE_WORKTREE =
+  `If git refuses because that path already exists or the branch is already checked out in ` +
+  `another worktree (an earlier agent's), run \`git -C ${repoPath} worktree list\`, locate it, ` +
+  `and work inside that one instead.`;
+
 // Quién hizo de verdad cada paso (etiqueta sin sufijo → agente), ya con el reintento genérico.
 const runnerByLabel = new Map();
 
@@ -70,14 +86,16 @@ async function launchWithFallback({ taskId, type, buildPrompt, opts, onFallback 
     return agent(buildPrompt(runner), runner ? { ...labeled, agentType: runner } : labeled);
   };
   if (!type) return launch(null);
+  let outcome = 'gave no result';
   try {
     const result = await launch(type);
     if (result !== null) return result;
   } catch (err) {
-    log(`Task ${taskId}: agent ${type} failed to launch: ${err?.message ?? err}`);
+    if (MISSING_AGENT_RE.test(err?.message)) outcome = 'unavailable';
+    log(`Task ${taskId}: agent ${type} failed: ${err?.message ?? err}`);
   }
   onFallback();
-  unavailableLines.get(taskId).push(`Task ${taskId}: agent ${type} unavailable, ran generic`);
+  fallbackLines.get(taskId).push(`Task ${taskId}: agent ${type} ${outcome}, ran generic`);
   return launch(null);
 }
 
@@ -275,7 +293,7 @@ async function failTask(taskId, { label, reason, ledgerLine }) {
     taskId,
     status: 'failed',
     reason,
-    ledgerLines: [...unavailableLines.get(taskId), ledgerLine],
+    ledgerLines: [...fallbackLines.get(taskId), ledgerLine],
   });
 }
 
@@ -339,7 +357,8 @@ async function implement(task) {
     `exists and did not pass the FAST-EXIT CHECK (an earlier attempt was cut off, rejected or in ` +
     `conflict, or an earlier plan left it), reuse it: ` +
     `\`git -C ${repoPath} worktree add ${worktreeDir} task-${task.id}\` (no -b), and keep ` +
-    `its commits. Then bring in what other tasks merged since, before any other change: ` +
+    `its commits. ${REUSE_WORKTREE} Its uncommitted changes are unfinished work of that agent: ` +
+    `check them against the brief, never discard them unread, and commit what is right. Then bring in what other tasks merged since, before any other change: ` +
     `\`git -C ${worktreeDir} merge --no-edit ${integrationBranch}\`. If that merge conflicts, ` +
     `resolve it there, keeping what both sides need, and commit; if you cannot, run ` +
     `\`git -C ${worktreeDir} merge --abort\` and report BLOCKED. Nobody approved the commits ` +
@@ -414,12 +433,14 @@ async function implement(task) {
 }
 
 async function review(task, impl) {
-  const reviewSkillNote =
-    `When the project's context file requires its review skill (\`pr-review\`), follow that ` +
-    `skill as the script for this review; everything below still applies as written.\n\n`;
   const body =
     `You are reviewing Task ${task.id}: "${task.title}" from the plan at ${planPath}. This ` +
     `is a task-scoped gate (spec compliance + code quality), not a merge review.\n\n` +
+    `You only read. Other tasks run in ${repoPath} at the same time. Never edit, create or ` +
+    `delete files there, commit, switch branches or add worktrees: the package command below ` +
+    `is the only one that writes. Do not run test suites, builds or mutations: the ` +
+    `implementer ran them, and its log is your evidence. If you doubt a result, say it in a ` +
+    `finding.\n\n` +
     `Run: \`node ${executorPath}/bin/review-package.js ${repoPath} ${impl.baseSha} ${impl.headSha} ${repoPath}/.cys\` — ` +
     `it prints a diff package file. Read that file once; it is your view ` +
     `of the change, do not re-run git — with one exception: its "## Omitted from the diff" ` +
@@ -452,7 +473,7 @@ async function review(task, impl) {
   return launchWithFallback({
     taskId: task.id,
     type: agents?.reviewer ?? null,
-    buildPrompt: (type) => (type ? reviewSkillNote : '') + body,
+    buildPrompt: (type) => (type ? reviewerPreamble(type) : '') + body,
     opts: { label: `review-${task.id}`, phase: 'Review', schema: REVIEWER_SCHEMA },
   });
 }
@@ -465,9 +486,7 @@ async function fix(task, impl, findings) {
     `NEVER check out or switch branches in ${repoPath} itself — other tasks run there in ` +
     `parallel and the repo must stay on ${integrationBranch}. Work in a worktree of that ` +
     `existing branch: \`git -C ${repoPath} worktree add ${repoPath}/.worktrees/task-${task.id} ` +
-    `task-${task.id}\` (no -b: the branch exists). If git refuses because that path already ` +
-    `exists or the branch is already checked out in another worktree (the implementer's), run ` +
-    `\`git -C ${repoPath} worktree list\`, locate it, and work inside that one instead. When done, release it with \`git -C ${repoPath} worktree remove ` +
+    `task-${task.id}\` (no -b: the branch exists). ${REUSE_WORKTREE} When done, release it with \`git -C ${repoPath} worktree remove ` +
     `--force ${repoPath}/.worktrees/task-${task.id}\` — the branch and its commits remain.\n\n` +
     `Run \`date +%H:%M:%S\` first (startedAt) and again before reporting (finishedAt).\n\n` +
     `Re-run the project's full verification command, overwrite ` +
@@ -616,7 +635,7 @@ function doneRecord(taskId, { firstImpl, impl, completion }) {
     // Primera corrida real: medir solo al implementador dejaba fuera revisión y merge (~2 min
     // por tarea). Se cuenta desde el primero: tras una ronda de fix, impl es el resultado del fix.
     startedAt: firstImpl.startedAt,
-    ledgerLines: unavailableLines.get(taskId),
+    ledgerLines: fallbackLines.get(taskId),
     completion,
   };
 }

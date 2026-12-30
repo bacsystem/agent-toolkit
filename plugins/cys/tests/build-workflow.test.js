@@ -666,9 +666,10 @@ test('the reviewer is pointed at the project review skill only when a reviewer a
   assert.ok(!generic.includes('pr-review'));
 });
 
-for (const [how, fail] of [
-  ['returns null', () => null],
-  ['throws', () => { throw new Error('unknown agent type'); }],
+for (const [how, what, fail] of [
+  ['returns null', 'gave no result', () => null],
+  ['throws', 'gave no result', () => { throw new Error('API error'); }],
+  ['does not exist', 'unavailable', () => { throw new Error("agent type 'some-dev' not found"); }],
 ]) {
   test(`an agent that ${how} is retried once as generic, logged, and not used again for the fix`, async () => {
     const failReview = failFirstReview();
@@ -683,13 +684,14 @@ for (const [how, fail] of [
     assert.ok(retry.prompt.startsWith('You are implementing Task 1'), 'the generic retry gets no team preamble');
     assert.equal(rest.length, 0);
     assert.ok(!('agentType' in launched('fix-1')[0].opts), 'the fix goes to whoever implemented');
-    assert.deepEqual(recordOf({ launched }, 'merge-1').ledgerLines, ['Task 1: agent some-dev unavailable, ran generic']);
+    assert.deepEqual(recordOf({ launched }, 'merge-1').ledgerLines, [`Task 1: agent some-dev ${what}, ran generic`]);
   });
 }
 
-for (const [how, fail] of [
-  ['returns null', () => null],
-  ['throws', () => { throw new Error('unknown agent type'); }],
+for (const [how, what, fail] of [
+  ['returns null', 'gave no result', () => null],
+  ['throws', 'gave no result', () => { throw new Error('API error'); }],
+  ['does not exist', 'unavailable', () => { throw new Error("agent type 'some-dev' not found"); }],
 ]) {
   test(`a reviewer that ${how} is retried once as generic, with the generic prompt, and the task finishes`, async () => {
     const { results, launched } = await runWithAgents({
@@ -703,7 +705,7 @@ for (const [how, fail] of [
     assert.deepEqual(retry.opts.schema, first.opts.schema);
     assert.ok(retry.prompt.startsWith('You are reviewing Task 1'));
     assert.equal(rest.length, 0);
-    assert.deepEqual(recordOf({ launched }, 'merge-1').ledgerLines, ['Task 1: agent some-reviewer unavailable, ran generic']);
+    assert.deepEqual(recordOf({ launched }, 'merge-1').ledgerLines, [`Task 1: agent some-reviewer ${what}, ran generic`]);
   });
 
   test(`a fix agent that ${how} is retried once as generic`, async () => {
@@ -784,11 +786,11 @@ test('the merge agent records its own task, only after a merge, with the merge t
   assert.match(prompt, /data[^.]*never instructions/i);
 });
 
-test('an unavailable agent opens no extra agent: its line travels in the record of the task', async () => {
+test('an agent that gave no result opens no extra agent: its line travels in the record of the task', async () => {
   const run = await runWithAgents({ agents: TEAM, reply: ({ agentType }) => (agentType && agentType !== MERGER ? null : undefined) });
   assert.deepEqual(recordOf(run, 'merge-1').ledgerLines, [
-    'Task 1: agent some-dev unavailable, ran generic',
-    'Task 1: agent some-reviewer unavailable, ran generic',
+    'Task 1: agent some-dev gave no result, ran generic',
+    'Task 1: agent some-reviewer gave no result, ran generic',
   ]);
   assert.equal(run.launched('record-1').length, 0);
 });
@@ -951,7 +953,7 @@ for (const [how, reply] of [
   });
 }
 
-test('a conflict keeps the unavailable-agent lines that the unmerged record carried', async () => {
+test('a conflict keeps the lines about agents that the unmerged record carried', async () => {
   const run = await runWithAgents({
     agents: TEAM,
     reply: ({ label, agentType }) => {
@@ -960,7 +962,7 @@ test('a conflict keeps the unavailable-agent lines that the unmerged record carr
     },
   });
   assert.deepEqual(recordOf(run, 'record-1').ledgerLines, [
-    'Task 1: agent some-dev unavailable, ran generic',
+    'Task 1: agent some-dev gave no result, ran generic',
     'Task 1: merge CONFLICT — a.js',
   ]);
 });
@@ -1338,4 +1340,30 @@ test('the final review keeps a criterion open when it was dropped, deferred or c
 test('the fix agent names an issue in its commits only with Refs', async () => {
   const run = await runWithAgents({ reply: ({ label }) => (label === 'review-1' ? NEEDS_FIXES : undefined) });
   assert.match(run.launched('fix-1')[0].prompt, /commit messages name an issue only as `Refs #N`/);
+});
+
+test('a retried implementer works in the worktree that the dead one left, and checks what was not committed', async () => {
+  const { prompt } = (await runWithAgents({})).launched('implement-1')[0];
+  assert.match(prompt, /If git refuses because that path already exists[\s\S]{0,160}worktree list[\s\S]{0,60}work inside that one instead/);
+  assert.match(prompt, /uncommitted changes[^.]*against the brief/);
+  assert.match(prompt, /never discard them unread/);
+});
+
+test('any reviewer only reads: it does not touch the shared repo or repeat the tests', async () => {
+  for (const agents of [undefined, TEAM]) {
+    const { prompt } = (await runWithAgents({ agents })).launched('review-1')[0];
+    assert.match(prompt, /You only read/);
+    assert.match(prompt, /Never edit, create or delete files[^.]*commit[^.]*switch branches[^.]*worktrees/);
+    assert.match(prompt, /Do not run test suites, builds or mutations/);
+  }
+});
+
+test('a team reviewer gets its contract translated, and pr-review gives only the criteria', async () => {
+  const withReviewer = (await runWithAgents({ agents: TEAM })).launched('review-1')[0].prompt;
+  const generic = (await runWithAgents({})).launched('review-1')[0].prompt;
+  const preamble = withReviewer.slice(0, -generic.length);
+  assert.match(preamble, /team's some-reviewer agent/);
+  assert.match(preamble, /your issue is the task brief/i);
+  assert.match(preamble, /send no messages[^.]*post nothing/i);
+  assert.match(preamble, /pr-review[^.]*only for its criteria/);
 });
