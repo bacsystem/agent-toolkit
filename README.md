@@ -61,6 +61,7 @@ El detalle de cada una está en su `SKILL.md`.
 |---|---|---|
 | [`docs-sync`](./skills/docs-sync/SKILL.md) | Contrasta los docs que afirman un estado con GitHub y el código, y corrige los desvíos | «¿qué falta?», «¿está cerrado X?» |
 | [`git-flow`](./skills/git-flow/SKILL.md) | Lleva tus cambios hasta el PR: rama, commit, versión y descripción | «crea el PR», `/git-flow` |
+| [`incident-response`](./skills/incident-response/SKILL.md) | Guía un incidente en producción: contiene primero, pide confirmación antes de tocar nada, lleva la línea de tiempo, busca la causa con evidencia y deja un informe sin culpables | «se cayó producción», `/incident-response` |
 | [`pr-review`](./skills/pr-review/SKILL.md) | Revisa un PR a fondo y termina en un veredicto; puede publicarlo y corregir los hallazgos | `/pr-review 42 --comment` |
 | [`project-context`](./skills/project-context/SKILL.md) | Prepara el archivo de contexto de un proyecto (`CLAUDE.md`) para el equipo de agentes: deduce lo que puede del repo y pregunta el resto | «prepara el proyecto para los agentes» |
 | [`publish-repo`](./skills/publish-repo/SKILL.md) | Revisa un repo antes de hacerlo público: secretos, datos privados y todo lo que GitHub expone. Necesita `gitleaks` | «¿puedo hacer público este repo?» |
