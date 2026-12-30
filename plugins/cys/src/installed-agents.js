@@ -2,8 +2,11 @@ import { closeSync, openSync, readSync, readdirSync, realpathSync, statSync } fr
 import path from 'node:path';
 
 const MAX_AGENT_FILE_BYTES = 256 * 1024;
-// The session-start hook runs this in any repo, and a link in it may point to a whole disk.
+const MAX_FRONTMATTER_BYTES = 16 * 1024;
+// The session-start hook runs this in any repo: a link in it may point to a whole disk, and
+// thousands of links cost nothing to commit.
 const MAX_AGENT_FOLDERS = 200;
+const MAX_AGENT_ENTRIES = 5000;
 const FRONTMATTER_RE = /^---\r?\n([^]*?)\r?\n---(?:\r?\n|$)/;
 // A plain name only: agent files come with the repo, and these names end up in the
 // assistant's context and in the commands it writes.
@@ -17,8 +20,8 @@ function readAgentFile(file) {
     const stats = statSync(file);
     if (!stats.isFile() || stats.size > MAX_AGENT_FILE_BYTES) return '';
     fd = openSync(file, 'r');
-    const buffer = Buffer.alloc(stats.size);
-    return buffer.toString('utf8', 0, readSync(fd, buffer, 0, stats.size, 0));
+    const buffer = Buffer.alloc(Math.min(stats.size, MAX_FRONTMATTER_BYTES));
+    return buffer.toString('utf8', 0, readSync(fd, buffer, 0, buffer.length, 0));
   } catch {
     return ''; // A broken link or an unreadable file is not an installed agent.
   } finally {
@@ -44,16 +47,19 @@ function realFolder(folder) {
 }
 
 // Claude Code loads agents from subfolders at any depth, linked ones included. Nearest first,
-// so that the limit never costs an agent of the top level.
+// so that the limits cost first the agents that are deepest.
 function listAgentFiles(root) {
   const seen = new Set();
   const files = [];
   const queue = [root];
-  while (queue.length > 0 && seen.size < MAX_AGENT_FOLDERS) {
+  let entriesLeft = MAX_AGENT_ENTRIES;
+  while (queue.length > 0 && seen.size < MAX_AGENT_FOLDERS && entriesLeft > 0) {
     const folder = realFolder(queue.shift());
     if (folder === null || seen.has(folder)) continue;
     seen.add(folder);
-    for (const entry of listFolder(folder)) {
+    const entries = listFolder(folder).slice(0, entriesLeft);
+    entriesLeft -= entries.length;
+    for (const entry of entries) {
       const entryPath = path.join(folder, entry.name);
       if (entry.isDirectory() || entry.isSymbolicLink()) queue.push(entryPath);
       if (entry.name.endsWith('.md')) files.push(entryPath);

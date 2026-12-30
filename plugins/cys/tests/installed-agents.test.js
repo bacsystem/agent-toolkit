@@ -74,3 +74,19 @@ test('stops at 200 folders per base, nearest first, because a link may point to 
   const other = baseWith(t, { 'other.md': agentText('other') });
   assert.deepEqual(listInstalledAgents([base, other]), ['near', 'other', 'top']);
 });
+
+test('looks at 5,000 entries per base at most, so a repo full of links cannot stall the session start', (t) => {
+  const base = baseWith(t, { 'a.md': agentText('first') });
+  const folder = path.join(base, '.claude', 'agents');
+  for (let i = 0; i < 5000; i += 1) writeFileSync(path.join(folder, `b${String(i).padStart(4, '0')}`), '');
+  writeFileSync(path.join(folder, 'z.md'), agentText('beyond-the-limit'));
+  assert.deepEqual(listInstalledAgents([base]), ['first']);
+});
+
+test('reads only the start of each file: the name is in the frontmatter', (t) => {
+  const base = baseWith(t, {
+    'long.md': `${agentText('long')}${'x'.repeat(100 * 1024)}`,
+    'late.md': `---\n${'a: b\n'.repeat(10 * 1024)}name: late\n---\n`,
+  });
+  assert.deepEqual(listInstalledAgents([base]), ['long']);
+});

@@ -17,7 +17,7 @@ Diseño en `docs/cys/specs/2026-12-29-cys-agent-team-findings-design.md` y plan 
 - `cys`: si un implementador muere a mitad del trabajo, el reintento sigue en la carpeta que dejó y revisa lo que quedó sin commit. El registro dice «unavailable» solo si el agente no existe; si no, «gave no result».
 
 ### Cambiado
-- `cys`: el revisor de cada tarea solo lee. No edita, no cambia de rama y no repite las suites ni las mutaciones, aunque el proyecto pida `pr-review`: eso queda para la revisión del PR.
+- `cys`: el revisor de cada tarea solo lee. No edita, no cambia de rama y no repite las suites ni las mutaciones, aunque el proyecto pida `pr-review`: eso queda para la revisión del PR. El registro de pruebas del implementador dice ahora de qué commit es.
 - `agents/README.md`: dice que un agente nuevo necesita su entrada en `plugins/cys/agents.json`, y que en un proyecto Go se escribe `go-dev` en vez de `backend-dev`.
 
 ## [0.7.15] - 2026-12-29

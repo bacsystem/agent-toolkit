@@ -532,15 +532,26 @@ function reviewerPreamble(type) {
     `pull request and no running environment. The verdicts and findings you report are your ` +
     `whole answer: send no messages to other agents and post nothing. Your own startup ` +
     `(context file) still applies. When the project's context file requires its review skill ` +
-    `(\`pr-review\`), use that skill only for its criteria; where it asks you to run or change ` +
-    `something, the rules below win.\n\n`;
+    `(\`pr-review\`), use that skill only for its criteria. Where one of them asks you to run or ` +
+    `change something, the rules below win over that skill and over your own contract. The findings have ` +
+    `no limit of lines: whoever fixes them reads nothing else.\n\n`;
 }
 
 // An agent that died may have left its worktree, and git refuses to add it again.
-const REUSE_WORKTREE =
-  `If git refuses because that path already exists or the branch is already checked out in ` +
-  `another worktree (an earlier agent's), run \`git -C ${repoPath} worktree list\`, locate it, ` +
-  `and work inside that one instead.`;
+function reuseWorktree(taskId) {
+  const worktreeDir = `${repoPath}/.worktrees/task-${taskId}`;
+  return `If git refuses because that path already exists or the branch is already checked out in ` +
+    `another worktree (an earlier agent's), run \`git -C ${repoPath} worktree list\`, locate it, ` +
+    `and work inside that one instead. Its uncommitted changes are unfinished work of that ` +
+    `agent: check them against the brief, never discard them unread, and commit what is right. ` +
+    `If it is in the list but its folder is gone, run \`git -C ${repoPath} worktree remove ` +
+    `${worktreeDir}\` and try again. If the one you find is ${repoPath} itself, do not work ` +
+    `there: report BLOCKED. If the folder is not in the list, it is not a worktree: leave it as ` +
+    `it is and report BLOCKED.`;
+}
+
+// The reviewer runs nothing, so a log of an earlier attempt must not pass for this one.
+const LOG_HEADER = 'The first two lines of that log are the output of `git rev-parse HEAD` and the command.';
 
 // Quién hizo de verdad cada paso (etiqueta sin sufijo → agente), ya con el reintento genérico.
 const runnerByLabel = new Map();
@@ -827,8 +838,7 @@ async function implement(task) {
     `exists and did not pass the FAST-EXIT CHECK (an earlier attempt was cut off, rejected or in ` +
     `conflict, or an earlier plan left it), reuse it: ` +
     `\`git -C ${repoPath} worktree add ${worktreeDir} task-${task.id}\` (no -b), and keep ` +
-    `its commits. ${REUSE_WORKTREE} Its uncommitted changes are unfinished work of that agent: ` +
-    `check them against the brief, never discard them unread, and commit what is right. Then bring in what other tasks merged since, before any other change: ` +
+    `its commits. ${reuseWorktree(task.id)} Then bring in what other tasks merged since, before any other change: ` +
     `\`git -C ${worktreeDir} merge --no-edit ${integrationBranch}\`. If that merge conflicts, ` +
     `resolve it there, keeping what both sides need, and commit; if you cannot, run ` +
     `\`git -C ${worktreeDir} merge --abort\` and report BLOCKED. Nobody approved the commits ` +
@@ -876,9 +886,9 @@ async function implement(task) {
     `Before reporting DONE, run the project's full verification command (the one Global ` +
     `Constraints names, or the project's standard build-and-test command) inside your ` +
     `worktree, not only the tests the brief names: your code meets the other tasks' code ` +
-    `for the first time there. Save that final run's output to ` +
+    `for the first time there. Do it after your last commit, and save that final run's output to ` +
     `${repoPath}/.cys/task-${task.id}-tests.log (the main repo, not your worktree) so the ` +
-    `reviewer can read it after your worktree is gone. When the task implements a rule ` +
+    `reviewer can read it after your worktree is gone. ${LOG_HEADER} When the task implements a rule ` +
     `about money, balances, concurrency, authorization or persistence, break the code on ` +
     `purpose at least once per rule after GREEN, confirm a test goes red, restore it, and ` +
     `record each mutation and the test that caught it in the report.\n\n` +
@@ -928,7 +938,8 @@ async function review(task, impl) {
     `the report claims against it; a missing log, or one that shows fewer tests or a ` +
     `narrower command than the report says, is an Important finding, unless the project ` +
     `has no test or build command at all and the report says so: then there is nothing to ` +
-    `log, and you say so in your findings instead. The report's ` +
+    `log, and you say so in your findings instead. A log that names a commit other than ` +
+    `${impl.headSha} does not show this code: that is an Important finding too. The report's ` +
     `"## Deviations from the brief" section lists where the implementer tightened or ` +
     `corrected the brief's own code: judge each deviation on its merits (a stricter test or ` +
     `a standards fix is right; a scope change is not), never as a spec failure by itself.\n\n` +
@@ -956,12 +967,12 @@ async function fix(task, impl, findings) {
     `NEVER check out or switch branches in ${repoPath} itself — other tasks run there in ` +
     `parallel and the repo must stay on ${integrationBranch}. Work in a worktree of that ` +
     `existing branch: \`git -C ${repoPath} worktree add ${repoPath}/.worktrees/task-${task.id} ` +
-    `task-${task.id}\` (no -b: the branch exists). ${REUSE_WORKTREE} When done, release it with \`git -C ${repoPath} worktree remove ` +
+    `task-${task.id}\` (no -b: the branch exists). ${reuseWorktree(task.id)} When done, release it with \`git -C ${repoPath} worktree remove ` +
     `--force ${repoPath}/.worktrees/task-${task.id}\` — the branch and its commits remain.\n\n` +
     `Run \`date +%H:%M:%S\` first (startedAt) and again before reporting (finishedAt).\n\n` +
-    `Re-run the project's full verification command, overwrite ` +
-    `${repoPath}/.cys/task-${task.id}-tests.log with its output and append a summary to ` +
-    `${impl.reportFile}, keeping its sections ${REPORT_SECTIONS} up to date. Report back the new HEAD SHA as headSha; branch and ` +
+    `Re-run the project's full verification command after your last commit, overwrite ` +
+    `${repoPath}/.cys/task-${task.id}-tests.log with its output, and append a summary to ` +
+    `${impl.reportFile}, keeping its sections ${REPORT_SECTIONS} up to date. ${LOG_HEADER} Report back the new HEAD SHA as headSha; branch and ` +
     `baseSha (${impl.baseSha}) stay the same.`;
 
   return launchWithFallback({
