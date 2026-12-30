@@ -492,3 +492,53 @@ test('light: a new file inside a submodule blocks the record, as git status show
   writeFileSync(path.join(dir, 'lib', 'new.js'), 'x');
   assert.match(record(dir, lightDone(1)).stderr, /uncommitted changes: "lib"/);
 });
+
+const TASK_FILES = ['task-1-report.md', 'task-1-tests.log', 'task-1-record.json'];
+const OTHER_FILES = ['task-9-report.md', 'pending.md'];
+const leftOf = (dir) => [...TASK_FILES, ...OTHER_FILES].filter((name) => existsSync(path.join(dir, '.cys', name)));
+function leaveOldFiles(dir) {
+  for (const name of [...TASK_FILES, ...OTHER_FILES]) writeFileSync(path.join(dir, '.cys', name), 'old');
+}
+
+for (const [mode, startRunOf] of [['parallel', (dir, ...flags) => start(dir, {}, ...flags)], ['light', startLight]]) {
+  test(`${mode}: a new run deletes what an earlier plan left for its tasks, and --resume keeps it`, () => {
+    const { dir } = makeLightRepo();
+    leaveOldFiles(dir);
+    assert.equal(startRunOf(dir).status, 0);
+    assert.deepEqual(leftOf(dir), OTHER_FILES);
+    leaveOldFiles(dir);
+    assert.equal(startRunOf(dir, '--resume').status, 0);
+    assert.deepEqual(leftOf(dir), [...TASK_FILES, ...OTHER_FILES]);
+  });
+}
+
+test('a start that is refused deletes nothing', () => {
+  const { dir, git } = makeLightRepo();
+  leaveOldFiles(dir);
+  git('branch', 'task-1');
+  assert.notEqual(start(dir).status, 0);
+  assert.deepEqual(leftOf(dir), [...TASK_FILES, ...OTHER_FILES]);
+  git('branch', '-D', 'task-1');
+  start(dir);
+  leaveOldFiles(dir);
+  assert.match(start(dir).stderr, /already exists/);
+  assert.deepEqual(leftOf(dir), [...TASK_FILES, ...OTHER_FILES]);
+});
+
+test('the report of an earlier plan is not listed for the task that depends on it', () => {
+  const { dir } = makeLightRepo();
+  const plan = path.join(dir, 'plan.md');
+  const task = (id, consumes, produces) =>
+    `### Task ${id}: T${id}\n\n**Files:**\n- Create: \`${id}.js\`\n\n**Interfaces:**\n- Consumes: ${consumes}\n- Produces: ${produces}\n`;
+  writeFileSync(plan, `# P\n\n${task(1, 'None', '`one()`')}\n${task(2, '`one()`', 'None')}`);
+  const reportsFor2 = () => {
+    execFileSync('node', [path.join(path.dirname(cli), 'task-brief.js'), plan, '2', path.join(dir, '.cys')]);
+    return readFileSync(path.join(dir, '.cys', 'task-2-deps.md'), 'utf8');
+  };
+  leaveOldFiles(dir);
+  start(dir, { planPath: plan, taskIds: [1, 2] });
+  assert.match(reportsFor2(), /Task 1: report not found/);
+  leaveOldFiles(dir);
+  start(dir, { planPath: plan, taskIds: [1, 2] }, '--resume');
+  assert.match(reportsFor2(), /Task 1: .*task-1-report\.md/);
+});
