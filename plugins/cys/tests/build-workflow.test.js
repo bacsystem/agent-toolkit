@@ -1353,19 +1353,20 @@ test('implement and fix reuse a worktree with the same rules, and never the shar
   const run = await runWithAgents({ reply: failFirstReview() });
   for (const label of ['implement-1', 'fix-1']) {
     const { prompt } = run.launched(label)[0];
-    assert.match(prompt, /uncommitted changes[^.]*against the brief[^.]*never discard them unread/, label);
+    assert.match(prompt, /uncommitted changes[^:]*: check them against the brief[^,]*, never discard them unread/, label);
     assert.match(prompt, /If the one you find is \/repo itself[^.]*report BLOCKED/, label);
-    assert.match(prompt, /in the list but its folder is gone[^.]*worktree remove \/repo\/\.worktrees\/task-1`[^.]*try again/, label);
-    assert.match(prompt, /If the folder is not in the list[^.]*report BLOCKED/, label);
+    assert.match(prompt, /check them against the brief \(\/repo\/\.cys\/task-1-brief\.md\)/, label);
+    assert.match(prompt, /in the list but its folder is gone[^.]*worktree remove <path>`[^.]*the path that the list shows[^.]*try again/, label);
+    assert.match(prompt, /If \/repo\/\.worktrees\/task-1 exists but is not in the list[^.]*report BLOCKED/, label);
   }
 });
 
 test('the test log names its commit, because it is the only evidence of the reviewer', async () => {
   const run = await runWithAgents({ reply: failFirstReview() });
   for (const label of ['implement-1', 'fix-1']) {
-    assert.match(run.launched(label)[0].prompt, /after your last commit[\s\S]{0,400}first two lines[^.]*rev-parse HEAD[^.]*command/, label);
+    assert.match(run.launched(label)[0].prompt, /after your last commit[\s\S]{0,400}first two lines[^.]*git -C \/repo rev-parse task-1`[^.]*command/, label);
   }
-  assert.match(run.launched('review-1')[0].prompt, /names a commit other than bbbbbbbbbb/);
+  assert.match(run.launched('review-1')[0].prompt, /names no commit, or one other than bbbbbbbbbb/);
 });
 
 test('any reviewer only reads: it does not touch the shared repo or repeat the tests', async () => {
@@ -1385,6 +1386,6 @@ test('a team reviewer gets its contract translated, and pr-review gives only the
   assert.match(preamble, /your issue is the task brief/i);
   assert.match(preamble, /send no messages[^.]*post nothing/i);
   assert.match(preamble, /pr-review[^.]*only for its criteria/);
-  assert.match(preamble, /rules below win over that skill and over your own contract/);
+  assert.match(preamble, /The rules below also win over your own contract/);
   assert.match(preamble, /no limit of lines/);
 });
