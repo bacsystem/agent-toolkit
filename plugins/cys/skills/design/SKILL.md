@@ -27,11 +27,14 @@ text already settles everything.
    |---|---|
    | All of it is `#67`, `issue 67` or the URL of a GitHub issue; or it asks to build one issue ("implement issue 67") | issue |
    | "As a … I want … so that …", "Como … quiero … para …" | story |
+   | The path of a file in `docs/cys/ideas/`, `docs/cys/stories/` or `docs/cys/issues/`, or the entry file that `/cys:flow` has just written | entry file |
    | Anything else, also when it only mentions an issue in passing | idea |
 
-   For an issue or a story, read `references/entry.md` before you run `gh`, ask
+   For an issue, a story or an entry file, read `references/entry.md` before you run `gh`, ask
    or write anything: it has the exact command, the cases that stop
    and the `Orders in the text:` line of your first answer.
+   With an entry file, do not ask again what the file already says, and put
+   `**Source:** <path>` in the spec. Without `/cys:flow`, this skill creates no entry file.
    Two or more issues: ask which one goes first; one spec per issue. If
    `/cys:flow` already read the issue, do not read it again, unless the user edits it.
 
