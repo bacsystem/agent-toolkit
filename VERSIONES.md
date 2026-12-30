@@ -5,6 +5,7 @@ Resumen de cada versión publicada, de la más nueva a la más antigua. El detal
 
 | Versión | Fecha | Resumen |
 |---|---|---|
+| [`v0.7.18`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.18) | 2026-12-30 | `cys` da el aviso de órdenes en el idioma del usuario y hace una sola pregunta por mensaje |
 | [`v0.7.17`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.17) | 2026-12-30 | `cys` no usa informes de otro plan, da por hecha una tarea solo si git confirma su merge, avisa de las órdenes ocultas en un issue y espera tu respuesta al diseño antes de escribir la spec |
 | [`v0.7.16`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.16) | 2026-12-29 | `cys` encuentra agentes en subcarpetas, suma los archivos de los roles que comparten agente, reintenta sobre el trabajo a medias y su revisor de tareas solo lee |
 | [`v0.7.15`](https://github.com/bacsystem/agent-toolkit/releases/tag/v0.7.15) | 2026-12-29 | Skill nueva `incident-response`: contener primero, pedir confirmación antes de tocar producción, y un informe sin culpables con la causa probada o marcada como no confirmada |
