@@ -489,17 +489,29 @@ paralelo; lo que cambia en el ligero está en [Modo ligero y modo paralelo](#mod
   that finished or failed, with who implemented and reviewed it, times and commits.
 
 `bin/run-state.js` does every write, so the format never depends on a model. In a run where
-no task fails, no agent is opened only for this:
+no task fails and every record is confirmed at once, no agent is opened only for this:
 
 | Moment | Who runs the script |
 |---|---|
 | Before launching | The session that runs `/cys:flow` or `/cys:run-plan` |
-| A task merged | Its merge agent, right after the merge |
-| A task failed, or was found already merged | One short agent, `record-<id>` |
+| A task merged | Its merge agent, right after the merge. Without a confirmed record, one short agent, `confirm-<id>`, tries once more |
+| A task failed, or was found already merged | One short agent, `record-<id>`. For a task found already merged, `confirm-<id>` tries once more too |
 | End of the run | The handoff agent: it writes any record that was missed, then closes the state |
 
-If a record cannot be written, the task keeps its real result: a merged task never turns
-into a failed one because of the bookkeeping.
+**A task is done only when the script confirms it**, because the script asks git whether the
+merge is there. If the second try does not confirm it either, the task fails, whatever the
+agents say, and the tasks that need it do not start. An agent brings the script's answer: if it
+says by mistake that the record was written, the run believes it and goes on, but the script did
+not write `done`, so `state.json` stays and a resume finds it. If the merge did happen and only the
+record failed, resume the run and don't delete its `task-<id>` branch: it finds the merge
+commit in git and goes on. Without a merge commit of this run (the task had no commits of
+its own, or was merged before), the task runs again. A failed task whose
+record cannot be written keeps its own error.
+
+**A new run deletes** `task-<id>-report.md`, `task-<id>-tests.log` and `task-<id>-record.json`
+of its task ids, and the review of an earlier light run, so that nothing of another plan passes
+for its own. Resuming keeps them. `handoff.md` and `final-review.md` stay until a run writes
+them again: check that they are of the run you mean. A run started with cys 0.7.16 or earlier may still have old ones.
 
 **When `state.json` stays.** It is deleted only when every task is done. If a task failed,
 or was skipped because of one that failed (it stays `pending`), or the run was cut short,

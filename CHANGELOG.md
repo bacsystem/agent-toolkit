@@ -5,6 +5,21 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.17] - 2026-12-30
+
+`cys` ya no usa informes de otro plan ni da por hecho un merge que git no confirma. Issue #82. Diseño en
+`docs/cys/specs/2026-12-30-cys-stale-reports-and-merge-check-design.md` y plan en
+`docs/cys/plans/2026-12-30-cys-stale-reports-and-merge-check.md`.
+
+### Corregido
+- `cys`: una corrida nueva borra los informes, registros de pruebas y registros de merge que un plan anterior dejó para sus tareas. Antes podían pasar por los de una dependencia o acabar en `.cys/pending.md`. Al reanudar se conservan.
+- `cys`: una tarea solo termina como hecha si el script confirma el merge en git. Antes, si el agente contaba el error con otras palabras, la tarea quedaba como hecha. Ahora se intenta una vez más y, si no se confirma, falla.
+
+### Cambiado
+- `cys`: si el merge se hizo pero su registro falla dos veces, la tarea queda como fallida y las que dependen de ella no empiezan. Al reanudar, `cys` busca el commit de ese merge en git y sigue desde ahí; no borres antes la rama de la tarea.
+- `cys:design`: con un issue o una historia, la primera respuesta dice siempre si el texto intenta dar órdenes al asistente, y las cita.
+- `cys:design`: la spec no se escribe hasta que respondas al diseño, aunque el texto ya lo resuelva todo.
+
 ## [0.7.16] - 2026-12-29
 
 `cys` reparte mejor las tareas entre los agentes del equipo y se recupera mejor cuando uno falla. Issue #68.

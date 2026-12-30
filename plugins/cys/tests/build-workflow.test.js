@@ -5,7 +5,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { assertMerged } from '../src/run-state.js';
 import { STEP_MODELS } from '../src/step-models.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -428,7 +427,7 @@ function defaultReply({ label }) {
   if (label.startsWith('implement-') || label.startsWith('fix-')) return IMPLEMENTED;
   if (label.startsWith('review-')) return APPROVED;
   if (label.startsWith('merge-')) return { mergeStatus: 'MERGED', mergedAt: '10:02:00', recorded: true };
-  if (label.startsWith('record-')) return { recorded: true };
+  if (/^(record|confirm)-/.test(label)) return { recorded: true };
   if (label === 'handoff') return { handoffFile: '.cys/handoff.md' };
   return 'ok';
 }
@@ -558,26 +557,8 @@ test('the merge step can report a merge that did not happen, and leaves the repo
   assert.match(prompt, /any other reason, such as a refused command, run `git -C \/repo merge --abort` if a merge is in progress and report mergeStatus NOT_MERGED/);
 });
 
-// The real message: the engine cannot import the script, so a change of its text must fail here.
-function realNotMergedMessage() {
-  const dir = mkdtempSync(path.join(tmpdir(), 'engine-not-merged-'));
-  const git = (...args) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8', stdio: 'pipe' }).trim();
-  git('init', '-q', '-b', 'feat/x');
-  git('commit', '-q', '--allow-empty', '-m', 'base');
-  git('switch', '-q', '-c', 'task-1');
-  git('commit', '-q', '--allow-empty', '-m', 'work');
-  try {
-    assertMerged(dir, git('rev-parse', 'task-1'), 'feat/x');
-  } catch (error) {
-    return error.message;
-  }
-  throw new Error('assertMerged must reject a commit that is not merged');
-}
-const DENIED_BY_GIT = realNotMergedMessage();
-
 for (const [what, result, reason] of [
   ['was refused', { mergeStatus: 'NOT_MERGED', detail: 'permission denied' }, 'permission denied'],
-  ['is reported but git does not have it', { mergeStatus: 'MERGED', recorded: false, recordError: DENIED_BY_GIT }, DENIED_BY_GIT],
 ]) {
   test(`a merge that ${what} fails the task, and the tasks that need it do not start`, async () => {
     const run = await runWithAgents({ taskIds: [1, 2], dependencies: { 2: [1] }, reply: ({ label }) => (label === 'merge-1' ? result : undefined) });
@@ -814,28 +795,92 @@ for (const [name, reply, line] of [
   });
 }
 
-for (const [how, merged] of [
-  ['says so', { mergeStatus: 'MERGED', mergedAt: '10:02:00', recorded: false, recordError: 'disk full' }],
-  ['says nothing', { mergeStatus: 'MERGED', mergedAt: '10:02:00' }],
-]) {
-  test(`a merge that could not be recorded (${how}) stays done, its dependents run, and the handoff gets the record`, async () => {
+const MERGED = { mergeStatus: 'MERGED', mergedAt: '10:02:00' };
+const UNRECORDED = [
+  ['git denied the merge', { ...MERGED, recorded: false, recordError: 'commit abc1234 is not merged into feat/x' }],
+  ['git denied it, told in other words', { ...MERGED, recorded: false, recordError: 'the branch is still not in feat/x' }],
+  ['the script failed', { ...MERGED, recorded: false, recordError: 'disk full' }],
+  ['the agent did not say', MERGED],
+];
+const NOT_CONFIRMED = [
+  ['is denied', () => ({ recorded: false, recordError: 'git does not have it' }), /git does not have it/],
+  ['gets no answer', () => null, /did not confirm/],
+  ['throws', () => { throw new Error('agent down'); }, /agent down/],
+];
+
+for (const [why, merged] of UNRECORDED) {
+  test(`an unrecorded merge is tried once more, and done if that confirms it: ${why}`, async () => {
     const run = await runWithAgents({
       taskIds: [1, 2], dependencies: { 2: [1] },
       reply: ({ label }) => (label === 'merge-1' ? merged : undefined),
     });
     assert.deepEqual([1, 2].map((id) => run.results[id].status), ['done', 'done']);
+    assert.equal(run.launched('confirm-1').length, 1);
+    assert.deepEqual(recordOf(run, 'confirm-1'), recordOf(run, 'merge-1'));
+    assert.match(run.launched('confirm-1')[0].prompt, /task-1-record\.json --merged-at 10:02:00/);
     assert.equal(run.launched('record-1').length, 0);
-    const { prompt } = run.launched('handoff')[0];
-    assert.deepEqual(recordsIn(prompt).map((r) => [r.taskId, r.status]), [[1, 'done']]);
-    assert.match(prompt, /task-1-record\.json --merged-at 10:02:00/);
+    assert.deepEqual(recordsIn(run.launched('handoff')[0].prompt), []);
+  });
+
+  for (const [how, answer, reason] of NOT_CONFIRMED) {
+    test(`an unrecorded merge (${why}) fails when the second try ${how}, and its dependents do not start`, async () => {
+      const run = await runWithAgents({
+        taskIds: [1, 2, 3], dependencies: { 2: [1] },
+        reply: ({ label }) => {
+          if (label === 'merge-1') return merged;
+          return label === 'confirm-1' ? answer() : undefined;
+        },
+      });
+      assert.deepEqual([1, 2, 3].map((id) => run.results[id].status), ['failed', 'skipped', 'done']);
+      assert.match(run.results[1].error, reason);
+      assert.equal(run.launched('confirm-1').length, 1);
+      const record = recordOf(run, 'record-1');
+      assert.equal(record.status, 'failed');
+      assert.match(record.reason, reason);
+      if (merged.recordError) assert.ok(record.reason.includes(merged.recordError), 'the first cause is kept');
+      assert.deepEqual(recordsIn(run.launched('handoff')[0].prompt), []);
+    });
+  }
+}
+
+for (const [how, answer, reason] of NOT_CONFIRMED) {
+  test(`a task reported as already merged fails when neither try confirms it: the second ${how}`, async () => {
+    let records = 0;
+    const run = await runWithAgents({
+      reply: ({ label }) => {
+        if (label === 'implement-1') return { ...IMPLEMENTED, alreadyMerged: true };
+        if (label === 'record-1' && ++records === 1) return { recorded: false, recordError: 'not there' };
+        return label === 'confirm-1' ? answer() : undefined;
+      },
+    });
+    assert.equal(run.results[1].status, 'failed');
+    assert.match(run.results[1].error, reason);
+    assert.equal(run.launched('confirm-1').length, 1);
+    assert.deepEqual(run.launched('record-1').map(({ prompt }) => recordsIn(prompt)[0].status), ['done', 'failed']);
   });
 }
+
+test('the handoff tells the user to keep the task branches while the state exists', async () => {
+  const { prompt } = (await runWithAgents({})).launched('handoff')[0];
+  assert.match(prompt, /while \/repo\/\.cys\/state\.json exists, delete no task branch/);
+});
+
+test('a task reported as already merged is done when the second try confirms it', async () => {
+  const run = await runWithAgents({
+    reply: ({ label }) => {
+      if (label === 'implement-1') return { ...IMPLEMENTED, alreadyMerged: true };
+      return label === 'record-1' ? { recorded: false } : undefined;
+    },
+  });
+  assert.equal(run.results[1].status, 'done');
+  assert.equal(run.launched('review-1').length, 0);
+});
 
 test('a merge time that is not a time never reaches a command line', async () => {
   const run = await runWithAgents({
     reply: ({ label }) => (label === 'merge-1' ? { mergeStatus: 'MERGED', mergedAt: '1; rm -rf x', recorded: false } : undefined),
   });
-  const { prompt } = run.launched('handoff')[0];
+  const { prompt } = run.launched('confirm-1')[0];
   assert.ok(!prompt.includes('rm -rf'));
   assert.deepEqual(recordsIn(prompt).map((r) => r.taskId), [1], 'the record is still written');
   assert.ok(!prompt.includes('--merged-at'));

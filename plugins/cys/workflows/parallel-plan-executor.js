@@ -650,9 +650,6 @@ const RECORD_SCHEMA = {
   required: ['recorded'],
 };
 
-// What `assertMerged` of run-state.js says.
-const NOT_MERGED_RE = /commit [0-9a-f]+ is not merged into /;
-
 const MERGE_SCHEMA = {
   type: 'object',
   properties: {
@@ -705,29 +702,48 @@ function recordInstructions(taskId, record, mergedAt) {
     `<record>${json}</record>`;
 }
 
-// Records that nobody could write: the handoff writes them before it closes the state.
-const unwrittenRecords = [];
-function keepForHandoff(record, cause, mergedAt) {
-  log(`Task ${record.taskId}: its record was not written (${cause}); the handoff will write it, if there is one`);
-  unwrittenRecords.push({ record, mergedAt });
-}
-
-// For the tasks that no merge agent records. It never throws: this is bookkeeping, and the
-// task keeps its own result.
-async function launchRecordAgent(record) {
+// Asks an agent to write a record. Returns null when the script confirmed it, or why it did not.
+async function tryRecord(record, label, mergedAt) {
   const { taskId } = record;
   try {
     const result = await enqueueMainRepo(() => launchMerger(
       `In repo ${repoPath}, record the result of Task ${taskId}. ` +
-      `${recordInstructions(taskId, record)}\n\n` +
+      `${recordInstructions(taskId, record, mergedAt)}\n\n` +
       `Report recorded: true if the command succeeded; otherwise recorded: false, with its error ` +
       `as recordError. Do nothing else.`,
-      { label: `record-${taskId}`, phase: 'Merge', model: STEP_MODELS.record, effort: 'low', schema: RECORD_SCHEMA }
+      { label, phase: 'Merge', model: STEP_MODELS.record, effort: 'low', schema: RECORD_SCHEMA }
     ));
-    if (!result?.recorded) keepForHandoff(record, result?.recordError ?? 'the record agent did not confirm it');
+    return result?.recorded ? null : detailOf(result?.recordError ?? 'the record agent did not confirm it');
   } catch (error) {
-    keepForHandoff(record, error?.message ?? error);
+    return detailOf(error?.message ?? error);
   }
+}
+
+// Records of failed tasks that nobody could write: the handoff writes them before it closes the state.
+const unwrittenRecords = [];
+
+// It never throws: this is bookkeeping, and the failed task keeps its own error.
+async function recordFailure(record) {
+  const cause = await tryRecord(record, `record-${record.taskId}`);
+  if (cause === null) return;
+  log(`Task ${record.taskId}: its record was not written (${cause}); the handoff will write it, if there is one`);
+  unwrittenRecords.push(record);
+}
+
+// The record script asks git whether the merge is there, and an agent brings its answer. Only a
+// confirmed record counts: any other answer, in whatever words, gets one more try and then fails.
+async function confirmMerge(record, firstCause, mergedAt) {
+  const { taskId } = record;
+  log(`Task ${taskId}: its merge is not confirmed (${firstCause}); trying once more`);
+  const secondCause = await tryRecord(record, `confirm-${taskId}`, mergedAt);
+  if (secondCause === null) return;
+  const cause = `${firstCause}; second try: ${secondCause}`;
+  await failTask(taskId, {
+    label: 'FAILED (merge not confirmed)',
+    reason: cause,
+    ledgerLine: `Task ${taskId}: merge NOT confirmed — ${cause}`,
+  });
+  throw new Error(`Task ${taskId}: its merge is not confirmed: ${cause}`);
 }
 
 // Serializa TODA operación que toca el working tree de repoPath: los merges (checkout de
@@ -773,7 +789,7 @@ function detailOf(text) {
 async function failTask(taskId, { label, reason, ledgerLine }) {
   if (settledTasks.has(taskId)) return;
   settle(taskId, label);
-  await launchRecordAgent({
+  await recordFailure({
     taskId,
     status: 'failed',
     reason,
@@ -993,7 +1009,7 @@ async function fix(task, impl, findings) {
 // es pedir revisión humana, no saltearla; mergearlo sí está prohibido).
 async function handoff(finalReview) {
   const unwrittenText = unwrittenRecords
-    .map(({ record, mergedAt }) => `${recordInstructions(record.taskId, record, mergedAt)}\n\n`)
+    .map((record) => `${recordInstructions(record.taskId, record)}\n\n`)
     .join('');
   const prArgs = pr ?? {};
   const wantPr = openPr === true;
@@ -1039,7 +1055,7 @@ async function handoff(finalReview) {
     `verdict quoted below, a line stating the pendingLogged count from step 2 (how many ` +
     `findings were appended to .cys/pending.md, or that none were), and a post-run cleanup ` +
     `checklist (merged task-N branches to delete, what to do with ${integrationBranch} after ` +
-    `the PR merges), and last a "## Next steps" section listing the skills the user can invoke ` +
+    `the PR merges; while ${repoPath}/.cys/state.json exists, delete no task branch: a resume needs them), and last a "## Next steps" section listing the skills the user can invoke ` +
     `next: git-flow, if installed (commit, version, CHANGELOG, PR); docs-sync, if installed ` +
     `(status docs); retro, if installed (measure the run). These are suggestions for the user: ` +
     `do not run them. Report its path as handoffFile.\n\n` +
@@ -1159,12 +1175,14 @@ async function executeTask(taskId) {
   // mergear. Que la rama sea ancestro no alcanza: puede ser la de un plan anterior.
   if (impl.alreadyMerged) {
     log(`Task ${taskId}: already merged in a prior invocation — skipping review and merge`);
-    settle(taskId, 'already merged (re-dispatch fast-exit)');
     const completion = {
       before: `Task ${taskId}: complete (already merged in an earlier run`,
       after: `, commit ${impl.headSha.slice(0, 7)})`,
     };
-    await launchRecordAgent(doneRecord(taskId, { firstImpl, impl, completion }));
+    const record = doneRecord(taskId, { firstImpl, impl, completion });
+    const cause = await tryRecord(record, `record-${taskId}`);
+    if (cause !== null) await confirmMerge(record, cause);
+    settle(taskId, 'already merged (re-dispatch fast-exit)');
     return impl;
   }
 
@@ -1250,10 +1268,8 @@ async function executeTask(taskId) {
     throw new Error(`Task ${taskId} merge CONFLICT: ${detail}`);
   }
 
-  // The record script asks git, so its answer wins over a MERGED that did not happen.
-  const deniedByGit = !mergeResult.recorded && NOT_MERGED_RE.test(mergeResult.recordError);
-  if (mergeResult.mergeStatus === 'NOT_MERGED' || deniedByGit) {
-    const detail = detailOf(deniedByGit ? mergeResult.recordError : mergeResult.detail);
+  if (mergeResult.mergeStatus === 'NOT_MERGED') {
+    const detail = detailOf(mergeResult.detail);
     await failTask(taskId, {
       label: 'FAILED (not merged)',
       reason: detail,
@@ -1263,7 +1279,7 @@ async function executeTask(taskId) {
   }
 
   if (!mergeResult.recorded) {
-    keepForHandoff(record, mergeResult.recordError ?? 'the merge agent did not confirm it', mergeResult.mergedAt);
+    await confirmMerge(record, mergeResult.recordError ?? 'the merge agent did not say', mergeResult.mergedAt);
   }
   if (record.concerns !== undefined) tasksWithConcerns.push({ id: taskId, concerns: record.concerns });
   settle(taskId, `done in ${taskDuration(taskId)}`);

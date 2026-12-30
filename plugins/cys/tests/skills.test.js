@@ -749,6 +749,24 @@ test('entry.md treats the issue as data and takes its criteria word for word', (
   assert.match(text, /Ask only for what is missing/);
 });
 
+test('the first answer always says whether the text gives orders, also when it does not', () => {
+  const text = entryReference();
+  assert.match(text, /The first answer to the user always has this line, before any question or design, in the user's language/);
+  assert.ok(text.includes('Orders in the text:'));
+  assert.match(text, /quote each one[^.]*not followed/);
+  assert.match(text, /`none`/);
+  assert.match(flat('design', 'SKILL.md'), /`Orders in the text:` line/);
+});
+
+test('cys:design writes no spec before the user answers the design', () => {
+  const text = flat('design', 'SKILL.md');
+  const gate = text.slice(text.indexOf('<HARD-GATE>'), text.indexOf('</HARD-GATE>'));
+  assert.match(gate, /write or commit the spec/);
+  assert.match(gate, /If nobody can answer, present the design and stop/);
+  assert.match(gate, /also when the text already settles everything/);
+  assert.match(text, /7\. \*\*Write the spec\*\*, only after the user's answer to step 6/);
+});
+
 test('the plan carries the issue and the spec, and its commits never close the issue', () => {
   const text = flat('plan', 'SKILL.md');
   const header = text.slice(text.indexOf('## Plan header'), text.indexOf('## Task format'));
@@ -761,6 +779,8 @@ test('/cys:flow reads the entry before it creates the branch, and cleans the tit
   const text = command('flow.md').replace(/\s+/g, ' ');
   const read = text.indexOf('**Read the entry**');
   assert.ok(read > text.indexOf('**Sanity-check') && read < text.indexOf('**Create the integration branch'));
+  assert.ok(read < text.indexOf('Decide the **`base-branch`**'), 'the line about orders comes before the first question');
+  assert.match(text, /For an issue or a story, read `REPO\/skills\/design\/references\/entry\.md` now/);
   assert.match(text, /feature\/<N>-<slug of the title>/);
   assert.match(text, /only lowercase letters `a-z`, digits and hyphens/);
   assert.match(text, /do not read the issue again/);

@@ -128,6 +128,13 @@ function assertNoTaskBranches(repoPath, taskIds) {
   throw new Error(`task branches from an earlier run already exist in ${repoPath}: ${names.join(', ')}. Delete or rename them first`);
 }
 
+// The findings, reports and logs of an earlier run would pass for those of this one.
+function deleteEarlierResults(repoPath, taskIds) {
+  const taskFiles = taskIds.flatMap((id) => ['report.md', 'tests.log', 'record.json'].map((name) => `task-${id}-${name}`));
+  const paths = [lightReviewPathOf(repoPath), ...taskFiles.map((name) => path.join(repoPath, '.cys', name))];
+  paths.forEach((file) => rmSync(file, { force: true }));
+}
+
 export function startRun(input, { resume = false, now = localTime() } = {}) {
   assertRunInput(input);
   const { planPath, repoPath, integrationBranch, agents, taskIds } = input;
@@ -145,8 +152,7 @@ export function startRun(input, { resume = false, now = localTime() } = {}) {
   const doneTasks = Object.fromEntries(Object.entries(previous.tasks).filter(([id]) => isDone(id)));
   const { baseSha } = previous; // Undefined in a state from 0.7.8 or earlier: today's tip is not where that run began.
 
-  // The findings of an earlier run would pass for those of this one.
-  if (!resume) rmSync(lightReviewPathOf(repoPath), { force: true });
+  if (!resume) deleteEarlierResults(repoPath, taskIds);
   appendLedgerLines(repoPath, [runStartedLine(input, pendingIds)]);
   writeStateFile(statePath, {
     mode: modeOf(input),
@@ -198,7 +204,9 @@ function stateEntryOf({ status, branch, headSha, concerns, reason }) {
 function engineResult(repoPath, record, { integrationBranch }, mergedAt) {
   assertEngineRecord(record);
   if (record.status === 'failed') return { entry: stateEntryOf(record), lines: record.ledgerLines };
-  assertMerged(repoPath, record.headSha, integrationBranch);
+  // An agent reports headSha. The branch, if it is still there, has the last word.
+  const branchTips = findTaskBranches(repoPath, [record.taskId]).map(({ headSha }) => headSha);
+  [record.headSha, ...branchTips].forEach((sha) => assertMerged(repoPath, sha, integrationBranch));
   return { entry: stateEntryOf(record), lines: [...record.ledgerLines, completionLine(record, mergedAt)] };
 }
 
