@@ -265,8 +265,9 @@ async function recordFailure(record) {
 async function confirmMerge(record, firstCause, mergedAt) {
   const { taskId } = record;
   log(`Task ${taskId}: its merge is not confirmed (${firstCause}); trying once more`);
-  const cause = await tryRecord(record, `confirm-${taskId}`, mergedAt);
-  if (cause === null) return;
+  const secondCause = await tryRecord(record, `confirm-${taskId}`, mergedAt);
+  if (secondCause === null) return;
+  const cause = `${firstCause}; second try: ${secondCause}`;
   await failTask(taskId, {
     label: 'FAILED (merge not confirmed)',
     reason: cause,
@@ -584,7 +585,7 @@ async function handoff(finalReview) {
     `verdict quoted below, a line stating the pendingLogged count from step 2 (how many ` +
     `findings were appended to .cys/pending.md, or that none were), and a post-run cleanup ` +
     `checklist (merged task-N branches to delete, what to do with ${integrationBranch} after ` +
-    `the PR merges), and last a "## Next steps" section listing the skills the user can invoke ` +
+    `the PR merges; while ${repoPath}/.cys/state.json exists, delete no task branch: a resume needs them), and last a "## Next steps" section listing the skills the user can invoke ` +
     `next: git-flow, if installed (commit, version, CHANGELOG, PR); docs-sync, if installed ` +
     `(status docs); retro, if installed (measure the run). These are suggestions for the user: ` +
     `do not run them. Report its path as handoffFile.\n\n` +

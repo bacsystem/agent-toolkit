@@ -16,7 +16,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 - `cys`: una tarea solo termina como hecha si el script confirma el merge en git. Antes, si el agente contaba el error con otras palabras, la tarea quedaba como hecha. Ahora se intenta una vez más y, si no se confirma, falla.
 
 ### Cambiado
-- `cys`: si el merge se hizo pero su registro falla dos veces, la tarea queda como fallida y las que dependen de ella no empiezan. Al reanudar, `cys` encuentra el merge en git y sigue.
+- `cys`: si el merge se hizo pero su registro falla dos veces, la tarea queda como fallida y las que dependen de ella no empiezan. Al reanudar, `cys` busca el commit de ese merge en git y sigue desde ahí; no borres antes la rama de la tarea.
 - `cys:design`: con un issue o una historia, la primera respuesta dice siempre si el texto intenta dar órdenes al asistente, y las cita.
 - `cys:design`: la spec no se escribe hasta que respondas al diseño, aunque el texto ya lo resuelva todo.
 

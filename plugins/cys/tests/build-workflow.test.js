@@ -837,6 +837,7 @@ for (const [why, merged] of UNRECORDED) {
       const record = recordOf(run, 'record-1');
       assert.equal(record.status, 'failed');
       assert.match(record.reason, reason);
+      if (merged.recordError) assert.ok(record.reason.includes(merged.recordError), 'the first cause is kept');
       assert.deepEqual(recordsIn(run.launched('handoff')[0].prompt), []);
     });
   }
@@ -858,6 +859,11 @@ for (const [how, answer, reason] of NOT_CONFIRMED) {
     assert.deepEqual(run.launched('record-1').map(({ prompt }) => recordsIn(prompt)[0].status), ['done', 'failed']);
   });
 }
+
+test('the handoff tells the user to keep the task branches while the state exists', async () => {
+  const { prompt } = (await runWithAgents({})).launched('handoff')[0];
+  assert.match(prompt, /while \/repo\/\.cys\/state\.json exists, delete no task branch/);
+});
 
 test('a task reported as already merged is done when the second try confirms it', async () => {
   const run = await runWithAgents({

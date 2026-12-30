@@ -192,6 +192,16 @@ test('free text is stored as data: quotes, $(), < and line breaks', () => {
   assert.ok(!existsSync(path.join(dir, 'pwned')));
 });
 
+test('record refuses a done task whose branch is not merged, even with a commit that is', () => {
+  const repo = makeRepo();
+  start(repo.dir);
+  commitTask(repo, 1, { merge: false });
+  const { status, stderr } = record(repo.dir, doneRecord(1, repo.git('rev-parse', 'feat/x')));
+  assert.notEqual(status, 0);
+  assert.match(stderr, /is not merged into feat\/x/);
+  assert.equal(stateOf(repo.dir).tasks[1].status, 'pending');
+});
+
 test('record rejects bad input without touching the state', () => {
   const { dir } = makeRepo();
   start(dir);

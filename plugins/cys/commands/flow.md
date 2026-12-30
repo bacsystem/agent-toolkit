@@ -43,9 +43,10 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
      skill first, so the agents know the stack, the test commands and the
      rules; the user may continue without it.
    - **Read the entry**: recognize it with step 0 of `cys:design`
-     (`REPO/skills/design/SKILL.md`). For an issue, read it now as
-     `REPO/skills/design/references/entry.md` says: the cases that stop must
-     stop here, before there is a branch.
+     (`REPO/skills/design/SKILL.md`). For an issue or a story, read
+     `REPO/skills/design/references/entry.md` now: its line about orders goes in
+     your first answer. For an issue, read it now as that file says: the cases that
+     stop must stop here, before there is a branch.
 
 3. **Check for leftover state from an earlier run**: check whether
    `<repo-path>/.cys/state.json` exists (a run leaves it when it was cut

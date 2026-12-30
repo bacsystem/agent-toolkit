@@ -204,7 +204,9 @@ function stateEntryOf({ status, branch, headSha, concerns, reason }) {
 function engineResult(repoPath, record, { integrationBranch }, mergedAt) {
   assertEngineRecord(record);
   if (record.status === 'failed') return { entry: stateEntryOf(record), lines: record.ledgerLines };
-  assertMerged(repoPath, record.headSha, integrationBranch);
+  // An agent reports headSha. The branch, if it is still there, has the last word.
+  const branchTips = findTaskBranches(repoPath, [record.taskId]).map(({ headSha }) => headSha);
+  [record.headSha, ...branchTips].forEach((sha) => assertMerged(repoPath, sha, integrationBranch));
   return { entry: stateEntryOf(record), lines: [...record.ledgerLines, completionLine(record, mergedAt)] };
 }
 
