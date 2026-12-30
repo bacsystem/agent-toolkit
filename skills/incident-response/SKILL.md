@@ -30,7 +30,8 @@ deploys, a CI workflow, a console, a tool, a database query.
   also show whether going back is safe.
 - If the reads fail, take too long or are refused, do not get stuck: say what stays
   unchecked, take the value from the user, show the complete command and ask.
-- A yes that does not say what it approves covers only the reads.
+- With more than one question pending, a bare yes covers only the reads. With one
+  action pending, it covers that one.
 - A yes covers that action only. The next one is asked again, also when it undoes
   the last one.
 - Never guess a production command. If the project does not say how, ask.
