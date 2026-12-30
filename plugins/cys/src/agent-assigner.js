@@ -115,21 +115,39 @@ function canImplement(role, registry) {
   return !entry || IMPLEMENTER_ROLES.has(entry.role);
 }
 
+// `backend-dev` and `backend-dev-2` are two instances of one agent: apart, they could lose
+// their own files to another agent that owns fewer.
+function groupOwnersByAgent(files, { registry, ownership }) {
+  const groups = new Map();
+  for (const [role, ownedPaths] of ownership) {
+    const ownedFiles = files.filter((file) => ownsFile(ownedPaths, file));
+    if (ownedFiles.length === 0) continue;
+    const agentType = findAgentType(role, registry);
+    const group = groups.get(agentType) ?? { roles: [], files: new Set() };
+    group.roles.push(role);
+    ownedFiles.forEach((file) => group.files.add(file));
+    groups.set(agentType, group);
+  }
+  return [...groups.values()];
+}
+
 function assignByOwnership(files, { registry, ownership, installed, repoFiles }) {
-  const candidates = [...ownership].map(([role, ownedPaths]) => {
-    const agent = resolveRole(role, registry, installed);
+  const candidates = groupOwnersByAgent(files, { registry, ownership }).map((group) => {
+    const roles = group.roles.toSorted();
+    const agent = resolveRole(roles[0], registry, installed);
     return {
-      name: role,
+      name: roles.join(', '),
+      verb: roles.length === 1 ? 'owns' : 'own',
       agent,
-      hits: files.filter((file) => ownsFile(ownedPaths, file)).length,
+      hits: group.files.size,
       isDeveloper: registry[agent]?.role === 'developer',
-      implements: canImplement(role, registry),
+      implements: canImplement(roles[0], registry),
       inRepoTree: false,
     };
   });
-  const winner = pickWinner(candidates.filter(({ hits }) => hits > 0));
+  const winner = pickWinner(candidates);
   if (!winner) return null;
-  const owner = `context file: ${winner.name} owns ${winner.hits}/${files.length} files`;
+  const owner = `context file: ${winner.name} ${winner.verb} ${winner.hits}/${files.length} files`;
   if (!winner.implements) {
     const { agent, reason } = assignByStack(files, { registry, installed, repoFiles })
       ?? { agent: null, reason: 'no stack signal' };
