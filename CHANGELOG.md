@@ -5,6 +5,18 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.19] - 2026-12-30
+
+`cys` tiene una guía práctica y dice desde el principio cuándo se elige el modo de implementación.
+
+### Agregado
+- `plugins/cys/GUIA.md`: guía práctica con los comandos, lo que se pregunta en cada paso, cómo elegir entre modo ligero y paralelo, un ejemplo y qué hacer si algo falla.
+
+### Cambiado
+- `/cys:flow`: la primera respuesta muestra la ruta, los dos modos de implementación y que se elige después del plan. Si ya nombraste un modo, te pide confirmarlo en ese momento.
+- `cys:design`: sin `/cys:flow`, da el mismo aviso en su primera respuesta.
+- `cys:plan`: sin `/cys:flow`, termina con los dos modos, la recomendación y el comando exacto para seguir.
+
 ## [0.7.18] - 2026-12-30
 
 `cys` habla en tu idioma también en el aviso de órdenes, y pregunta las cosas de una en una.

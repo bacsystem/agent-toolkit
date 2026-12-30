@@ -34,6 +34,11 @@ text already settles everything.
    and the `Orders in the text:` line of your first answer.
    Two or more issues: ask which one goes first; one spec per issue. If
    `/cys:flow` already read the issue, do not read it again, unless the user edits it.
+
+   **Say when the mode is chosen**, on Claude Code, in that same first answer: the
+   implementation can be light (this session, one task after another) or parallel
+   (one agent per task), and the user chooses after the plan, with a
+   recommendation. Do not ask for it now. Skip this if `/cys:flow` already said it.
 1. **Explore context** — read the relevant files, docs and recent commits
    of the target repo before asking anything.
 2. **Scope check** — if the request spans multiple independent subsystems,
