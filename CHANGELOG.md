@@ -10,7 +10,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 `cys` tiene una guía práctica y dice desde el principio cuándo se elige el modo de implementación.
 
 ### Agregado
-- `plugins/cys/GUIA.md`: guía práctica con los comandos, lo que se pregunta en cada paso, cómo elegir entre modo ligero y paralelo, un ejemplo y qué hacer si algo falla.
+- `plugins/cys/GUIA.md`: guía corta para principiantes: qué comando usar, cuándo y para qué, cómo elegir entre modo ligero y paralelo, cómo revisar y corregir una especificación o un plan, y qué hacer si algo falla.
 
 ### Cambiado
 - `/cys:flow`: la primera respuesta muestra la ruta, los dos modos de implementación y que se elige después del plan. Si ya nombraste un modo, te pide confirmarlo en ese momento.

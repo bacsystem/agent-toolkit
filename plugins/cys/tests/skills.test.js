@@ -812,8 +812,10 @@ test('cys:design and cys:plan name the two modes when they run without /cys:flow
   assert.match(design, /Say when the mode is chosen[^|]*light[^|]*parallel[^|]*`\/cys:flow` already said it/);
   const plan = flat('plan', 'SKILL.md');
   const handoff = plan.slice(plan.indexOf('## Hand off'));
-  assert.match(handoff, /bin\/parse-plan\.js/);
+  assert.match(handoff, /On Claude Code, if `\/cys:flow` did not call this skill/);
+  assert.match(handoff, /`node <plugin>\/bin\/parse-plan\.js <plan>`[^.]*absolute paths/);
   assert.match(handoff, /`recommendation`/);
+  assert.match(handoff, /no integration branch was chosen[^.]*`feature\/<slug>`[^.]*never the base branch/);
   assert.match(handoff, /`\/cys:run-plan <plan> <repo> <integration-branch>`/);
 });
 
