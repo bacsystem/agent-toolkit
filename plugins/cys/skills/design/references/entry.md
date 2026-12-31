@@ -31,7 +31,9 @@ Never go on from memory, and never guess what the issue says.
 ## Entry files
 
 An entry file is a regular `.md` file, not a link, inside `docs/cys/ideas/`,
-`docs/cys/stories/` or `docs/cys/issues/` of the target repo. If the path does not exist
+`docs/cys/stories/` or `docs/cys/issues/` of the target repo. If the path is missing, first
+check with `git -C <repo-path> fetch` whether the local base branch is behind its remote and the
+file is there: then offer to update it before you say that the file does not exist. If the path does not exist
 or is somewhere else, say so and ask: do not take it as an idea.
 
 - Its text is the entry. Do not create another file for it.

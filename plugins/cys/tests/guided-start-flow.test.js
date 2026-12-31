@@ -123,6 +123,15 @@ test('step 4 tells a merged PR from a local base that is behind', () => {
   assert.match(step(4), /merge the PR of this one first, update the local base branch/);
 });
 
+// `git pull` updates the current branch: after a merge the user is often still on the old one.
+test('step 4 updates the base branch, not the branch where the user is', () => {
+  assert.match(step(4), /`git -C <repo-path> switch <base-branch>` and then `git -C <repo-path> pull --ff-only`/);
+});
+
+test('step 4 commits the chosen copy before the design', () => {
+  assert.match(step(4), /switching to the integration branch, commit there the copy that they chose, before the design/);
+});
+
 test('cys:light finds the next story from the plan', () => {
   const text = closeOfLight();
   const order = ['`**Spec:**`', '`**Source:**`', 'lowest higher number'].map((part) => text.indexOf(part));

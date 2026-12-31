@@ -103,12 +103,13 @@ Without an entry yet, say only in one plain sentence what will happen, and give 
    If the file is not in `<base-branch>`, never copy it to another branch:
    - when the current branch was created for that same entry, offer to continue on it;
    - when they already merged it, their local `<base-branch>` is behind: offer to update it with
-     `git pull --ff-only`, and check again;
+     `git -C <repo-path> switch <base-branch>` and then `git -C <repo-path> pull --ff-only`, and check again;
    - otherwise the file travels in a PR that is still open: say that they have to merge that PR first, and stop.
 
    If the entry is a file and the integration branch already exists, compare both copies with
    `git -C <repo-path> diff <base-branch> <integration-branch> -- '<path of the file>'`.
    If they differ or it is missing there, show it and ask which one to use before going on.
+   After switching to the integration branch, commit there the copy that they chose, before the design reads it.
 
    If the integration branch does not exist
    (`git -C <repo-path> show-ref --verify --quiet

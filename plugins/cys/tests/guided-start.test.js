@@ -101,6 +101,13 @@ test('an entry file must be a plain file of the three folders', () => {
   assert.match(flat('skills/design/SKILL.md'), /For an issue, a story or an entry file, read `references\/entry\.md`/);
 });
 
+test('a missing entry file may only be waiting in a base branch that is behind', () => {
+  const text = flat('skills/design/references/entry.md');
+  const behind = text.indexOf('the local base branch is behind its remote');
+  assert.ok(behind >= 0 && behind < text.indexOf('do not take it as an idea'));
+  assert.match(text, /offer to update it before you say that the file does not exist/);
+});
+
 test('the line about orders waits until there is a text to read', () => {
   const text = flat('skills/design/references/entry.md');
   assert.match(text, /without an entry yet[^.]*first answer after it arrives/i);
