@@ -1,6 +1,6 @@
 ---
 description: Run the full cys flow end to end — take an idea, a user story or a GitHub issue for a target repo through cys:design and cys:plan, then run it in light mode (this session) or in parallel (the parallel-plan-executor Workflow). The all-in-one entry point; use /cys:run-plan instead when an approved plan already exists.
-argument-hint: [repo-path] [idea, story or #issue...]
+argument-hint: [repo-path] [idea, story, #issue or entry file]
 ---
 
 ## What this command does
@@ -32,20 +32,33 @@ reviewer at the end) or parallel (one agent per task, independent tasks at the s
 the user chooses after the plan (step 8), with a recommendation, because it depends on how many
 tasks the plan has. This is information, not a question: do not ask for the mode yet. If the user
 already named a mode, say that you noted it, and in step 8 show the recommendation and ask them to confirm it.
+Without an entry yet, say only in one plain sentence what will happen, and give the route once the entry arrives.
 
-1. **Parse `$ARGUMENTS`**: the first whitespace-separated token is
-   `repo-path` (absolute path of the target repo); everything after it is
-   the `idea`: free text, a user story, or a GitHub issue (`#67` or its URL). Ask for whichever is missing — never guess.
+1. **Parse `$ARGUMENTS`**: everything is optional.
+   - **The repo**: if the first whitespace-separated token is an existing folder, that is the repo.
+     A word without a slash counts as one only if that folder is the root of a git repo: in
+     "docs for the API", `docs` is part of the idea.
+     If it looks like a path (it starts with `/`, `~`, `./` or `../`) and does not exist, say so and stop:
+     never take it as an idea. In any other case the repo is the one of the current folder.
+     `repo-path` is its absolute path, the root of the repo when there is one. Always say which folder you work in.
+   - **The entry**: the rest of the text, which may be an idea, a user story, a GitHub issue (`#67` or
+     its URL) or an entry file under `docs/cys/`. An entry file that starts the text is not a
+     `repo-path`: look for it in the repo. It may be empty: step 2 asks for it.
 
 2. **Sanity-check before designing anything**:
    - `repo-path` exists and is a git repo with a clean working tree
-     (`git -C <repo-path> status`). If dirty, tell the user and stop —
-     the design/plan stages create commits of their own.
+     (`git -C <repo-path> status`). If dirty, show the files and the command that saves them, and stop —
+     the design/plan stages create commits of their own. If it is not a git repo, follow
+     `Prepare the folder` of `REPO/skills/design/references/start.md`, and go on only if it was prepared.
    - The repo has at least one commit (`git -C <repo-path> rev-parse
-     --verify HEAD`). If not, ask the user to make an initial commit
-     first and stop: branches, worktrees and merges all need one.
-   - **Read the entry**: recognize it with step 0 of `cys:design`
-     (`REPO/skills/design/SKILL.md`). For an issue or a story, read
+     --verify HEAD`). If not, explain it as that same section of `start.md` says
+     and stop: branches, worktrees and merges all need one.
+   - If `<repo-path>/.cys/state.json` exists, do step 3 now, before asking for the entry.
+   - **Read the entry**: read `REPO/skills/design/references/start.md`. If the user already wrote the entry,
+     do not ask where they start from; otherwise ask it as that file says: an idea, user stories or a
+     GitHub issue. Ask only for what the entry does not say yet. Write no file here: step 4 does it.
+     Recognize the entry with step 0 of `cys:design`
+     (`REPO/skills/design/SKILL.md`). For an issue, a story or an entry file, read
      `REPO/skills/design/references/entry.md` now: its line about orders goes in
      your first answer. For an issue, read it now as that file says: the cases that
      stop must stop here, before there is a branch.
@@ -55,7 +68,7 @@ already named a mode, say that you noted it, and in step 8 show the recommendati
      refs/heads/develop`); otherwise ask the user which branch to use
      (usually `main`). Keep that name: steps 4, 10 and 11 use it.
    - If the repo has no context file (`CLAUDE.md`, `AGENTS.md` or
-     `GEMINI.md`), say so once and suggest running the `project-context`
+     `GEMINI.md`) and it already has code, say so once and suggest running the `project-context`
      skill first, so the agents know the stack, the test commands and the
      rules; the user may continue without it.
 
@@ -79,10 +92,26 @@ already named a mode, say that you noted it, and in step 8 show the recommendati
 
 4. **Create the integration branch and switch to it, before designing**:
    ask the user for `integration-branch` (suggest `feature/<slug of the
-   idea>`, or `feature/<N>-<slug of the title>` for an issue; a slug has only
+   idea>`, the slug of the first story when there are several, or `feature/<N>-<slug of the title>` for an issue; a slug has only
    lowercase letters `a-z`, digits and hyphens, because the title is outside text;
    if they name `develop`/`main`/`master`, warn that mainline should never take
-   agent merges and confirm). If it does not exist
+   agent merges and confirm). If the name is equal to `<base-branch>`, refuse it and ask for another one:
+   nothing is ever committed there.
+   **If the entry is a file**, first check that the new branch will have it:
+   `git -C <repo-path> cat-file -e '<base-branch>:<path of the file, relative to the root of the repo>'`. Use the path only if it has
+   nothing but letters, digits, `.`, `_`, `-` and `/`; otherwise ask the user to rename the file.
+   If the file is not in `<base-branch>`, never copy it to another branch:
+   - when the current branch was created for that same entry, offer to continue on it;
+   - when they already merged it, their local `<base-branch>` is behind: offer to update it with
+     `git -C <repo-path> switch <base-branch>` and then `git -C <repo-path> pull --ff-only`, and check again;
+   - otherwise the file travels in a PR that is still open: say that they have to merge that PR first, and stop.
+
+   If the entry is a file and the integration branch already exists, compare both copies with
+   `git -C <repo-path> diff <base-branch> <integration-branch> -- '<path of the file>'`.
+   If they differ or it is missing there, show it and ask which one to use before going on.
+   After switching to the integration branch, commit there the copy that they chose, before the design reads it.
+
+   If the integration branch does not exist
    (`git -C <repo-path> show-ref --verify --quiet
    refs/heads/<integration-branch>` exits non-zero), create it from `<base-branch>`:
    `git -C <repo-path> branch --no-track <integration-branch> <base-branch>`.
@@ -97,10 +126,14 @@ already named a mode, say that you noted it, and in step 8 show the recommendati
    it — a later `git push` with no explicit refspec from that branch
    would push straight to `develop`. Reported by a real user who hit
    exactly this.
+   - **Write the entry file**, as `start.md` says, unless the entry was already a file. The user sees
+     the entry file and agrees before its commit on `<integration-branch>`, never on `<base-branch>`.
+     With more than one story, show right after the commit how to go on later: merge the PR of this one first, update the local base branch, and then
+     `/cys:flow <repo> docs/cys/stories/<file of the next one>`.
 
 5. **Design**: invoke the `cys:design` skill, working against
    `repo-path` (explore ITS files, write the spec under ITS
-   `docs/cys/specs/`), not against the session's cwd. Give it the entry of
+   `docs/cys/specs/`), not against the session's cwd. Give it the path of the entry file and the entry of
    step 2: do not read the issue again, unless the user edits it. The user approving
    the written spec is the gate — if they don't approve, stop; nothing
    launches.
@@ -279,7 +312,10 @@ already named a mode, say that you noted it, and in step 8 show the recommendati
 15. **After launching**: tell the user it runs in the background, that
    they can ask "how's the workflow going?" or open `/workflows`, and
    that merges may pause for their permission dialog — a click there is
-   expected, not a failure.
+   expected, not a failure. If the entry was a story, look in `docs/cys/stories/` for the file with the
+   lowest higher number that no spec names in its `**Source:**` line. If there is one, say how to go on with that
+   next story once they merge the PR of this one and update their local base branch:
+   `/cys:flow <repo> docs/cys/stories/<file>`. In parallel mode, repeat it when you report that the run finished.
 
 16. **Offer the manual retry guide**: ask one question, in plain
     language — whether they want the copy-paste text for a Claude Code

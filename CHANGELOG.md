@@ -5,6 +5,25 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.7.20] - 2026-12-30
+
+Ahora basta con escribir `/cys:flow`: `cys` pregunta de dónde partes, guarda tus respuestas en un archivo
+y sigue con el diseño. Diseño en `docs/cys/specs/2026-12-30-cys-guided-start-design.md` y plan en
+`docs/cys/plans/2026-12-30-cys-guided-start.md`.
+
+### Agregado
+- `/cys:flow` sin nada más pregunta si partes de una idea, de historias de usuario o de un issue de GitHub. Cada pregunta trae un ejemplo, y «no lo sé» siempre vale.
+- `cys`: la entrada se guarda en `docs/cys/ideas/`, `docs/cys/stories/` o `docs/cys/issues/`, desde una plantilla de `plugins/cys/templates/`. Ves el archivo antes de guardarlo, y va en la rama de trabajo.
+- `/cys:flow`: con varias historias las guarda todas, construye la primera y te da el comando de la siguiente. También acepta uno de esos archivos como entrada.
+- `/cys:flow`: ofrece preparar una carpeta vacía, con `git init` y el primer commit.
+- `cys:guide`: lista las ideas, las historias y los issues guardados que aún no tienen especificación.
+
+### Cambiado
+- `/cys:flow`: la ruta del repo es opcional; sin ella usa la carpeta actual y te dice cuál es. Una ruta que no existe detiene el comando: no se toma como una idea.
+- `/cys:flow`: con cambios sin guardar, muestra los archivos y el comando para guardarlos.
+- `cys:design`: parte del archivo de entrada, no repite lo que ya dice y lo enlaza en la línea `**Source:**` de la especificación.
+- `plugins/cys/GUIA.md`: es un recorrido para quien no sabe programar, con un ejemplo de principio a fin.
+
 ## [0.7.19] - 2026-12-30
 
 `cys` tiene una guía práctica y dice desde el principio cuándo se elige el modo de implementación.

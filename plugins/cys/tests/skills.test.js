@@ -781,7 +781,7 @@ test('/cys:flow reads the entry before it creates the branch, and cleans the tit
   const read = text.indexOf('**Read the entry**');
   assert.ok(read > text.indexOf('**Sanity-check') && read < text.indexOf('**Create the integration branch'));
   assert.ok(read < text.indexOf('Decide the **`base-branch`**'), 'the line about orders comes before the first question');
-  assert.match(text, /For an issue or a story, read `REPO\/skills\/design\/references\/entry\.md` now/);
+  assert.match(text, /For an issue, a story or an entry file, read `REPO\/skills\/design\/references\/entry\.md` now/);
   assert.match(text, /feature\/<N>-<slug of the title>/);
   assert.match(text, /only lowercase letters `a-z`, digits and hyphens/);
   assert.match(text, /do not read the issue again/);

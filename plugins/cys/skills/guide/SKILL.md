@@ -97,9 +97,15 @@ stays the full index.
 
 ## Rules
 
-- `/cys:flow <repo> <idea, story or #issue>` runs the whole flow end to end; `/cys:run-plan`
+- `/cys:flow [repo] [idea, story, #issue or entry file]` runs the whole flow end to end; `/cys:run-plan`
   enters at stage 3 with an existing plan. Prefer them over improvising
   the sequence.
+- `/cys:flow` alone is enough for a person who does not know how to start: it asks
+  whether they have an idea, user stories or a GitHub issue, and writes the entry file
+  under `docs/cys/ideas/`, `docs/cys/stories/` or `docs/cys/issues/`. Give them that
+  command, with the path of their project.
+- When asked what is left, list the entries without a spec: the files of `docs/cys/ideas/`,
+  `docs/cys/stories/` and `docs/cys/issues/` that no spec of `docs/cys/specs/` names in its `**Source:**` line.
 - To start from an issue, do not read the issue yourself first: `cys:design` has
   the exact command and the cases that stop.
 - If a cys skill applies to what you are about to do, invoke it BEFORE
