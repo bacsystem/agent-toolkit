@@ -43,6 +43,14 @@ test('the guide says what the first use needs', () => {
   assert.match(section('Si algo falla'), /puede seguir vivo/);
 });
 
+// A resumed run skips finished tasks by their number, without looking at their text.
+test('the guide says how to change a task that is already finished', () => {
+  const text = section('Corrige algo').replace(/\s+/g, ' ');
+  assert.match(text, /tarea ya terminada[^.]*no se repite/);
+  assert.match(text, /añade una tarea nueva al final/);
+  assert.match(text, /no cambies los números/);
+});
+
 test('the glossary has at most 8 words', () => {
   const rows = section('Palabras nuevas').split('\n').filter((l) => l.startsWith('| ')).length - 1;
   assert.ok(rows >= 1 && rows <= 8, String(rows));

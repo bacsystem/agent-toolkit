@@ -51,6 +51,7 @@ test('start.md keeps the sentences that protect the folder, the base branch and 
     'Do this on the integration branch, never on the base branch',
     'only that one is built now',
     'first merge the PR of this one',
+    'update the local base branch',
     'git -C <repo-path> init -b main',
   ]) assert.ok(text.includes(part), part);
 });

@@ -309,9 +309,10 @@ REPO = `${CLAUDE_PLUGIN_ROOT}`
 13. **After launching**: tell the user it's running in the background, mention they can
    ask "how's the workflow going?" any time or open `/workflows`, and that you'll report
    back when it finishes or if a merge needs authorization.
-   If the plan's spec has a `**Source:**` line with a file of `docs/cys/stories/` and that folder has the
-   next number, say how to go on with the next story once they merge the PR of this one:
-   `/cys:flow <repo> docs/cys/stories/<file>`.
+   If the plan's spec has a `**Source:**` line with a file of `docs/cys/stories/`, look there for the file with the
+   lowest higher number that no spec names in its `**Source:**` line. If there is one, say how to go on with that
+   next story once they merge the PR of this one and update their local base branch:
+   `/cys:flow <repo> docs/cys/stories/<file>`. In parallel mode, repeat it when you report that the run finished.
 
 14. **Offer the manual retry guide** (skip entirely if `allDone` was
     `true` — the run finishes immediately, nothing to resume): ask one

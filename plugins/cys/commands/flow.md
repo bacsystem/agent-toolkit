@@ -95,13 +95,20 @@ Without an entry yet, say only in one plain sentence what will happen, and give 
    idea>`, the slug of the first story when there are several, or `feature/<N>-<slug of the title>` for an issue; a slug has only
    lowercase letters `a-z`, digits and hyphens, because the title is outside text;
    if they name `develop`/`main`/`master`, warn that mainline should never take
-   agent merges and confirm).
+   agent merges and confirm). If the name is equal to `<base-branch>`, refuse it and ask for another one:
+   nothing is ever committed there.
    **If the entry is a file**, first check that the new branch will have it:
    `git -C <repo-path> cat-file -e '<base-branch>:<path of the file, relative to the root of the repo>'`. Use the path only if it has
    nothing but letters, digits, `.`, `_`, `-` and `/`; otherwise ask the user to rename the file.
    If the file is not in `<base-branch>`, never copy it to another branch:
    - when the current branch was created for that same entry, offer to continue on it;
+   - when they already merged it, their local `<base-branch>` is behind: offer to update it with
+     `git pull --ff-only`, and check again;
    - otherwise the file travels in a PR that is still open: say that they have to merge that PR first, and stop.
+
+   If the entry is a file and the integration branch already exists, compare both copies with
+   `git -C <repo-path> diff <base-branch> <integration-branch> -- '<path of the file>'`.
+   If they differ or it is missing there, show it and ask which one to use before going on.
 
    If the integration branch does not exist
    (`git -C <repo-path> show-ref --verify --quiet
@@ -120,7 +127,7 @@ Without an entry yet, say only in one plain sentence what will happen, and give 
    exactly this.
    - **Write the entry file**, as `start.md` says, unless the entry was already a file. The user sees
      the entry file and agrees before its commit on `<integration-branch>`, never on `<base-branch>`.
-     With more than one story, show right after the commit how to go on later: merge the PR of this one first, and then
+     With more than one story, show right after the commit how to go on later: merge the PR of this one first, update the local base branch, and then
      `/cys:flow <repo> docs/cys/stories/<file of the next one>`.
 
 5. **Design**: invoke the `cys:design` skill, working against
@@ -304,9 +311,10 @@ Without an entry yet, say only in one plain sentence what will happen, and give 
 15. **After launching**: tell the user it runs in the background, that
    they can ask "how's the workflow going?" or open `/workflows`, and
    that merges may pause for their permission dialog — a click there is
-   expected, not a failure. If the entry was a story and `docs/cys/stories/` has the
-   next number, say how to go on with the next story once they merge the PR of this one:
-   `/cys:flow <repo> docs/cys/stories/<file>`.
+   expected, not a failure. If the entry was a story, look in `docs/cys/stories/` for the file with the
+   lowest higher number that no spec names in its `**Source:**` line. If there is one, say how to go on with that
+   next story once they merge the PR of this one and update their local base branch:
+   `/cys:flow <repo> docs/cys/stories/<file>`. In parallel mode, repeat it when you report that the run finished.
 
 16. **Offer the manual retry guide**: ask one question, in plain
     language — whether they want the copy-paste text for a Claude Code

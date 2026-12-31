@@ -16,7 +16,7 @@ y sigue con el diseño. Diseño en `docs/cys/specs/2026-12-30-cys-guided-start-d
 - `cys`: la entrada se guarda en `docs/cys/ideas/`, `docs/cys/stories/` o `docs/cys/issues/`, desde una plantilla de `plugins/cys/templates/`. Ves el archivo antes de guardarlo, y va en la rama de trabajo.
 - `/cys:flow`: con varias historias las guarda todas, construye la primera y te da el comando de la siguiente. También acepta uno de esos archivos como entrada.
 - `/cys:flow`: ofrece preparar una carpeta vacía, con `git init` y el primer commit.
-- `cys:guide`: lista las historias que aún no tienen especificación.
+- `cys:guide`: lista las ideas, las historias y los issues guardados que aún no tienen especificación.
 
 ### Cambiado
 - `/cys:flow`: la ruta del repo es opcional; sin ella usa la carpeta actual y te dice cuál es. Una ruta que no existe detiene el comando: no se toma como una idea.

@@ -178,7 +178,10 @@ Dilo con tus palabras. No hay que aprender ninguna orden.
 | Cambiar el diseño antes de construir | «En el diseño, la venta también debe guardar la hora» |
 | Que revise el diseño o el plan | «Revisa el diseño: dime qué falta o no está claro. No cambies nada» |
 | Cambiar algo mientras construye | «Para. Quiero cambiar esto en el plan: …» y después `/cys:run-plan` |
-| Cambiar algo ya terminado | `/cys:flow quiero que cada venta guarde la hora` |
+| Cambiar un programa ya terminado | `/cys:flow quiero que cada venta guarde la hora` |
+
+**Ojo al cambiar el plan mientras construye:** una tarea ya terminada no se repite, aunque cambies su
+texto. Si el cambio la toca, di: «añade una tarea nueva al final y no cambies los números de las demás».
 
 ## Si algo falla
 

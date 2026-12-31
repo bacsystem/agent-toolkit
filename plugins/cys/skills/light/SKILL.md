@@ -128,5 +128,5 @@ the user the reason, and which commits and uncommitted files are left.
    `Refs #<N>` with the open ones.
 5. **More stories.** Open the spec of the plan's `**Spec:**` line. If its
    `**Source:**` line is a file of `docs/cys/stories/`, look there for the file with the
-   next number. If there is one, tell the user how to go on with that next story once they merge
-   the PR of this one: `/cys:flow <repo> docs/cys/stories/<file>`.
+   lowest higher number that no spec names in its `**Source:**` line. If there is one, tell the user how to go on with that
+   next story once they merge the PR of this one and update their local base branch: `/cys:flow <repo> docs/cys/stories/<file>`.

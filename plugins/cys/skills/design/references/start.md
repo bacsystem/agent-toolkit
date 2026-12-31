@@ -83,5 +83,5 @@ Do this on the integration branch, never on the base branch.
 
 Save every story, one per file, in the order of the user. The first one gives its name to
 the branch, and only that one is built now. Right after the commit, say how to go on with the next story:
-first merge the PR of this one, because the other files travel in it, and then run
+first merge the PR of this one, because the other files travel in it, update the local base branch, and then run
 `/cys:flow <repo> docs/cys/stories/<file of the next one>`.

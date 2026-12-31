@@ -95,15 +95,37 @@ test('step 5 hands the entry file to the design', () => {
 test('both endings name the next story and the merge that it needs', () => {
   const runPlan = flat('commands/run-plan.md');
   for (const text of [step(15), closeOfLight(), runPlan]) {
-    assert.match(text, /next number/);
-    assert.match(text, /next story once they merge the PR of this one/);
+    assert.match(text, /lowest higher number that no spec names in its `\*\*Source:\*\*` line/);
+    assert.match(text, /next story once they merge the PR of this one and update their local base branch/);
     assert.ok(text.includes('/cys:flow <repo> docs/cys/stories/'));
   }
 });
 
+test('a parallel run repeats the notice of the next story when it finishes', () => {
+  for (const text of [step(15), flat('commands/run-plan.md')]) {
+    assert.match(text, /in parallel mode, repeat it when you report that the run finished/i);
+  }
+});
+
+test('step 4 refuses the base branch as the integration branch', () => {
+  const text = step(4);
+  const rule = text.indexOf('equal to `<base-branch>`, refuse it');
+  assert.ok(rule >= 0 && rule < text.indexOf('branch --no-track'));
+});
+
+test('step 4 compares the entry file of a branch that already exists', () => {
+  assert.match(step(4), /already exists[^.]*diff <base-branch> <integration-branch> -- '<path of the file>'/);
+  assert.match(step(4), /If they differ or it is missing there, show it and ask which one to use before going on/);
+});
+
+test('step 4 tells a merged PR from a local base that is behind', () => {
+  assert.match(step(4), /already merged it, their local `<base-branch>` is behind: offer to update it/);
+  assert.match(step(4), /merge the PR of this one first, update the local base branch/);
+});
+
 test('cys:light finds the next story from the plan', () => {
   const text = closeOfLight();
-  const order = ['`**Spec:**`', '`**Source:**`', 'next number'].map((part) => text.indexOf(part));
+  const order = ['`**Spec:**`', '`**Source:**`', 'lowest higher number'].map((part) => text.indexOf(part));
   assert.ok(order.every((at) => at >= 0), String(order));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
 });
